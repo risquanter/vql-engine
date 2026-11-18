@@ -277,3 +277,73 @@ discharged:
 escalated:
   none
 ```
+
+```
+COVERAGE  tier=security  scope=the routine tier's escalation to security:
+          core/src/main/scala/vql/fragment/FragmentCheck.scala:81-89, :122
+          (File scope source 2, the open changes ba1ae06 and aca8d96, now
+          pushed, with the complex tier's test commit d3d158c)
+read-in-full:
+  core/src/main/scala/vql/fragment/FragmentCheck.scala
+  core/src/main/scala/vql/fragment/Fragment.scala
+  core/src/main/scala/lexer/TokenText.scala
+  core/src/main/scala/lexer/Lexer.scala
+  core/src/main/scala/parser/FOLAtomParser.scala
+  core/src/main/scala/parser/TermParser.scala
+  core/src/main/scala/parser/FOLParser.scala
+  core/src/main/scala/parser/NestingBound.scala
+  core/src/main/scala/util/StringUtil.scala
+  core/src/main/scala/logic/Term.scala
+  core/src/main/scala/logic/FOL.scala
+  core/src/main/scala/vql/id/Identifiers.scala
+  docs/ADR-022.md
+  docs/PLAN-targeting-formula-inspection.md
+  also read: docs/ADR-018.md:56-95, :180-194; docs/ADR-024.md:9-21, :68-73;
+    docs/ADR-025.md:11-18; docs/TODOS.md:594-630 (T-015);
+    .claude/skills/vql-code-quality-review/SKILL.md;
+    .claude/skills/vql-supply-chain/SKILL.md;
+    .claude/skills/vql-adr-constraints/SKILL.md;
+    git show ba1ae06 aca8d96 d3d158c (stat), build.sbt diff;
+    register: modules/common/src/main/scala/com/risquanter/register/domain/data/TargetingPredicate.scala;
+    register: docs/dev/decision-records/ADR-035-error-leakage-prevention.md:164-243;
+    register: docs/dev/decision-records/ADR-029-input-injection-defence.md:83-119
+discharged:
+  1 project checklist (criteria §6) — PASS — point 1: LiteralText(literal) at
+    FragmentCheck.scala:122 cannot throw, because Term.Const's constructor is
+    private[logic] (Term.scala:24) and the one public builder requires
+    LiteralText.admits (Term.scala:39-41); SymbolText.of at :84 and :105 is
+    total over FOL.apply's admitsPredicate (FOL.scala:23-25) and
+    Term.mkFn's admitsFunction (Term.scala:34-36) by TokenText.scala:112-119;
+    point 3: no new text field beyond SymbolText and LiteralText; point 4:
+    literalArguments feeds no parser and no model, register filters it
+    through NodeId.fromString (register TargetingPredicate.scala:120);
+    point 5: List.flatMap and List.++ are iterative, each element is copied
+    once per ancestor that holds it on a left side, so the cost is at most
+    tree depth times list length, and tree depth is bounded by
+    NestingBound.scala:29-32 at FOLParser.scala:55; point 6: forbidden.exists
+    at :83 and admitted.contains at :102 return a Boolean, so no result
+    depends on Set iteration order
+  2 input boundaries and injection — PASS — no string is built and parsed;
+    the parser boundary is FOLParser.parse, unchanged (FOLParser.scala:49-66)
+  3 authentication, authorization, tenancy — discharged: the library
+    authenticates and authorizes nobody
+  4 web API surface — discharged: the library has no HTTP surface
+  5 single-page application — discharged: no page output
+  6 distributed and async computation — discharged: no effects and no
+    concurrency
+  7 secrets, errors, logging — PASS — FragmentViolation has no message
+    (Fragment.scala:34-48); register maps every case to a refusal with no
+    text (register TargetingPredicate.scala:149-153); SymbolText and
+    LiteralText are within register ADR-035 §5's table rows "a word" and
+    "a quoted literal", so ADR-035 §5 holds after adoption
+  8 containers and pipeline — discharged: no workflow, Dockerfile or script
+    in the change
+  9 supply chain — PASS — build.sbt changes only the version line (ba1ae06);
+    no dependency, plugin or action changed
+  10 inline verification — no finding kept; previously accepted: T-015
+    (argument lists), which the new walks do not extend because their
+    per-argument step is List.flatMap
+  suite: not re-run; the review changed no code
+escalated:
+  none
+```
