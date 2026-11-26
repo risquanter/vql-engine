@@ -38,8 +38,8 @@ Import placement and named imports (ADR-006 §4–§5) and the import direction 
 
 The files are listed in ADR-007's scope tables: `parser/`, `lexer/`, `logic/`, `util/StringUtil`, `printer/FOLPrinter`, `semantics/FOLSemantics`.
 
-**Always:** ADR-007 · ADR-002 · ADR-012 · ADR-004 · ADR-022
-Characteristics C1–C13 and the review criterion that benchmarks every change against them (ADR-007), the throw-inside, `Either`-at-the-edge parser discipline (ADR-002), the one place the error-channel policy defers to the port (ADR-012, "Relationship to ADR-007"), the rule that the foundation imports nothing from `vql.*` (ADR-004), and the typed values the throws carry, the token kinds and the literal alphabet (ADR-022).
+**Always:** ADR-007 · ADR-002 · ADR-012 · ADR-004 · ADR-022 · ADR-026
+Characteristics C1–C13 and the review criterion that benchmarks every change against them (ADR-007), the throw-inside, `Either`-at-the-edge parser discipline (ADR-002), the one place the error-channel policy defers to the port (ADR-012, "Relationship to ADR-007"), the rule that the foundation imports nothing from `vql.*` (ADR-004), the typed values the throws carry, the token kinds and the literal alphabet (ADR-022), and the two literal cases of `Term`, the decimal join at both boundaries and the printer's round trip (ADR-026).
 
 **Also:** ADR-006 if a primitive carrier is refined into an ADT (C13 requires ADR-006's encoding) · ADR-024 if the lexer, a parser or a recursive walk of the tree changes, because the nesting limits are measured against their stack use.
 
@@ -55,12 +55,12 @@ The single `Either` boundary at `VagueQueryParser.parse` (ADR-002 §2), the froz
 **Always:** ADR-006 · ADR-012 · ADR-004
 Whether the sum is an `enum` or a `sealed trait`, and how a shared accessor is declared (ADR-006), whether a construction failure is a `require` or an `Either` (ADR-012), and which layer the type may live in given what it imports (ADR-004).
 
-**Also:** ADR-001 if it is a typed-IL node or a catalog type · ADR-015 and ADR-016 if it carries a `Value` or a literal payload · ADR-023 if it is an error type in `vql.error` or names a sort or a symbol · ADR-014 if it partitions types.
+**Also:** ADR-001 if it is a typed-IL node or a catalog type · ADR-015 and ADR-016 if it carries a `Value` or a literal payload · ADR-023 if it is an error type in `vql.error` or names a sort or a symbol · ADR-014 if it partitions types · ADR-026 if it is a `Term` case or holds a literal's kind.
 
 ### Changing the typed pipeline: catalog, binder or `BoundQuery`
 
-**Always:** ADR-001 · ADR-014 · ADR-015 · ADR-017 · ADR-020 · ADR-012
-The catalog as a contract valid by construction and `bind` as the single compilation step (ADR-001), the bind-time quantifiability check that must not be dropped (ADR-014), the literal branch through `literalValidators` and the `ConstRef`/`LiteralRef` split (ADR-015 §4), the range as a formula and its free-variable rules (ADR-017), where the binder accumulates errors and where it must not (ADR-020), and the error channel (ADR-012).
+**Always:** ADR-001 · ADR-014 · ADR-015 · ADR-017 · ADR-020 · ADR-012 · ADR-026
+The catalog as a contract valid by construction and `bind` as the single compilation step (ADR-001), the bind-time quantifiability check that must not be dropped (ADR-014), the literal branch through `literalValidators` and the `ConstRef`/`LiteralRef` split (ADR-015 §4), the range as a formula and its free-variable rules (ADR-017), where the binder accumulates errors and where it must not (ADR-020), the error channel (ADR-012), and the kind each literal sort declares and the binder checks (ADR-026).
 
 **Also:** ADR-016 if the literal payload's typing changes · ADR-023 if a `TypeCheckError` variant is added, removed or reshaped, because `BindError.details` carries it to the consumer unchanged · ADR-018 if what a function may return or `TypeCatalog.domainReturningFunctions` changes, because a consumer's targeting fragment admits that set.
 
@@ -88,7 +88,7 @@ Which failures are `require` and which are `Either` (ADR-012), where a parser th
 **Always:** ADR-001 · ADR-012 · ADR-004
 `VagueSemantics` as the canonical entry and `FolModel` as the pre-validated input (ADR-001 §5), the `Either`-only public surface (ADR-012), and the layer the entry sits in (ADR-004).
 
-**Also:** ADR-017 for `satisfyingSet` · ADR-018 for `FragmentCheck` · ADR-022 and ADR-023 for the refusal and bind-error contract · Layer 4 for every change, because register is the consumer.
+**Also:** ADR-017 for `satisfyingSet` · ADR-018 for `FragmentCheck` · ADR-022 and ADR-023 for the refusal and bind-error contract · ADR-026 for `Term`'s literal cases, `LiteralValidator` and what the printer writes · Layer 4 for every change, because register is the consumer.
 
 ### Changing fragment membership
 
@@ -130,6 +130,7 @@ ADR-003 rules out `scala.util.Random`, `java.util.Random` and `commons-math3`. N
 | ADR-023 | `ADR-023.md` | Accepted | Errors declared once in `vql.error`, `TypeId` and `SymbolName` in `vql.id`, the import directions between `vql.id`, `vql.error` and `vql.typed` |
 | ADR-024 | `ADR-024.md` | Accepted | The parse depth bound: the iterative lexer, `NestingBound.check` at both `Either` boundaries, what the counts bound, and the measured limits |
 | ADR-025 | `ADR-025.md` | Accepted | Order-independent evaluation: a dispatcher refusal as an unknown truth value under Kleene's strong logic, `OrderedDomain` and the declared order evaluation and sampling read |
+| ADR-026 | `ADR-026.md` | Accepted | Literal kinds: a number bare and text in quotes, the decimal join at both boundaries, `Term.Numeral`, `LiteralValidator`'s kind and the binder's refusal of the other kind, the printer's round trip |
 | — | `ADR-00X.md` | Active | The authoring template for a record. Not a decision record |
 
 ---
@@ -160,6 +161,9 @@ Read it as an index of collisions, not as a substitute for either record. Where 
 | ADR-018 × ADR-014 | ADR-018's `Targeting` admits functions by name, and reads as a symbol whitelist a consumer writes by hand. The names come from a rule on sorts: `TypeCatalog.domainReturningFunctions` selects the functions whose return sort is a `DomainType`. ADR-014 alone shows no fragment, and ADR-018 alone shows no sort. Changing what a function may return changes what a consumer's fragment admits. *Stated in both records' cross-ADR sections and ADR-014 §1.* |
 | ADR-012 × ADR-018 | `FragmentCheck.check` returns an `Either`, which reads as an operational-failure channel under ADR-012. It is a membership result with a reason. `Screening(k)` carries no `require` on `k` because `check` is total for a negative `k`. *Stated in ADR-018's cross-ADR section.* |
 
+| ADR-026 × ADR-007 | C8 reads as fixing `Term` at Harrison's two cases, so `Term.Numeral` reads as a breach. ADR-007's review criterion records it, and `nil` returns to Harrison's `Fn("nil", [])`. Folding `Numeral` back into `Const` to restore C8 makes `42` and `"42"` one value again. *Stated in ADR-007's review criterion and ADR-026's cross-ADR section.* |
+| ADR-026 × ADR-015 | ADR-015 reads as making the validator the whole injection boundary, so a validator that parses both `5000000` and `"5000000"` looks compliant. The kind beside it decides which form reaches the parser. Writing a `LiteralValidator` with the other kind admits the form ADR-026 refuses. *Stated in ADR-015's cross-ADR section and ADR-026's.* |
+
 A change that spans two Layer 1 activities is where a new collision is likely. When one is found, write the reconciliation into both records' cross-ADR sections and add a row here.
 
 ---
@@ -170,8 +174,8 @@ register (sibling checkout `/home/danago/projects/register/`, records in `docs/d
 
 | vql-engine | register | The dependency |
 |---|---|---|
-| ADR-015 §1, §4 | ADR-029 §3, row "FOL `VagueQueryParser.parse`" | register's injection defence states that "node references resolve at bind time through per-sort literal validators … whitelist-constrained, never interpolated". That holds while the binder routes constant-position tokens through `literalValidators` and never through text substitution. A change to the binder's literal branch reaches register's injection boundary. |
-| ADR-023 §2 | ADR-028 appendix §5, "Error Responses" | register's refusal table states that an `Unbound` refusal is `UNKNOWN_REFERENCE` "when every problem names a node the tree does not hold; `BIND_FAILED` otherwise". register decides that by reading `TypeCheckError.UnparseableConstant.sort`: `BindProblem.namesAbsentNode` holds when that sort is one of register's node-reference sorts. Renaming that field, changing what it holds, or splitting `UnparseableConstant` changes which code register reports, with no compile error if the field survives under another meaning. |
+| ADR-015 §1, §4, ADR-026 §4 | ADR-029 §3, row "FOL `VagueQueryParser.parse`" | register's injection defence states that "node references resolve at bind time through per-sort literal validators … whitelist-constrained, never interpolated". That holds while the binder routes constant-position tokens through `literalValidators` and never through text substitution. A change to the binder's literal branch reaches register's injection boundary. |
+| ADR-023 §2, ADR-026 §4 | ADR-028 appendix §5, "Error Responses" | register's refusal table states that an `Unbound` refusal is `UNKNOWN_REFERENCE` "when every problem names a node the tree does not hold; `BIND_FAILED` otherwise". register decides that by reading `TypeCheckError.UnparseableConstant.sort`: `BindProblem.namesAbsentNode` holds when that sort is one of register's node-reference sorts. Renaming that field, changing what it holds, or splitting `UnparseableConstant` changes which code register reports, with no compile error if the field survives under another meaning. |
 | ADR-001, ADR-015 | ADR-028 §1–§2, §4 | ADR-028 describes register's integration as a `TypeCatalog` and a `MapDispatcher` evaluated through `VagueSemantics.evaluateTyped`, with every argument read by `extract[A]`, and states that the library is parsed on both platforms (`QueryRequest.resolve` in the cross-compiled `common` module). A change to those entry points, or dropping the Scala.js build, makes those sections wrong. The appendix's "Domain" row states the domain as `RuntimeModel.domains(sort): Set[Value]`, so a change to the domain's type makes it wrong too. |
 | ADR-018 §3 | ADR-029 §3, row `TargetingPredicate.create` | register states the targeting predicate as "restricted to the targeting fragment (no quantifiers, and no function term other than a node-returning function), a single free variable, and no mitigation-state predicate and no node name". `Targeting` admits the functions a consumer passes and refuses the predicates it forbids. register passes the domain-returning functions of its catalog as the admitted set, and its mitigation-state predicates as the forbidden set. A change to what `Targeting` admits or forbids, or to `domainReturningFunctions`, changes what register's request boundary accepts. |
 | ADR-022 §2, §3 | ADR-035 §5, "What of the Caller's Query Text a Refusal May Carry" | register states which engine refusal fields it may pass to a client or a log, and what each holds. That rests on the token kinds, on the text types and their content, and on the literal alphabet `[A-Za-z0-9 /_.+-]`. Widening a text type, admitting a character to the alphabet, or adding a field that holds caller text makes that section wrong. |

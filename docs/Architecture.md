@@ -168,6 +168,7 @@ once in `vql.error` (ADR-023). See [ADR-002](ADR-002.md) and
 | [ADR-023](ADR-023.md) | Errors Declared Once above a Shared Identifier Package |
 | [ADR-024](ADR-024.md) | Parse Depth Bound — iterative lexer, nesting limits checked before parsing |
 | [ADR-025](ADR-025.md) | Order-Independent Evaluation — a dispatcher refusal is an unknown truth value; domains in a declared order |
+| [ADR-026](ADR-026.md) | Literal Kinds — a number bare, text in quotes; each literal sort declares its kind |
 
 ---
 
