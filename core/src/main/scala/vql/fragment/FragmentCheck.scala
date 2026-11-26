@@ -98,7 +98,7 @@ object FragmentCheck:
    */
   private def termViolations(term: Term, admitted: Set[SymbolName]): List[FragmentViolation] =
     term match
-      case Term.Var(_) | Term.Const(_)                                => Nil
+      case Term.Var(_) | Term.Const(_) | Term.Numeral(_)              => Nil
       case Term.Fn(name, args) if admitted.contains(SymbolName(name)) =>
         args.flatMap(termViolations(_, admitted))
       case Term.Fn(name, args)                                        =>
@@ -117,11 +117,13 @@ object FragmentCheck:
       case Formula.Forall(_, p)         => atomTerms(p)
       case Formula.Exists(_, p)         => atomTerms(p)
 
+  /** The literal argument, quoted or a numeral, of every application of `function` in `term`. */
   private def literalsIn(term: Term, function: SymbolName): List[LiteralText] =
     term match
-      case Term.Fn(name, Term.Const(literal) :: Nil) if name == function.value => List(LiteralText(literal))
-      case Term.Fn(_, args)                                                   => args.flatMap(literalsIn(_, function))
-      case Term.Var(_) | Term.Const(_)                                        => Nil
+      case Term.Fn(name, Term.Const(literal) :: Nil) if name == function.value   => List(LiteralText(literal))
+      case Term.Fn(name, Term.Numeral(literal) :: Nil) if name == function.value => List(LiteralText(literal))
+      case Term.Fn(_, args)                                                     => args.flatMap(literalsIn(_, function))
+      case Term.Var(_) | Term.Const(_) | Term.Numeral(_)                        => Nil
 
   /**
    * Maximum number of `Forall`/`Exists` nodes on any single root-to-leaf path. Nesting adds one

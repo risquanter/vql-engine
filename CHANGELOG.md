@@ -3,6 +3,39 @@
 This project follows early-semver (pre-1.0): breaking changes bump the minor
 version.
 
+## 0.24.0
+
+### Changed (breaking)
+
+- **A number and a quoted literal are different values.** `42` is the number
+  42 and `"42"` is the text "42". `logic.Term` gains `Numeral(text)`, and
+  `Term.Const` holds quoted text only. A bare `nil` is `Fn("nil", [])`. A
+  consumer's exhaustive match over `Term` meets `Numeral`. See ADR-026.
+- **`TypeCatalog.literalValidators` is `Map[TypeId, LiteralValidator]`.**
+  `LiteralValidator(kind: LiteralKind, parse: String => Option[Any])` declares
+  whether its sort takes numerals or text. `LiteralParser` gains `kind`, and
+  `LiteralParser.asValidator` returns a `LiteralValidator`; the library's
+  `Long` and `Double` parsers read numerals.
+- **A literal of the other kind no longer binds.** It is refused with the new
+  `TypeCheckError.LiteralKindMismatch(sort, expected, sourceText)`, and the
+  validator is not called. `"5000000"` at a numeral sort, and `42` at a text
+  sort, each give it. A consumer's exhaustive match over `TypeCheckError` meets
+  it.
+- A numeral never resolves a named constant from `TypeCatalog.constants`.
+
+### Added
+
+- `Lexer.lexWithDecimals`. `FOLParser.parse` lexes through it, so a bare
+  decimal such as `0.05` parses under `FOLParser` as under `VagueQueryParser`.
+- `Term.mkNumeral`, `StringUtil.isNumeral`.
+
+### Fixed
+
+- `FOLPrinter.print` writes text that `FOLParser.parse` reads back as the same
+  formula. A constant prints between quotes, a function with no arguments
+  prints `f()`, subtraction and division print with the parser's precedence,
+  and `~` is separated by a space from an operand that begins with a symbol.
+
 ## 0.23.0
 
 ### Changed (breaking)

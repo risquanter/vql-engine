@@ -14,21 +14,21 @@ class TermParserSpec extends FunSuite:
 
   test("parse constant (numeric)") {
     val result = parseFromString("42")
-    assertEquals(result, mkConst("42"))
+    assertEquals(result, mkNumeral("42"))
   }
 
   test("parse constant (nil)") {
+    // nil is Harrison's nullary application Fn("nil", [])
     val result = parseFromString("nil")
-    assertEquals(result, mkConst("nil"))
+    assertEquals(result, mkFn("nil", List()))
   }
 
   test("parse constant (decimal, pre-merged token)") {
-    // VagueQueryParser.mergeDecimalTokens pre-merges ["0", ".", "05"] → ["0.05"].
-    // TermParser receives the merged token; isConstName must recognise it via
-    // StringUtil.isDecimalLiteral so QueryBinder gets Term.Const("0.05") not Var("0.05").
+    // Lexer.lexWithDecimals merges ["0", ".", "05"] → ["0.05"]. TermParser
+    // receives the merged token and builds Term.Numeral("0.05"), not Var("0.05").
     import lexer.Token.*
     val (result, rest) = parse(List(Word("0.05")))
-    assertEquals(result, mkConst("0.05"))
+    assertEquals(result, mkNumeral("0.05"))
     assertEquals(rest, Nil)
   }
 
@@ -59,7 +59,7 @@ class TermParserSpec extends FunSuite:
 
   test("parse unary minus with constant") {
     val result = parseFromString("- 5")
-    assertEquals(result, mkFn("-", List(mkConst("5"))))
+    assertEquals(result, mkFn("-", List(mkNumeral("5"))))
   }
 
   test("parse addition (infix)") {
@@ -201,7 +201,7 @@ class TermParserSpec extends FunSuite:
       mkFn(
         "-",
         List(
-          mkConst("1"),
+          mkNumeral("1"),
           mkFn(
             "cos",
             List(
@@ -209,7 +209,7 @@ class TermParserSpec extends FunSuite:
                 "power",
                 List(
                   mkFn("+", List(mkVar("x"), mkVar("y"))),
-                  mkConst("2"),
+                  mkNumeral("2"),
                 ),
               )
             ),
@@ -220,37 +220,16 @@ class TermParserSpec extends FunSuite:
   }
 
   test("parse arithmetic: 2 * x + 3") {
-    // Should parse as: 2 * x + 3 = (2 * x) + 3
-    // Wait, no: + is lower precedence, so: 2 * (x + 3)?
-    // Actually: * binds tighter than +, but + is right-assoc
-    // So: 2 * x + 3 needs careful analysis
-    // Precedence: * > +, so: (2 * x) + 3? But + is right-assoc...
-    // Actually with right-assoc: a + b + c = a + (b + c)
-    // But different operators: 2 * x + 3
-    // * has higher precedence, so: (2 * x) + 3
-    // But + calls * as subparser, so it becomes: 2 * (x + 3)? No!
-    // Let me trace: parseRightInfix("+") calls parseRightInfix("*") as subparser
-    // parseRightInfix("*") parses "2" "*" "x", sees "+", stops, returns (2*x)
-    // Then parseRightInfix("+") sees (2*x) "+" "3", continues
-    // Result should be: 2 * x + 3 = (2 * x) + 3
-    // But wait, + is right-assoc, so single + doesn't matter
-    // Let me just test it
+    // parseRightInfix("+") parses its operands with the * level, which reads
+    // "2 * x" and stops at "+", so the result is (2 * x) + 3.
     val result = parseFromString("2 * x + 3")
-    // Based on precedence: * > +, should be: (2 * x) + 3
-    // But + is right-assoc, and calls * as subparser
-    // So first parse with * subparser: gets (2 * x)
-    // Then sees +, so continues: (2 * x) + 3
-    // But right-assoc would make it: 2 * (x + 3)?
-    // No! Right-assoc only matters for SAME operator
-    // For different precedence: higher binds first
-    // Answer: Fn("+", List(Fn("*", List(Fn("2"), Var("x"))), Fn("3")))
     assertEquals(
       result,
       mkFn(
         "+",
         List(
-          mkFn("*", List(mkConst("2"), mkVar("x"))),
-          mkConst("3"),
+          mkFn("*", List(mkNumeral("2"), mkVar("x"))),
+          mkNumeral("3"),
         ),
       ),
     )
@@ -264,12 +243,12 @@ class TermParserSpec extends FunSuite:
       mkFn(
         "::",
         List(
-          mkConst("1"),
+          mkNumeral("1"),
           mkFn(
             "::",
             List(
-              mkConst("2"),
-              mkConst("nil"),
+              mkNumeral("2"),
+              mkFn("nil", List()),
             ),
           ),
         ),
@@ -333,7 +312,7 @@ class TermParserSpec extends FunSuite:
                         "/",
                         List(
                           mkVar("u"),
-                          mkFn("^", List(mkVar("v"), mkConst("2"))),
+                          mkFn("^", List(mkVar("v"), mkNumeral("2"))),
                         ),
                       ),
                     ),
@@ -358,12 +337,12 @@ class TermParserSpec extends FunSuite:
     assertEquals(rest, Nil)
   }
 
-  test("T2: StringLit '42' → Term.Const('42') (string-typed, not numeric path)") {
+  test("T2: StringLit '42' → Term.Const('42'), text distinct from the numeral 42") {
     import lexer.Token.*
-    // Quoted "42" must take the StringLit arm — same Const value as the
-    // numeric path, but the path itself is the F2 contribution.
+    // Quoted "42" takes the StringLit arm and is text (ADR-026).
     val (result, rest) = parse(List(StringLit("42")))
     assertEquals(result, mkConst("42"))
+    assertNotEquals(result, mkNumeral("42"))
     assertEquals(rest, Nil)
   }
 
@@ -372,9 +351,22 @@ class TermParserSpec extends FunSuite:
     assertEquals(result, mkVar("Cyber"))
   }
 
-  test("T4: bare numeric Word → Term.Const (numeric path, unchanged)") {
+  test("T4: bare numeric Word → Term.Numeral") {
     val result = parseFromString("42")
-    assertEquals(result, mkConst("42"))
+    assertEquals(result, mkNumeral("42"))
+  }
+
+  test("a quoted nil is text, and a bound numeric name is a variable") {
+    assertEquals(parseFromString("\"nil\""), mkConst("nil"))
+    val formula = FOLParser.parse("forall 42. p(42)").fold(e => fail(e.message), identity)
+    formula match
+      case logic.Formula.Forall("42", logic.Formula.Atom(logic.FOL("p", List(term)))) => assertEquals(term, mkVar("42"))
+      case other                                                                       => fail(s"unexpected $other")
+  }
+
+  test("FOLParser reads a bare decimal as one numeral") {
+    val formula = FOLParser.parse("p(0.05)").fold(e => fail(e.message), identity)
+    assertEquals(formula, logic.Formula.Atom(logic.FOL("p", List(mkNumeral("0.05")))))
   }
 
   test("F2 end-to-end via lex+parse: \"IT Risk\" round-trips to Term.Const") {

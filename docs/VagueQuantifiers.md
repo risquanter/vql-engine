@@ -72,6 +72,7 @@ Q[operator]^{k/n}[tolerance] variable (range, scope)(answer_vars)
 | Range | FOL formula | `country(x)`, `server(x) /\ ~patched(x)` |
 | Scope | FOL formula | `large(x)`, `exists r . (has_risk(x, r) /\ critical(r))` |
 | Answer vars | `(y)` or `(y1, y2)` | Optional |
+| Literal | a number bare, text in quotes; each literal sort takes one kind (ADR-026) | `42`, `0.05`, `"IT Risk"` |
 
 ### Operators
 

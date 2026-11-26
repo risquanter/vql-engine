@@ -171,7 +171,7 @@ object ParsedQuery:
         "y",
         And(
           Atom(FOL("hasGDP_agr", List(mkVar("x"), mkVar("y")))),
-          Atom(FOL("<=", List(mkVar("y"), mkConst("20")))),
+          Atom(FOL("<=", List(mkVar("y"), mkNumeral("20")))),
         ),
       ),
       answerVars = Nil, // Boolean query

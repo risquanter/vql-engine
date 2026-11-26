@@ -62,8 +62,8 @@ class FOLParserSpec extends FunSuite:
             mkFn(
               "+",
               List(
-                mkFn("*", List(mkConst("2"), mkVar("x"))),
-                mkConst("3"),
+                mkFn("*", List(mkNumeral("2"), mkVar("x"))),
+                mkNumeral("3"),
               ),
             ),
             mkVar("y"),

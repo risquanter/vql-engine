@@ -19,6 +19,15 @@ enum SymbolKind:
   case Predicate
   case Function
 
+/** How a literal is written: a number without quotes, or text between quotes (ADR-026). */
+enum LiteralKind:
+  case Numeral
+  case Text
+
+  def label: String = this match
+    case Numeral => "a number written without quotes"
+    case Text    => "text written between quotes"
+
 /** Why `QueryBinder` refused a query or a satisfying-set formula. */
 enum TypeCheckError:
   case UnknownPredicate(name: SymbolText)
@@ -36,6 +45,17 @@ enum TypeCheckError:
    * the absence of *any* mapping (no constant, no validator). See ADR-015 §4.
    */
   case UnparseableConstant(name: LiteralText, sort: TypeId, sourceText: LiteralText)
+
+  /**
+   * A literal reached a sort whose validator takes the other kind of literal. The validator was not
+   * called (ADR-026).
+   * {{{
+   * // Loss takes numerals; the query writes "5000000"
+   * LiteralKindMismatch(TypeId("Loss"), LiteralKind.Numeral, LiteralText("5000000")).message
+   * // Loss takes a number written without quotes: '5000000'
+   * }}}
+   */
+  case LiteralKindMismatch(sort: TypeId, expected: LiteralKind, sourceText: LiteralText)
 
   /**
    * The quantified variable resolves to a sort that is not one of the catalog's domain types. The
@@ -65,6 +85,8 @@ enum TypeCheckError:
       s"conflicting inferred types for '${name.value}': ${left.value} vs ${right.value}"
     case UnparseableConstant(_, sort, sourceText)   =>
       s"cannot parse '${sourceText.value}' as ${sort.value}"
+    case LiteralKindMismatch(sort, expected, sourceText) =>
+      s"${sort.value} takes ${expected.label}: '${sourceText.value}'"
     case TypeNotQuantifiable(sort)                  =>
       s"type '${sort.value}' is not a domain type and cannot be quantified over"
     case UnexpectedFreeVar(name)                    =>

@@ -29,12 +29,23 @@ class FOLPrinterSpec extends FunSuite:
 
   test("print constant") {
     val tm = Term.mkConst("42")
-    assertEquals(printTerm(tm), "42")
+    assertEquals(printTerm(tm), "\"42\"")
+  }
+
+  test("print numeral") {
+    assertEquals(printTerm(Term.mkNumeral("42")), "42")
+    assertEquals(printTerm(Term.mkNumeral("0.05")), "0.05")
+  }
+
+  test("print constants between quotes, the empty one included") {
+    assertEquals(printTerm(Term.mkConst("IT Risk")), "\"IT Risk\"")
+    assertEquals(printTerm(Term.mkConst("0.05")), "\"0.05\"")
+    assertEquals(printTerm(Term.mkConst("")), "\"\"")
   }
 
   test("print nullary function") {
     val tm = Term.mkFn("c", Nil)
-    assertEquals(printTerm(tm), "c")
+    assertEquals(printTerm(tm), "c()")
   }
 
   test("print unary function") {
@@ -120,7 +131,7 @@ class FOLPrinterSpec extends FunSuite:
       "<",
       List(
         Term.mkVar("x"),
-        Term.mkFn("+", List(Term.mkVar("y"), Term.mkConst("1"))),
+        Term.mkFn("+", List(Term.mkVar("y"), Term.mkNumeral("1"))),
       ),
     )
     assertEquals(printAtom(atom), "x < y + 1")
@@ -377,6 +388,82 @@ class FOLPrinterSpec extends FunSuite:
   test("convenience method: print term") {
     val tm = Term.mkFn("f", List(Term.mkVar("x")))
     assertEquals(print(tm), "f(x)")
+  }
+
+  // ==================== The parser's precedence and the negation spacing ====================
+
+  /** The text the printer writes for `source`, parsed. */
+  private def reprinted(source: String): String = printFormula(parseOk(source))
+
+  test("subtraction and division print with exactly the brackets the parser needs") {
+    val cases = List(
+      "x - (y + z) = w" -> "x - (y + z) = w",
+      "x - (y - z) = w" -> "x - (y - z) = w",
+      "x / (y * z) = w" -> "x / (y * z) = w",
+      "x / (y / z) = w" -> "x / (y / z) = w",
+      "(x - y) - z = w" -> "x - y - z = w",
+      "x ^ y ^ z = w"   -> "x ^ y ^ z = w",
+    )
+    cases.foreach((source, printed) => assertEquals(reprinted(source), printed))
+  }
+
+  test("a negation is spaced from an operand that begins with a symbol, and only then") {
+    assertEquals(reprinted("~(~p)"), "~ ~p")
+    assertEquals(reprinted("~(-(x) = y)"), "~ -(x) = y")
+    assertEquals(reprinted("~P(x)"), "~P(x)")
+  }
+
+  // ==================== The law: parse(print(f)) == f (ADR-026) ====================
+
+  /** A ULID: 26 Crockford base-32 characters, chosen here. */
+  private val ulid = "01HQ8ZK3ABCDEFGHJKMNPQRSTV"
+
+  private val lawSources: List[String] = List(
+    "p(\"IT Risk\")",
+    s"eq(x, node_id(\"$ulid\"))",
+    "p(\"\")",
+    "p(\"0.05\")",
+    "p(0.05)",
+    "p(\"42\")",
+    "p(42)",
+    "p(nil)",
+    "p(\"nil\")",
+    "forall 42. p(42)",
+    "forall nil. p(nil)",
+    "c() = d",
+    "x - (y + z) = w",
+    "x - y - z = w",
+    "x - (y - z) = w",
+    "x / (y / z) = w",
+    "x ^ y ^ z = w",
+    "x :: y :: z = w",
+    "1 :: 2 :: nil = w",
+    "-(x) + y = z",
+    "x - -(y) = z",
+    "~(p(x) /\\ q(x))",
+    "~(~p)",
+    "~ ~p",
+    "~(-(x) = y)",
+    "~P(x)",
+    "(p ==> q) ==> r",
+    "p ==> q ==> r",
+    "forall x y. exists z. p(x, y, z)",
+    "(forall x. p(x)) /\\ q",
+    s"leaf(x) /\\ descendant_of(x, node_id(\"$ulid\"))",
+  )
+
+  test("every source parses back to itself after printing") {
+    lawSources.foreach { source =>
+      val parsed = parseOk(source)
+      assertEquals(FOLParser.parse(printFormula(parsed)), Right(parsed), s"source: $source")
+    }
+  }
+
+  test("a formula at both nesting limits prints and parses back") {
+    // 253 negations and the header's three operators make 256; the formula's `(`, `p(` and 62 `f(`s make 64
+    val source = "~ " * 253 + "p(" + "f(" * 62 + "x" + ")" * 62 + ")"
+    val parsed = parseOk(source)
+    assertEquals(FOLParser.parse(printFormula(parsed)), Right(parsed))
   }
 
 end FOLPrinterSpec

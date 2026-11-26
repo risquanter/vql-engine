@@ -51,19 +51,11 @@ object StringUtil:
   val punctuation: Char => Boolean = matches("()[]{}.,;")
 
   /**
-   * Symbolic operator characters
+   * Symbolic operator characters.
    *
-   * TODO: OVERLAP ISSUE - The characters . , ; appear in BOTH symbolic and punctuation! This causes
-   * them to be treated as symbolic (checked first in lexer), allowing multi-char tokens like "..."
-   * or ",,," instead of individual tokens.
-   *
-   * Consider removing . , ; from symbolic to make them single-char only: val symbolic =
-   * matches("~`!@#$%^&*-+=|\\:<>?/")
-   *
-   * This would ensure:
-   *   - "forall x. P(x)" tokenizes . correctly
-   *   - "f(x, y)" keeps , as single token
-   *   - Statements ending with ; stay single-char
+   * The set holds `.` and `;` beside the operator characters. `Lexer.lex` reads `.` as punctuation
+   * before it tests this set, so a symbolic run never holds `.`. `;` lexes as part of a symbolic
+   * run.
    */
   val symbolic: Char => Boolean = matches("~`!@#$%^&*-+=|\\:;<>.?/")
 
@@ -97,5 +89,9 @@ object StringUtil:
    */
   def isDecimalLiteral(s: String): Boolean =
     s.nonEmpty && s.matches("""\d+\.\d+""")
+
+  /** Digits, or digits `.` digits: the text of a numeral. */
+  def isNumeral(s: String): Boolean =
+    isNumeric(s) || isDecimalLiteral(s)
 
 end StringUtil

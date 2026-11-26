@@ -50,7 +50,7 @@ end FOLDemo
  *
  * Formulas are built using the Formula enum constructors. The basic building
  * blocks are:
- * - Term: variables (Var), constants (Const), functions (Fn)
+ * - Term: variables (Var), constants (Const), numerals (Numeral), functions (Fn)
  * - FOL: predicates/relations over terms
  * - Formula: logical connectives and quantifiers
  */
@@ -67,19 +67,19 @@ def buildingFormulasDemo(): Unit =
   println(s"  Variable x: $x")
   println(s"  Variable y: $y")
 
-  // Constants represent specific objects
+  // Constants represent specific objects; numerals represent numbers
   val john = Term.mkConst("john")
-  val five = Term.mkConst("5")
+  val five = Term.mkNumeral("5")
   println(s"  Constant john: $john")
-  println(s"  Constant 5: $five")
+  println(s"  Numeral 5: $five")
 
   // Functions combine terms
   val age = Term.mkFn("age", List(Term.mkVar("x")))
   println(s"  Function age(x): $age")
 
-  // The Term class has methods like +, -, *, / for building expressions
-  val expr1 = Term.mkFn("+", List(Term.mkVar("x"), Term.mkConst("2"))) // x + 2
-  val expr2 = Term.mkFn("*", List(Term.mkConst("3"), Term.mkVar("y"))) // 3 * y
+  // An arithmetic expression is a function application named +, -, *, / or ^
+  val expr1 = Term.mkFn("+", List(Term.mkVar("x"), Term.mkNumeral("2"))) // x + 2
+  val expr2 = Term.mkFn("*", List(Term.mkNumeral("3"), Term.mkVar("y"))) // 3 * y
   println(s"  Expression x + 2: $expr1")
   println(s"  Expression 3 * y: $expr2")
   println()
@@ -89,7 +89,7 @@ def buildingFormulasDemo(): Unit =
 
   val pred1 = Formula.Atom(FOL("human", List(Term.mkConst("socrates"))))     // human(socrates)
   val pred2 = Formula.Atom(FOL("mortal", List(Term.mkVar("x"))))             // mortal(x)
-  val rel   = Formula.Atom(FOL("=", List(Term.mkVar("x"), Term.mkConst("5")))) // x = 5
+  val rel   = Formula.Atom(FOL("=", List(Term.mkVar("x"), Term.mkNumeral("5")))) // x = 5
   println(s"  human(socrates): $pred1")
   println(s"  mortal(x): $pred2")
   println(s"  x = 5: $rel")
@@ -386,15 +386,15 @@ def arithmeticModelDemo(): Unit =
   println(s"  2 + 3 = 5? ${FOLSemantics.holds(sum, model, Valuation(Map.empty))}")
 
   // 4 is even
-  val evenFour = Formula.Atom(FOL("even", List(Term.mkConst("4"))))
+  val evenFour = Formula.Atom(FOL("even", List(Term.mkNumeral("4"))))
   println(s"  4 is even? ${FOLSemantics.holds(evenFour, model, Valuation(Map.empty))}")
 
   // 7 is prime
-  val primeSeven = Formula.Atom(FOL("prime", List(Term.mkConst("7"))))
+  val primeSeven = Formula.Atom(FOL("prime", List(Term.mkNumeral("7"))))
   println(s"  7 is prime? ${FOLSemantics.holds(primeSeven, model, Valuation(Map.empty))}")
 
   // 3 < 5
-  val comparison = Formula.Atom(FOL("<", List(Term.mkConst("3"), Term.mkConst("5"))))
+  val comparison = Formula.Atom(FOL("<", List(Term.mkNumeral("3"), Term.mkNumeral("5"))))
   println(s"  3 < 5? ${FOLSemantics.holds(comparison, model, Valuation(Map.empty))}")
   println()
 

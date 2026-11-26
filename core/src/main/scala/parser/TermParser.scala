@@ -12,12 +12,13 @@ import util.StringUtil.*
  *
  * Parses first-order logic terms with:
  *   - Variables: x, y, z
- *   - Constants: 42, nil, "IT Risk" (emitted as `Term.Const`; see [[isConstName]])
- *   - Functions: f(x, y), +(x, y)
+ *   - Numerals: 42, 0.05 (emitted as `Term.Numeral`; see [[constantOf]])
+ *   - Constants: "IT Risk" (emitted as `Term.Const`)
+ *   - Functions: f(x, y), f(), and the list terminator nil as `Fn("nil", [])`
  *   - 6 levels of infix operators with different associativity
  *
- * Element-type refinement note: parser arms now match on [[lexer.Token]] cases rather than raw
- * strings (ADR-007 C13). The 1:1 expansion preserves Harrison's algorithmic structure verbatim.
+ * Parser arms match on [[lexer.Token]] cases rather than raw strings (ADR-007 C13). The 1:1
+ * expansion preserves Harrison's algorithmic structure verbatim.
  *
  * Intentional deviations from Harrison OCaml are documented in [[isConstName]] and
  * [[parseAtomicTerm]].
@@ -33,11 +34,27 @@ object TermParser:
    *   - All numeric digits (e.g., "42", "0", "10000000")
    *   - The special name "nil"
    *   - A decimal literal (e.g., "0.05", "3.14") — intentional deviation from Harrison OCaml;
-   *     merged decimal tokens arrive as a single [[lexer.Token.Word]] via VagueQueryParser's
-   *     `mergeDecimalTokens` post-processor.
+   *     a decimal arrives as a single [[lexer.Token.Word]] from `Lexer.lexWithDecimals`.
    */
   private def isConstName(s: String): Boolean =
-    s.forall(numeric) || s == "nil" || StringUtil.isDecimalLiteral(s)
+    s.forall(numeric) || s == NilName || StringUtil.isDecimalLiteral(s)
+
+  /** Harrison's list terminator, a constant name in `is_const_name`. */
+  private val NilName: String = "nil"
+
+  /**
+   * The term of a bare constant name: `Fn("nil", [])`, as `fol.ml` builds every constant, or a
+   * numeral (ADR-026).
+   *
+   * {{{
+   * constantOf("nil")   // Fn("nil", Nil)
+   * constantOf("0.05")  // Numeral("0.05")
+   * }}}
+   */
+  private def constantOf(name: String): Term =
+    name match
+      case NilName => Term.mkFn(NilName, List())
+      case numeral => Term.mkNumeral(numeral)
 
   /**
    * Parse atomic term (highest precedence / base case)
@@ -58,10 +75,12 @@ object TermParser:
    * Scala extensions:
    *  - [[lexer.Token.StringLit]] (quoted literal, e.g. `"IT Risk"`) → always
    *    a [[Term.Const]] carrying the inner content, so a multi-word name is
-   *    a constant and never a variable. The numeric / `nil` / decimal path
-   *    through [[isConstName]] is unchanged.
-   *  - Every term is built through [[Term.mkVar]], [[Term.mkFn]] and
-   *    [[Term.mkConst]], where the OCaml source applies the constructors.
+   *    a constant and never a variable, and `"42"` is text.
+   *  - A constant name through [[isConstName]] is a [[Term.Numeral]] when it
+   *    is a number, and `Fn("nil", [])` for `nil` ([[constantOf]]).
+   *  - Every term is built through [[Term.mkVar]], [[Term.mkFn]],
+   *    [[Term.mkConst]] and [[Term.mkNumeral]], where the OCaml source applies
+   *    the constructors.
    */
   def parseAtomicTerm(vs: List[String])(inp: List[Token]): ParseResult[Term] =
     inp match
@@ -99,14 +118,11 @@ object TermParser:
         )
 
       case Token.Word(a) :: rest =>
-        // Variable or constant.
-        // It's a constant if: all numeric OR "nil" OR decimal literal AND not
-        // in bound variables.
-        // NOTE: intentional deviation from Harrison OCaml — OCaml emits Fn(a,[])
-        // for zero-arity constants because its `term` type has no Const variant.
-        // This Scala port adds Term.Const precisely so QueryBinder can distinguish
-        // inline literals from zero-arity function applications at the bind phase.
-        if isConstName(a) && !vs.contains(a) then (Term.mkConst(a), rest)
+        // Variable or constant. It's a constant if: all numeric OR "nil" OR
+        // decimal literal AND not in bound variables. A number becomes a
+        // Term.Numeral, so QueryBinder tells it from quoted text; nil stays
+        // Harrison's Fn(a,[]).
+        if isConstName(a) && !vs.contains(a) then (constantOf(a), rest)
         else (Term.mkVar(a), rest)
 
       case _ :: _ =>

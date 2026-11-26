@@ -57,6 +57,7 @@ object FOLUtil:
    * A term's free variables are:
    * - For Var(x): just [x]
    * - For Fn(f, args): union of free vars in all args
+   * - For Const and Numeral: none
    *
    * @param tm The term to analyze
    * @return List of variable names (as strings)
@@ -66,6 +67,7 @@ object FOLUtil:
       case Term.Var(x)      => List(x)
       case Term.Fn(f, args) => unions(args.map(fvt))
       case Term.Const(_)    => List()
+      case Term.Numeral(_)  => List()
 
   // ==================== Variables in Formulas ====================
 
@@ -182,6 +184,7 @@ object FOLUtil:
       case Term.Var(x)      => subst.getOrElse(x, tm)
       case Term.Fn(f, args) => Term.Fn(f, args.map(tsubst(subst, _)))
       case Term.Const(_)    => tm
+      case Term.Numeral(_)  => tm
 
   // ==================== Variable Renaming ====================
 

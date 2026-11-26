@@ -298,4 +298,19 @@ class LexerSpec extends FunSuite:
     assertEquals(tokens.take(2), List(Word("p"), OpSym("\\/")))
   }
 
+  // ── lexWithDecimals ─────────────────────────────────────────────────
+
+  test("lexWithDecimals joins digits, a dot and digits into one word") {
+    assertEquals(lexWithDecimals(explode("p(0.05)")), List(Word("p"), LParen, Word("0.05"), RParen))
+  }
+
+  test("lexWithDecimals leaves a dot beside a non-digit word as three tokens") {
+    assertEquals(lexWithDecimals(explode("x.y")), List(Word("x"), Dot, Word("y")))
+    assertEquals(lexWithDecimals(explode("1.x")), List(Word("1"), Dot, Word("x")))
+  }
+
+  test("lex alone keeps a decimal as three tokens") {
+    assertEquals(lex(explode("0.05")), List(Word("0"), Dot, Word("05")))
+  }
+
 end LexerSpec

@@ -141,7 +141,7 @@ class FOLAtomParserSpec extends FunSuite:
     val result = parseFromString("forall x . x < 2")
     assertEquals(
       result,
-      mkForall("x", Atom(FOL("<", List(mkVar("x"), mkConst("2"))))),
+      mkForall("x", Atom(FOL("<", List(mkVar("x"), mkNumeral("2"))))),
     )
   }
 
@@ -205,8 +205,8 @@ class FOLAtomParserSpec extends FunSuite:
             mkFn(
               "+",
               List(
-                mkFn("*", List(mkConst("2"), mkVar("x"))),
-                mkConst("1"),
+                mkFn("*", List(mkNumeral("2"), mkVar("x"))),
+                mkNumeral("1"),
               ),
             ),
             mkVar("y"),
@@ -342,11 +342,11 @@ class FOLAtomParserSpec extends FunSuite:
             mkFn(
               "+",
               List(
-                mkFn("*", List(mkConst("2"), mkVar("x"))),
-                mkConst("3"),
+                mkFn("*", List(mkNumeral("2"), mkVar("x"))),
+                mkNumeral("3"),
               ),
             ),
-            mkFn("-", List(mkVar("y"), mkConst("1"))),
+            mkFn("-", List(mkVar("y"), mkNumeral("1"))),
           ),
         )
       ),

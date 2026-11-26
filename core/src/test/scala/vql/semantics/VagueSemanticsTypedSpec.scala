@@ -3,7 +3,7 @@ package vql.semantics
 import lexer.{Lexer, LiteralText, SymbolText, VariableText}
 import logic.{FOL, Formula, Term}
 import munit.FunSuite
-import vql.error.{MismatchSite, ParseRefusal, QueryError, SymbolKind, TypeCheckError}
+import vql.error.{LiteralKind, MismatchSite, ParseRefusal, QueryError, SymbolKind, TypeCheckError}
 import vql.error.QueryError.EvaluationFailure
 import parser.{FOLParser, NestingBound, SourcePosition}
 import parser.NestingFailure.{ParenthesesTooDeep, TooManyOperators}
@@ -20,6 +20,8 @@ import vql.typed.{
   BoundVar,
   FolModel,
   FunctionSig,
+  LiteralParser,
+  LiteralValidator,
   MapDispatcher,
   OrderedDomain,
   PredicateSig,
@@ -212,8 +214,8 @@ class VagueSemanticsTypedSpec extends FunSuite:
   private val lossSort = TypeId("Loss")
   private val probSort = TypeId("Probability")
 
-  // Asset is a domain type to quantify over; Loss and Probability are value types
-  // whose literal validators reject non-numeric / out-of-range constants.
+  // Asset is a domain type to quantify over. Loss takes a whole-number numeral and
+  // Probability a numeral between 0 and 1, so a numeral outside either is unparseable.
   private val sortCatalog = TypeCatalog.unsafe(
     types = Set(DomainType(asset), ValueType(lossSort), ValueType(probSort)),
     predicates = Map(
@@ -222,8 +224,8 @@ class VagueSemanticsTypedSpec extends FunSuite:
       SymbolName("likely") -> PredicateSig(List(asset, probSort)),
     ),
     literalValidators = Map(
-      lossSort -> (s => s.toDoubleOption),
-      probSort -> (s => s.toDoubleOption.filter(d => d >= 0.0 && d <= 1.0)),
+      lossSort -> LiteralParser.asValidator[Long],
+      probSort -> LiteralValidator(LiteralKind.Numeral, s => s.toDoubleOption.filter(d => d >= 0.0 && d <= 1.0)),
     ),
   )
 
@@ -266,17 +268,17 @@ class VagueSemanticsTypedSpec extends FunSuite:
   test(
     "AC-1/AC-7: a sole unparseable constant surfaces its sort name through evaluateTyped, with one message source"
   ):
-    val e = bindErrorFor(Formula.Atom(FOL("big", List(Term.mkVar("x"), Term.mkConst("abc")))))
+    val e = bindErrorFor(Formula.Atom(FOL("big", List(Term.mkVar("x"), Term.mkNumeral("0.5")))))
     e.details match
       case List(d: TypeCheckError.UnparseableConstant) =>
         assertEquals(d.sort, TypeId("Loss"))
-        assertEquals(d.sourceText, LiteralText("abc"))
+        assertEquals(d.sourceText, LiteralText("0.5"))
         // AC-7: the error's message is the very string the message list carries
         assertEquals(e.messages, List(d.message))
       case other => fail(s"expected one UnparseableConstant detail, got $other")
 
   test("AC-3: a homogeneous non-node unparseable carries both its sort and its message"):
-    val e = bindErrorFor(Formula.Atom(FOL("likely", List(Term.mkVar("x"), Term.mkConst("2.0")))))
+    val e = bindErrorFor(Formula.Atom(FOL("likely", List(Term.mkVar("x"), Term.mkNumeral("2.0")))))
     e.details match
       case List(d: TypeCheckError.UnparseableConstant) =>
         assertEquals(d.sort, TypeId("Probability"))
@@ -284,14 +286,14 @@ class VagueSemanticsTypedSpec extends FunSuite:
       case other => fail(s"expected one UnparseableConstant detail, got $other")
 
   test("BindError.details holds the binder's TypeCheckError values unchanged"):
-    val query = sortQuery(Formula.And(bigConst("abc"), leafArity2))
+    val query = sortQuery(Formula.And(bigConst("0.5"), leafArity2))
     QueryBinder.bind(query, sortCatalog) match
-      case Left(errors) => assertEquals(bindErrorFor(Formula.And(bigConst("abc"), leafArity2)).details, errors)
+      case Left(errors) => assertEquals(bindErrorFor(Formula.And(bigConst("0.5"), leafArity2)).details, errors)
       case Right(_)     => fail("expected the binder to refuse the query")
 
   test("AC-5: messages match the plain rendered strings a text-only consumer reads"):
-    val e = bindErrorFor(Formula.Atom(FOL("big", List(Term.mkVar("x"), Term.mkConst("abc")))))
-    assertEquals(e.messages, List("cannot parse 'abc' as Loss"))
+    val e = bindErrorFor(Formula.Atom(FOL("big", List(Term.mkVar("x"), Term.mkNumeral("0.5")))))
+    assertEquals(e.messages, List("cannot parse '0.5' as Loss"))
 
   test("AC-6: a bind error's message is derived from its fields"):
     val d: TypeCheckError = TypeCheckError.UnparseableConstant(LiteralText("n"), TypeId("Loss"), LiteralText("n"))
@@ -301,7 +303,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
 
   // Scope fragments over the sortCatalog fixture (range is leaf(x), so x: Asset).
   private def bigConst(c: String): Formula[FOL] =
-    Formula.Atom(FOL("big", List(Term.mkVar("x"), Term.mkConst(c))))
+    Formula.Atom(FOL("big", List(Term.mkVar("x"), Term.mkNumeral(c))))
 
   private val leafArity2: Formula[FOL] =
     Formula.Atom(FOL("leaf", List(Term.mkVar("x"), Term.mkVar("x"))))
@@ -312,13 +314,13 @@ class VagueSemanticsTypedSpec extends FunSuite:
       case other                         => fail(s"expected BindError, got $other")
 
   test("AC-A: two independent errors across a conjunction are reported together, in source order"):
-    // big(x, "abc") — "abc" is not a Loss; leaf(x, x) — arity 1 called with 2.
-    val e = bindErrorFor(Formula.And(bigConst("abc"), leafArity2))
+    // big(x, 0.5) — 0.5 is not a whole-number Loss; leaf(x, x) — arity 1 called with 2.
+    val e = bindErrorFor(Formula.And(bigConst("0.5"), leafArity2))
     assertEquals(e.details.length, 2)
     e.details match
       case List(d: TypeCheckError.UnparseableConstant, a: TypeCheckError.ArityMismatch) =>
         assertEquals(d.sort, TypeId("Loss"))
-        assertEquals(d.sourceText, LiteralText("abc"))
+        assertEquals(d.sourceText, LiteralText("0.5"))
         assertEquals(a.symbol, SymbolText.of("leaf"))
         assertEquals(a.kind, SymbolKind.Predicate)
         assertEquals(a.expected, 1)
@@ -335,31 +337,31 @@ class VagueSemanticsTypedSpec extends FunSuite:
         case _                                     => false
       }
     // Mixed list: one unparseable + one arity error → predicate false (BIND_FAILED).
-    assert(!allUnparseableLoss(bindErrorFor(Formula.And(bigConst("abc"), leafArity2))))
+    assert(!allUnparseableLoss(bindErrorFor(Formula.And(bigConst("0.5"), leafArity2))))
     // Homogeneous list: two unparseable Loss constants → predicate true, over length 2.
-    val homo = bindErrorFor(Formula.And(bigConst("abc"), bigConst("def")))
+    val homo = bindErrorFor(Formula.And(bigConst("0.5"), bigConst("0.25")))
     assertEquals(homo.details.length, 2)
     assert(allUnparseableLoss(homo))
 
   test("AC-C: accumulated errors preserve source order and hold no duplicate for one mistake"):
-    val e = bindErrorFor(Formula.And(bigConst("abc"), bigConst("def")))
-    assertEquals(e.messages, List("cannot parse 'abc' as Loss", "cannot parse 'def' as Loss"))
+    val e = bindErrorFor(Formula.And(bigConst("0.5"), bigConst("0.25")))
+    assertEquals(e.messages, List("cannot parse '0.5' as Loss", "cannot parse '0.25' as Loss"))
     assertEquals(e.details, e.details.distinct)
 
   test("AC-D: sequential points still short-circuit — a failed range hides a scope error"):
-    // range = big(x, "abc") fails; scope = leaf(x, x) also fails; only the range
+    // range = big(x, 0.5) fails; scope = leaf(x, x) also fails; only the range
     // error is reported, because scope binds against the range's output environment.
     val q = ParsedQuery(
       quantifier = Quantifier.mkAbout(1, 2, 0.01),
       variable = "x",
-      range = bigConst("abc"),
+      range = bigConst("0.5"),
       scope = leafArity2,
       answerVars = Nil,
     )
     val e = bindErrorForQuery(q, sortModel)
     assertEquals(e.details.length, 1)
     e.details.head match
-      case d: TypeCheckError.UnparseableConstant => assertEquals(d.sourceText, LiteralText("abc"))
+      case d: TypeCheckError.UnparseableConstant => assertEquals(d.sourceText, LiteralText("0.5"))
       case other => fail(s"expected the range's UnparseableConstant, got $other")
 
   test("AC-E: mergeEnvs reports every conflicting variable, not just the first"):
@@ -720,7 +722,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
         SymbolName("same")     -> PredicateSig(List(asset, asset)),
         SymbolName("critical") -> PredicateSig(List(asset)),
       ),
-      literalValidators = Map(assetIdSort -> (s => Some(s))),
+      literalValidators = Map(assetIdSort -> LiteralValidator(LiteralKind.Text, s => Some(s))),
     )
     val dispatcher    = new RuntimeDispatcher:
       override def evalFunction(name: SymbolName, args: List[Value]): Either[String, Any] =
@@ -864,9 +866,10 @@ class VagueSemanticsTypedSpec extends FunSuite:
     )
   }
 
+  // Handle has no equals or hashCode override, so its hashCode comes from object identity.
+  private final class Handle(val key: String)
+
   test("e2e: a sampled query over identity-hashed carriers selects the same elements in any input order") {
-    // Handle has no equals or hashCode override, so its hashCode comes from object identity.
-    final class Handle(val key: String)
     given Ordering[Handle] = Ordering.by(_.key)
 
     val handleCatalog = TypeCatalog.unsafe(
@@ -890,5 +893,53 @@ class VagueSemanticsTypedSpec extends FunSuite:
     assert(forward.size < 200, s"expected a sample, got all ${forward.size} elements")
     assertEquals(sampledKeys(handles.reverse), forward)
   }
+
+  // ==================== Literal kinds, parse to evaluation (ADR-026) ====================
+
+  private val nameSort = TypeId("Name")
+
+  /** `Loss` takes numerals and `Name` takes quoted text; every predicate holds. */
+  private val kindModel =
+    val kindCatalog = TypeCatalog.unsafe(
+      types = Set(DomainType(asset), ValueType(lossSort), ValueType(nameSort)),
+      predicates = Map(
+        SymbolName("leaf")    -> PredicateSig(List(asset)),
+        SymbolName("gt_loss") -> PredicateSig(List(asset, lossSort)),
+        SymbolName("named")   -> PredicateSig(List(asset, nameSort)),
+      ),
+      literalValidators = Map(
+        lossSort -> LiteralParser.asValidator[Long],
+        nameSort -> LiteralValidator(LiteralKind.Text, s => Option.when(s == "a1")(s)),
+      ),
+    )
+    val dispatcher  = MapDispatcher(
+      predicates = Map(
+        SymbolName("leaf")    -> (_ => Right(true)),
+        SymbolName("gt_loss") -> (_ => Right(true)),
+        SymbolName("named")   -> (_ => Right(true)),
+      ),
+      functions = Map.empty,
+    )
+    FolModel(kindCatalog, RuntimeModel(domains = Map(asset -> assetDomain), dispatcher = dispatcher))
+      .fold(e => fail(s"FolModel construction failed: $e"), identity)
+
+  end kindModel
+
+  private def evaluateText(scope: String): Either[QueryError, Double] =
+    VagueQueryParser
+      .parse(s"Q[>=]^{1/2} x (leaf(x), $scope)")
+      .flatMap(VagueSemantics.evaluateTyped(_, kindModel, samplingParams = SamplingParams.exact))
+      .map(_.result.proportion)
+
+  test("a numeral at a numeral sort and quoted text at a text sort evaluate"):
+    assertEquals(evaluateText("gt_loss(x, 5)"), Right(1.0))
+    assertEquals(evaluateText("named(x, \"a1\")"), Right(1.0))
+
+  test("quoted text at a numeral sort and a numeral at a text sort are refused at bind"):
+    def details(scope: String): List[TypeCheckError] = evaluateText(scope) match
+      case Left(e: QueryError.BindError) => e.details
+      case other                         => fail(s"expected BindError, got $other")
+    assertEquals(details("gt_loss(x, \"5\")"), List(TypeCheckError.LiteralKindMismatch(lossSort, LiteralKind.Numeral, LiteralText("5"))))
+    assertEquals(details("named(x, 1)"), List(TypeCheckError.LiteralKindMismatch(nameSort, LiteralKind.Text, LiteralText("1"))))
 
 end VagueSemanticsTypedSpec

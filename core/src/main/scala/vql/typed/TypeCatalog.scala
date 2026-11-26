@@ -1,11 +1,21 @@
 package vql.typed
 
 import TypeDecl.*
-import vql.error.{DeclarationSite, SymbolKind, TypeCatalogError}
+import vql.error.{DeclarationSite, LiteralKind, SymbolKind, TypeCatalogError}
 
 case class FunctionSig(params: List[TypeId], returns: TypeId)
 
 case class PredicateSig(params: List[TypeId])
+
+/**
+ * The validator of a literal sort: the kind of literal the sort takes, and the parser of its text.
+ * The binder calls `parse` only for a literal of `kind` (ADR-026).
+ * {{{
+ * LiteralParser.asValidator[Long]                          // LiteralValidator(Numeral, …)
+ * LiteralValidator(LiteralKind.Text, s => names.get(s))    // a sort of quoted names
+ * }}}
+ */
+final case class LiteralValidator(kind: LiteralKind, parse: String => Option[Any])
 
 /**
  * A validated type catalog.
@@ -21,7 +31,7 @@ case class TypeCatalog private (
   constants: Map[String, TypeId],
   functions: Map[SymbolName, FunctionSig],
   predicates: Map[SymbolName, PredicateSig],
-  literalValidators: Map[TypeId, String => Option[Any]]):
+  literalValidators: Map[TypeId, LiteralValidator]):
   /** All declared type IDs, regardless of role. */
   def typeIds: Set[TypeId] = types.map(_.typeId)
 
@@ -57,7 +67,7 @@ object TypeCatalog:
     constants: Map[String, TypeId] = Map.empty,
     functions: Map[SymbolName, FunctionSig] = Map.empty,
     predicates: Map[SymbolName, PredicateSig] = Map.empty,
-    literalValidators: Map[TypeId, String => Option[Any]] = Map.empty,
+    literalValidators: Map[TypeId, LiteralValidator] = Map.empty,
   ): Either[List[TypeCatalogError], TypeCatalog] =
     collectErrors(types, constants, functions, predicates, literalValidators) match
       case Nil    => Right(new TypeCatalog(types, constants, functions, predicates, literalValidators))
@@ -76,7 +86,7 @@ object TypeCatalog:
     constants: Map[String, TypeId] = Map.empty,
     functions: Map[SymbolName, FunctionSig] = Map.empty,
     predicates: Map[SymbolName, PredicateSig] = Map.empty,
-    literalValidators: Map[TypeId, String => Option[Any]] = Map.empty,
+    literalValidators: Map[TypeId, LiteralValidator] = Map.empty,
   ): TypeCatalog =
     apply(types, constants, functions, predicates, literalValidators)
       .fold(
@@ -92,7 +102,7 @@ object TypeCatalog:
     constants: Map[String, TypeId],
     functions: Map[SymbolName, FunctionSig],
     predicates: Map[SymbolName, PredicateSig],
-    literalValidators: Map[TypeId, String => Option[Any]],
+    literalValidators: Map[TypeId, LiteralValidator],
   ): List[TypeCatalogError] =
     val typeIds      = types.map(_.typeId)
     val unknownTypes = List.newBuilder[TypeCatalogError]

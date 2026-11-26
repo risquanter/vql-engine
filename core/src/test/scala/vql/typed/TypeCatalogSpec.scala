@@ -2,7 +2,7 @@ package vql.typed
 
 import TypeDecl.*
 import munit.FunSuite
-import vql.error.{DeclarationSite, SymbolKind, TypeCatalogError}
+import vql.error.{DeclarationSite, LiteralKind, SymbolKind, TypeCatalogError}
 
 class TypeCatalogSpec extends FunSuite:
 
@@ -28,10 +28,11 @@ class TypeCatalogSpec extends FunSuite:
       predicates = Map(
         SymbolName("gt_loss") -> PredicateSig(List(loss, loss))
       ),
-      literalValidators = Map(loss -> (s => s.toLongOption)),
+      literalValidators = Map(loss -> LiteralParser.asValidator[Long]),
     )
 
     assert(result.isRight)
+    assertEquals(result.map(_.literalValidators(loss).kind), Right(LiteralKind.Numeral))
 
   test("validate fails when symbol name is reused across functions and predicates"):
     val asset = TypeId("Asset")
@@ -85,7 +86,7 @@ class TypeCatalogSpec extends FunSuite:
       types = Set(DomainType(asset), ValueType(loss)),
       functions = Map(SymbolName("foo") -> FunctionSig(List(asset), loss)),
       predicates = Map(SymbolName("foo") -> PredicateSig(List(loss))),
-      literalValidators = Map(loss -> (s => s.toLongOption.map(_ => s))),
+      literalValidators = Map(loss -> LiteralValidator(LiteralKind.Numeral, s => s.toLongOption.map(_ => s))),
     )
 
     assert(result.isLeft)
@@ -153,7 +154,7 @@ class TypeCatalogSpec extends FunSuite:
     TypeCatalog(
       types = Set(DomainType(asset)),
       constants = Map("root" -> ghost),
-      literalValidators = Map(ghost -> (s => Some(s))),
+      literalValidators = Map(ghost -> LiteralValidator(LiteralKind.Text, s => Some(s))),
     ) match
       case Left(errors) =>
         assertEquals(

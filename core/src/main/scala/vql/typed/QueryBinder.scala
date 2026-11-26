@@ -2,7 +2,7 @@ package vql.typed
 
 import lexer.{LiteralText, SymbolText, VariableText}
 import logic.{FOL, Formula, Term}
-import vql.error.{MismatchSite, SymbolKind, TypeCheckError}
+import vql.error.{LiteralKind, MismatchSite, SymbolKind, TypeCheckError}
 import vql.logic.ParsedQuery
 
 object QueryBinder:
@@ -16,9 +16,11 @@ object QueryBinder:
       quantifiedVarSort <- envAfterRange
         .get(query.variable)
         .toRight(List(TypeCheckError.UnconstrainedVar(VariableText.of(query.variable))))
-      _                 <-
-        if catalog.domainTypes.contains(quantifiedVarSort) then Right(())
-        else Left(List(TypeCheckError.TypeNotQuantifiable(quantifiedVarSort)))
+      _                 <- Either.cond(
+                             catalog.domainTypes.contains(quantifiedVarSort),
+                             (),
+                             List(TypeCheckError.TypeNotQuantifiable(quantifiedVarSort)),
+                           )
       scopeResult       <- bindFormula(query.scope, envAfterRange, catalog)
       (boundScope, envAfterScope) = scopeResult
       boundAnswers <- bindAnswerVars(query.answerVars, envAfterScope)
@@ -53,9 +55,7 @@ object QueryBinder:
       _    <- (env.keySet - variable).toList match
         case Nil    => Right(())
         case extras => Left(extras.map(extra => TypeCheckError.UnexpectedFreeVar(VariableText.of(extra))))
-      _    <-
-        if catalog.domainTypes.contains(sort) then Right(())
-        else Left(List(TypeCheckError.TypeNotQuantifiable(sort)))
+      _    <- Either.cond(catalog.domainTypes.contains(sort), (), List(TypeCheckError.TypeNotQuantifiable(sort)))
     yield (bound, BoundVar(variable, sort))
 
   private def bindAnswerVars(names: List[String], env: Env): Either[List[TypeCheckError], List[
@@ -128,14 +128,12 @@ object QueryBinder:
     bindFormula(body, scopedEnv, catalog).flatMap {
       case (boundBody, envAfterBody) =>
         envAfterBody.get(name) match
-          case None       => Left(List(TypeCheckError.UnconstrainedVar(VariableText.of(name))))
-          case Some(sort) =>
-            if !catalog.domainTypes.contains(sort) then
-              Left(List(TypeCheckError.TypeNotQuantifiable(sort)))
-            else
-              val escaped     = envAfterBody - name
-              val outerMerged = env ++ escaped
-              Right((mk(BoundVar(name, sort), boundBody), outerMerged))
+          case None                                              => Left(List(TypeCheckError.UnconstrainedVar(VariableText.of(name))))
+          case Some(sort) if !catalog.domainTypes.contains(sort) => Left(List(TypeCheckError.TypeNotQuantifiable(sort)))
+          case Some(sort)                                        =>
+            val escaped     = envAfterBody - name
+            val outerMerged = env ++ escaped
+            Right((mk(BoundVar(name, sort), boundBody), outerMerged))
     }
 
   end bindQuantified
@@ -145,24 +143,23 @@ object QueryBinder:
   ], (BoundAtom, Env)] =
     val symbol = SymbolName(atom.predicate)
     catalog.predicates.get(symbol) match
-      case None      => Left(List(TypeCheckError.UnknownPredicate(SymbolText.of(atom.predicate))))
-      case Some(sig) =>
-        if sig.params.length != atom.terms.length then
-          Left(
-            List(
-              TypeCheckError.ArityMismatch(
-                SymbolText.of(atom.predicate),
-                SymbolKind.Predicate,
-                sig.params.length,
-                atom.terms.length,
-              )
+      case None                                                => Left(List(TypeCheckError.UnknownPredicate(SymbolText.of(atom.predicate))))
+      case Some(sig) if sig.params.length != atom.terms.length =>
+        Left(
+          List(
+            TypeCheckError.ArityMismatch(
+              SymbolText.of(atom.predicate),
+              SymbolKind.Predicate,
+              sig.params.length,
+              atom.terms.length,
             )
           )
-        else
-          bindTermsExpected(atom.terms, sig.params, env, catalog).map {
-            case (args, newEnv) =>
-              (BoundAtom(symbol, args), newEnv)
-          }
+        )
+      case Some(sig)                                           =>
+        bindTermsExpected(atom.terms, sig.params, env, catalog).map {
+          case (args, newEnv) =>
+            (BoundAtom(symbol, args), newEnv)
+        }
 
   end bindAtom
 
@@ -206,42 +203,64 @@ object QueryBinder:
           case Some(actual)                       =>
             Left(List(TypeCheckError.TypeMismatch(expected, actual, MismatchSite.Constant(LiteralText(name)))))
           case None                               =>
-            catalog.literalValidators.get(expected) match
-              case Some(v) =>
-                v(name) match
-                  case Some(raw) =>
-                    Right((BoundTerm.LiteralRef(name, expected, raw), env))
-                  case None      =>
-                    Left(List(TypeCheckError.UnparseableConstant(LiteralText(name), expected, LiteralText(name))))
-              case None    =>
-                Left(List(TypeCheckError.UnknownConstantOrLiteral(LiteralText(name))))
+            bindLiteral(name, LiteralKind.Text, expected, env, catalog)
+
+      case Term.Numeral(text) =>
+        // A number names no constant, so it goes straight to the sort's validator.
+        bindLiteral(text, LiteralKind.Numeral, expected, env, catalog)
 
       case Term.Fn(name, args) =>
         val symbol = SymbolName(name)
         catalog.functions.get(symbol) match
-          case None      => Left(List(TypeCheckError.UnknownFunction(SymbolText.of(name))))
-          case Some(sig) =>
-            if sig.params.length != args.length then
-              Left(
-                List(
-                  TypeCheckError
-                    .ArityMismatch(SymbolText.of(name), SymbolKind.Function, sig.params.length, args.length)
-                )
+          case None                                          => Left(List(TypeCheckError.UnknownFunction(SymbolText.of(name))))
+          case Some(sig) if sig.params.length != args.length =>
+            Left(
+              List(
+                TypeCheckError
+                  .ArityMismatch(SymbolText.of(name), SymbolKind.Function, sig.params.length, args.length)
               )
-            else
-              for
-                boundArgs <- bindTermsExpected(args, sig.params, env, catalog)
-                _         <-
-                  if sig.returns == expected then Right(())
-                  else
-                    Left(
-                      List(
-                        TypeCheckError
-                          .TypeMismatch(expected, sig.returns, MismatchSite.FunctionReturn(SymbolText.of(name)))
-                      )
-                    )
-              yield (BoundTerm.FnApp(symbol, boundArgs._1, sig.returns), boundArgs._2)
+            )
+          case Some(sig)                                     =>
+            for
+              boundArgs <- bindTermsExpected(args, sig.params, env, catalog)
+              _         <- Either.cond(
+                             sig.returns == expected,
+                             (),
+                             List(
+                               TypeCheckError
+                                 .TypeMismatch(expected, sig.returns, MismatchSite.FunctionReturn(SymbolText.of(name)))
+                             ),
+                           )
+            yield (BoundTerm.FnApp(symbol, boundArgs._1, sig.returns), boundArgs._2)
         end match
+
+  /**
+   * A literal of kind `written` at a position of sort `expected`, through that sort's validator. A
+   * validator of the other kind is not called (ADR-026).
+   *
+   * {{{
+   * // Loss takes numerals
+   * bindLiteral("5000000", LiteralKind.Text, loss, env, catalog)
+   * // Left(List(LiteralKindMismatch(loss, LiteralKind.Numeral, LiteralText("5000000"))))
+   * }}}
+   */
+  private def bindLiteral(
+    text: String,
+    written: LiteralKind,
+    expected: TypeId,
+    env: Env,
+    catalog: TypeCatalog,
+  ): Either[List[TypeCheckError], (BoundTerm, Env)] =
+    catalog.literalValidators.get(expected) match
+      case None                                              =>
+        Left(List(TypeCheckError.UnknownConstantOrLiteral(LiteralText(text))))
+      case Some(validator) if validator.kind != written      =>
+        Left(List(TypeCheckError.LiteralKindMismatch(expected, validator.kind, LiteralText(text))))
+      case Some(validator)                                   =>
+        validator
+          .parse(text)
+          .map(raw => (BoundTerm.LiteralRef(text, expected, raw), env))
+          .toRight(List(TypeCheckError.UnparseableConstant(LiteralText(text), expected, LiteralText(text))))
 
   /**
    * Both sides already type-checked; a key is judged against the same `(left, right)` pair, so

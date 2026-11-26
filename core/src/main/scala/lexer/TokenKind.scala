@@ -49,7 +49,7 @@ enum TokenKind:
   /** A run of `StringUtil.alphanumeric` characters. */
   case Word(text: WordText)
 
-  /** `digits.digits`, the token `VagueQueryParser.mergeDecimalTokens` builds. */
+  /** `digits.digits`, the token `Lexer.lexWithDecimals` builds. */
   case Decimal(text: DecimalText)
 
   /** The content of a quoted literal, within the literal alphabet. */

@@ -18,19 +18,26 @@ class FragmentCheckSpec extends FunSuite:
   private def atom(name: String, terms: Term*): Formula[FOL] =
     Formula.Atom(FOL(name, terms.toList))
 
-  import Term.{mkConst, mkFn, mkVar}
+  import Term.{mkConst, mkFn, mkNumeral, mkVar}
 
   // ==================== Targeting: admit ====================
 
   test("targeting admits a bare atom over variables"):
     assertEquals(FragmentCheck.check(atom("p", mkVar("x")), Fragment.Targeting(Set.empty, Set.empty)), Right(()))
 
-  test("targeting admits inline literals (Term.Const) and variables"):
-    // p(x, 42): the literal is a Const, not a function application
+  test("targeting admits inline literals (Term.Const and Term.Numeral) and variables"):
+    // p(x, "42", 42): neither literal is a function application
     assertEquals(
-      FragmentCheck.check(atom("p", mkVar("x"), mkConst("42")), Fragment.Targeting(Set.empty, Set.empty)),
+      FragmentCheck.check(
+        atom("p", mkVar("x"), mkConst("42"), mkNumeral("42")),
+        Fragment.Targeting(Set.empty, Set.empty),
+      ),
       Right(()),
     )
+
+  test("literalArguments reports a numeral argument as it reports a quoted one"):
+    val f = FOLParser.parse("eq(x, node_id(42)) \\/ eq(x, node_id(\"B\"))").fold(e => fail(e.message), identity)
+    assertEquals(FragmentCheck.literalArguments(f, SymbolName("node_id")), List(LiteralText("42"), LiteralText("B")))
 
   test("targeting admits connectives over admissible atoms"):
     val f = Formula.And(atom("p", mkVar("x")), Formula.Not(atom("q", mkVar("y"))))

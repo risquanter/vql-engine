@@ -19,9 +19,9 @@ class TermSpec extends FunSuite:
       case _           => fail("Should be Const")
   }
 
-  test("create zero-arity function application (pre-Const OCaml style)") {
-    // Fn(name, Nil) is the OCaml-port representation for zero-arity symbols
-    // (e.g. 'nil' list constant). Numeric literals now use Term.Const instead.
+  test("create zero-arity function application (OCaml style)") {
+    // Fn(name, Nil) is the OCaml-port representation for zero-arity symbols,
+    // such as the 'nil' list constant. A number is a Term.Numeral.
     val nilFn = Fn("nil", Nil)
     nilFn match
       case Fn(name, args) =>
@@ -53,13 +53,13 @@ class TermSpec extends FunSuite:
       case _                                                => fail("Pattern match failed")
   }
 
-  test("complex example from OCaml uses Const for numeric literals") {
+  test("complex example from OCaml uses Numeral for numeric literals") {
     val example = Term.example
     // Top level: Fn("sqrt", ...)
-    // Numeric literals inside: Const("1"), Const("2") — not Fn("1", Nil)
+    // Numeric literals inside: Numeral("1"), Numeral("2") — not Fn("1", Nil)
     example match
-      case Fn("sqrt", List(Fn("-", List(Const("1"), _)))) => () // success
-      case _ => fail("Expected sqrt(1 - ...) with Const(\"1\") literal")
+      case Fn("sqrt", List(Fn("-", List(Numeral("1"), _)))) => () // success
+      case _ => fail("Expected sqrt(1 - ...) with Numeral(\"1\") literal")
   }
 
   test("arithmetic expression: 2 * x + 3") {
@@ -94,11 +94,15 @@ class TermSpec extends FunSuite:
   test("mkConst builds the Const for digits, a decimal, nil and literal content"):
     for c <- List("42", "0.05", "nil", "IT Risk", "") do assertEquals(mkConst(c), Const(c))
 
+  test("mkNumeral builds the Numeral for digits and a decimal"):
+    for n <- List("42", "0", "0.05") do assertEquals(mkNumeral(n), Numeral(n))
+
   test("each building function refuses a name no query text can produce"):
     for name <- unproducibleNames do
       intercept[IllegalArgumentException](mkVar(name))
       intercept[IllegalArgumentException](mkFn(name, Nil))
     intercept[IllegalArgumentException](mkConst("a<b"))
+    for text <- List("", "x", "1.", ".5", "-1", "nil") do intercept[IllegalArgumentException](mkNumeral(text))
 
   test("mkFn refuses a relation and punctuation as a function name"):
     for op <- List("<", "=", "(", ",") do intercept[IllegalArgumentException](mkFn(op, Nil))

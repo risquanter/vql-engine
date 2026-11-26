@@ -1,14 +1,16 @@
 package vql.typed
 
 import munit.FunSuite
+import vql.error.LiteralKind
 
 /**
- * Tests for [[LiteralParser]] (ADR-015 §1).
+ * Tests for [[LiteralParser]] (ADR-015 §1, ADR-026).
  *
  * Coverage:
  *   - Long parser: positive/negative integers; rejects non-numeric, rejects decimal text (no
  *     implicit float→long).
  *   - Double parser: decimals; integer literals widen to Double; rejects non-numeric.
+ *   - Both read numerals, and `asValidator` keeps the kind.
  */
 class LiteralParserSpec extends FunSuite:
 
@@ -33,20 +35,28 @@ class LiteralParserSpec extends FunSuite:
   test("LiteralParser[Double] rejects non-numeric input"):
     assert(summon[LiteralParser[Double]].parse("abc").isLeft)
 
+  test("LiteralParser[Long] and LiteralParser[Double] read numerals"):
+    assertEquals(summon[LiteralParser[Long]].kind, LiteralKind.Numeral)
+    assertEquals(summon[LiteralParser[Double]].kind, LiteralKind.Numeral)
+
   // ----- asValidator: lift a LiteralParser[A] to TypeCatalog shape -----
   // (The only sanctioned A → Any widening on the injection side,
   // ADR-015 § Code Smells.)
 
   test("asValidator[Long] returns Some(parsed) for valid input"):
-    val v: String => Option[Any] = LiteralParser.asValidator[Long]
-    assertEquals(v("42"), Some(42L))
+    val v: LiteralValidator = LiteralParser.asValidator[Long]
+    assertEquals(v.parse("42"), Some(42L))
 
   test("asValidator[Long] returns None for non-numeric"):
-    val v: String => Option[Any] = LiteralParser.asValidator[Long]
-    assertEquals(v("abc"), None)
+    val v: LiteralValidator = LiteralParser.asValidator[Long]
+    assertEquals(v.parse("abc"), None)
 
   test("asValidator[Double] returns Some(parsed) widening from integer text"):
-    val v: String => Option[Any] = LiteralParser.asValidator[Double]
-    assertEquals(v("42"), Some(42.0))
+    val v: LiteralValidator = LiteralParser.asValidator[Double]
+    assertEquals(v.parse("42"), Some(42.0))
+
+  test("asValidator keeps the parser's kind"):
+    assertEquals(LiteralParser.asValidator[Long].kind, LiteralKind.Numeral)
+    assertEquals(LiteralParser.asValidator[Double].kind, LiteralKind.Numeral)
 
 end LiteralParserSpec

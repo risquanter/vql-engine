@@ -286,13 +286,11 @@ class MapDispatcherSpec extends FunSuite:
       symLec -> FunctionSig(List(tAsset, tLoss), tProb),
       symP95 -> FunctionSig(List(tAsset), tLoss),
     ),
-    // Numeric literals appearing as Loss or Probability tokens in queries are
-    // validated by these validators at bind time.  The validator produces the
-    // parsed Any carrier that flows into Value.raw in dispatcher lambdas.
-    // See ADR-015.
+    // A numeral at a Loss or Probability position is parsed by these validators at
+    // bind time, and the parsed carrier reaches the dispatcher lambdas as Value.raw (ADR-015).
     literalValidators = Map(
-      tLoss -> (s => s.toLongOption),
-      tProb -> (s => s.toDoubleOption),
+      tLoss -> LiteralParser.asValidator[Long],
+      tProb -> LiteralParser.asValidator[Double],
     ),
   )
 
@@ -374,8 +372,8 @@ class MapDispatcherSpec extends FunSuite:
       FOL(
         symGtProb.value,
         List(
-          Term.mkFn(symLec.value, List(Term.mkVar("x"), Term.mkConst("10000000"))),
-          Term.mkConst("0.05"),
+          Term.mkFn(symLec.value, List(Term.mkVar("x"), Term.mkNumeral("10000000"))),
+          Term.mkNumeral("0.05"),
         ),
       )
     ),

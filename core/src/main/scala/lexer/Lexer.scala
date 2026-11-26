@@ -163,4 +163,38 @@ object Lexer:
   def lexString(s: String): List[Token] =
     lex(explode(s))
 
+  /**
+   * [[lex]], then each `digits`, `.`, `digits` triple joined into one `Token.Word`. Both parser
+   * boundaries lex through it, so a decimal is written without quotes under either (ADR-026). The
+   * body is iterative, so the stack use is constant in the number of tokens (ADR-024).
+   *
+   * {{{
+   * lexWithDecimals(explode("p(0.05)"))  // List(Word("p"), LParen, Word("0.05"), RParen)
+   * }}}
+   */
+  def lexWithDecimals(inp: List[Char]): List[Token] =
+    mergeDecimalTokens(lex(inp))
+
+  /**
+   * Merge `Word(digits)` `Dot` `Word(digits)` triples into a single `Word("d1.d2")` decimal token.
+   *
+   * The lexer treats `.` as punctuation (matching the OCaml source), so a decimal literal such as
+   * `0.05` lexes as `[Token.Word("0"), Token.Dot, Token.Word("05")]`; this post-processor collapses
+   * such triples to `[Token.Word("0.05")]` so `TermParser` reads the merged form as a numeral.
+   *
+   * Only digit-dot-digit triples are merged; other token sequences are unchanged. The body is
+   * iterative, so the stack use is constant in the number of tokens (ADR-024).
+   */
+  private def mergeDecimalTokens(tokens: List[Token]): List[Token] =
+    @tailrec
+    def loop(rest: List[Token], acc: List[Token]): List[Token] =
+      rest match
+        case Token.Word(a) :: Token.Dot :: Token.Word(b) :: more if isNumeric(a) && isNumeric(b) =>
+          loop(more, Token.Word(s"$a.$b") :: acc)
+        case t :: more                                                                       =>
+          loop(more, t :: acc)
+        case Nil                                                                             =>
+          acc.reverse
+    loop(tokens, Nil)
+
 end Lexer

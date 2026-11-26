@@ -8,8 +8,6 @@ import vql.error.{ParseContext, ParseRefusal, QueryError, QueryException, Quanti
 import vql.logic.ParsedQuery
 import vql.quantifier.Quantifier
 
-import scala.annotation.tailrec
-
 /**
  * Parser for vague queries (paper Section 5.2)
  *
@@ -20,6 +18,8 @@ import scala.annotation.tailrec
  *
  * Examples: Q[>=]^{3/4} x (country(x), exists y (hasGDP_agr(x,y) /\ y<=20)) Q[~]^{1/2} x
  * (capital(x, y), large(x))(y) Q[<=]^{1/3} x (server(x) /\ ~patched(x), exploitable(x))
+ *
+ * The text is lexed with `Lexer.lexWithDecimals`, so `0.05` is one numeral, as under `FOLParser`.
  *
  * OCaml-style: parsers are `List[Token] => (A, List[Token])` (ADR-007 C13). Exceptions signal parse
  * failure — mirrors OCaml's `try … with Failure _ ->` backtracking pattern. The single Either
@@ -42,7 +42,7 @@ object VagueQueryParser:
    */
   def parse(s: String): Either[QueryError, ParsedQuery] =
     try
-      val tokens = mergeDecimalTokens(Lexer.lex(StringUtil.explode(s)))
+      val tokens = Lexer.lexWithDecimals(StringUtil.explode(s))
       NestingBound.check(tokens) match
         case Left(failure) => Left(refused(ParseRefusal.Nesting(failure)))
         case Right(())     =>
@@ -129,7 +129,7 @@ object VagueQueryParser:
         // Optional tolerance [ε]
         val (tolerance, afterTol) = afterBrace match
           case Token.LBracket :: Token.Word(tolStr) :: Token.RBracket :: rest2
-            if isNumeric(tolStr) =>
+            if StringUtil.isNumeral(tolStr) =>
             (tolStr.toDouble, rest2)
           case _ =>
             (0.1, afterBrace) // Default tolerance
@@ -211,7 +211,7 @@ object VagueQueryParser:
   /** Parse integer token (a `Word` whose payload is all digits). */
   private def parseInteger(tokens: List[Token], part: QuantifierPart): (Int, List[Token]) =
     tokens match
-      case Token.Word(num) :: rest if num.nonEmpty && num.forall(_.isDigit) =>
+      case Token.Word(num) :: rest if StringUtil.isNumeric(num) =>
         try (num.toInt, rest)
         catch
           case _: NumberFormatException =>
@@ -234,31 +234,5 @@ object VagueQueryParser:
   /** Check if string is a valid identifier (alphanumeric, starts with letter). */
   private def isIdentifier(s: String): Boolean =
     s.nonEmpty && s.head.isLetter && s.forall(c => c.isLetterOrDigit || c == '_')
-
-  /** Check if string is numeric (integer or decimal). */
-  private def isNumeric(s: String): Boolean =
-    StringUtil.isNumeric(s) || StringUtil.isDecimalLiteral(s)
-
-  /**
-   * Merge `Word(digits)` `Dot` `Word(digits)` triples into a single `Word("d1.d2")` decimal token.
-   *
-   * The lexer treats `.` as punctuation (matching the OCaml source), so a decimal literal such as
-   * `0.05` lexes as `[Token.Word("0"), Token.Dot, Token.Word("05")]`; this post-processor collapses
-   * such triples to `[Token.Word("0.05")]` so [[TermParser]]'s `isConstName` recognises the merged
-   * form.
-   *
-   * Only digit-dot-digit triples are merged; other token sequences are unchanged. The body is
-   * iterative, so the stack use is constant in the number of tokens (ADR-024).
-   */
-  private def mergeDecimalTokens(tokens: List[Token]): List[Token] =
-    @tailrec
-    def loop(rest: List[Token], acc: List[Token]): List[Token] =
-      rest match
-        case Token.Word(a) :: Token.Dot :: Token.Word(b) :: more
-          if a.nonEmpty && a.forall(_.isDigit) && b.nonEmpty && b.forall(_.isDigit) =>
-          loop(more, Token.Word(s"$a.$b") :: acc)
-        case t :: more => loop(more, t :: acc)
-        case Nil       => acc.reverse
-    loop(tokens, Nil)
 
 end VagueQueryParser

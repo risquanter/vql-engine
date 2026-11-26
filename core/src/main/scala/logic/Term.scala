@@ -1,15 +1,19 @@
 package logic
 
 import lexer.{LiteralText, SymbolText, VariableText}
+import util.StringUtil
 
 /**
  * Terms in first-order logic
  *
  * Corresponds to OCaml: type term = Var of string | Fn of string * term list
  *
+ * `Const` and `Numeral` refine Harrison's `Fn(c, [])`: a constant written between quotes, and a
+ * number written without them (ADR-026, recorded under ADR-007's review criterion).
+ *
  * The case constructors are closed to this package. Outside it a term is built by [[Term.mkVar]],
- * [[Term.mkFn]] or [[Term.mkConst]], each of which refuses a name no query text can produce, and
- * is read by pattern matching on the cases as usual.
+ * [[Term.mkFn]], [[Term.mkConst]] or [[Term.mkNumeral]], each of which refuses a name no query text
+ * can produce, and is read by pattern matching on the cases as usual.
  */
 enum Term:
   /** Variable: x, y, foo, etc. */
@@ -20,8 +24,11 @@ enum Term:
    */
   case Fn private[logic] (name: String, args: List[Term])
 
-  /** Type-safe representation for constants */
+  /** Text written between quotes: the content, without the quotes. */
   case Const private[logic] (name: String)
+
+  /** A number written without quotes: digits, or digits `.` digits. */
+  case Numeral private[logic] (text: String)
 
 object Term:
 
@@ -40,12 +47,15 @@ object Term:
     require(LiteralText.admits(name), "A constant must stay within the literal alphabet")
     Const(name)
 
+  /** A numeral. Throws `IllegalArgumentException` unless `StringUtil.isNumeral(text)`. */
+  def mkNumeral(text: String): Term =
+    require(StringUtil.isNumeral(text), "A numeral is digits, or digits.digits")
+    Numeral(text)
+
   /**
    * Example from fol.ml: sqrt(1 - cos(power(x + y, 2)))
    *
-   * Uses [[Term.Const]] for the numeric literals 1 and 2 — the idiomatic representation since
-   * `Term.Const` was added (deviation from Harrison OCaml) to distinguish inline literals from
-   * zero-arity function applications.
+   * The numbers 1 and 2 are [[Term.Numeral]]s, where `fol.ml` writes `Fn("1", [])`.
    */
   def example: Term =
     Fn(
@@ -54,7 +64,7 @@ object Term:
         Fn(
           "-",
           List(
-            Const("1"),
+            Numeral("1"),
             Fn(
               "cos",
               List(
@@ -62,7 +72,7 @@ object Term:
                   "power",
                   List(
                     Fn("+", List(Var("x"), Var("y"))),
-                    Const("2"),
+                    Numeral("2"),
                   ),
                 )
               ),

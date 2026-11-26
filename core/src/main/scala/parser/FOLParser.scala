@@ -23,9 +23,9 @@ import util.StringUtil.explode
  */
 object FOLParser:
 
-  /** Parse an FOL formula from a string, using the default lexer. */
+  /** Parse an FOL formula from a string, lexed with `Lexer.lexWithDecimals` so `0.05` is one numeral. */
   def parse(s: String): Either[ParseError, Formula[FOL]] =
-    parseWithLexer(s, Lexer.lex)
+    parseWithLexer(s, Lexer.lexWithDecimals)
 
   /** Alternative name for [[parse]] (mirrors the OCaml `default_parser`). */
   def defaultParser(s: String): Either[ParseError, Formula[FOL]] = parse(s)

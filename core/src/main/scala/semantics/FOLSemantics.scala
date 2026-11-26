@@ -176,7 +176,7 @@ object FOLSemantics:
    *
    * Rules:
    *   - [[x]]^M_v = v(x) (variable lookup)
-   *   - [[c]]^M_v = I(c) (constant - 0-ary function)
+   *   - [[c]]^M_v = I(c) (constant or numeral - 0-ary function)
    *   - [[f(t1,...,tn)]]^M_v = I(f)([[t1]]^M_v, ..., [[tn]]^M_v)
    *
    * Example: M interprets + as integer addition, * as multiplication v = {x ↦ 3, y ↦ 4}
@@ -203,6 +203,10 @@ object FOLSemantics:
       case Term.Const(c) =>
         // Constants are 0-ary functions
         interp.getFunction(c)(List())
+
+      case Term.Numeral(n) =>
+        // A numeral is a 0-ary function, as every constant is in fol.ml
+        interp.getFunction(n)(List())
 
       case Term.Fn(f, args) =>
         val argValues = args.map(t => evalTerm(t, interp, valuation))
