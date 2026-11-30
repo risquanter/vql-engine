@@ -1,6 +1,7 @@
 package vql.typed
 
 import TypeDecl.*
+import lexer.LiteralText
 import vql.error.{DeclarationSite, LiteralKind, SymbolKind, TypeCatalogError}
 
 case class FunctionSig(params: List[TypeId], returns: TypeId)
@@ -28,7 +29,7 @@ final case class LiteralValidator(kind: LiteralKind, parse: String => Option[Any
  */
 case class TypeCatalog private (
   types: Set[TypeDecl],
-  constants: Map[String, TypeId],
+  constants: Map[LiteralText, TypeId],
   functions: Map[SymbolName, FunctionSig],
   predicates: Map[SymbolName, PredicateSig],
   literalValidators: Map[TypeId, LiteralValidator]):
@@ -64,7 +65,7 @@ object TypeCatalog:
    */
   def apply(
     types: Set[TypeDecl],
-    constants: Map[String, TypeId] = Map.empty,
+    constants: Map[LiteralText, TypeId] = Map.empty,
     functions: Map[SymbolName, FunctionSig] = Map.empty,
     predicates: Map[SymbolName, PredicateSig] = Map.empty,
     literalValidators: Map[TypeId, LiteralValidator] = Map.empty,
@@ -83,7 +84,7 @@ object TypeCatalog:
    */
   def unsafe(
     types: Set[TypeDecl],
-    constants: Map[String, TypeId] = Map.empty,
+    constants: Map[LiteralText, TypeId] = Map.empty,
     functions: Map[SymbolName, FunctionSig] = Map.empty,
     predicates: Map[SymbolName, PredicateSig] = Map.empty,
     literalValidators: Map[TypeId, LiteralValidator] = Map.empty,
@@ -99,7 +100,7 @@ object TypeCatalog:
 
   private def collectErrors(
     types: Set[TypeDecl],
-    constants: Map[String, TypeId],
+    constants: Map[LiteralText, TypeId],
     functions: Map[SymbolName, FunctionSig],
     predicates: Map[SymbolName, PredicateSig],
     literalValidators: Map[TypeId, LiteralValidator],

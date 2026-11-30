@@ -1,5 +1,6 @@
 package printer
 
+import lexer.SymbolText
 import logic.{FOL, Formula, Term}
 import printer.PrinterUtil.*
 import util.StringUtil.symbolic
@@ -7,20 +8,20 @@ import util.StringUtil.symbolic
 /**
  * Pretty printer for FOL formulas and terms
  *
- * From fol.ml print_term and print_fol_formula functions. Converts parsed structures back into
- * readable strings.
+ * Ports `print_term`, `print_fargs`, `print_infix_term` and `print_atom` from fol.ml, and
+ * `print_formula` and `strip_quant` from formulas.ml. Each function below names the one it
+ * implements.
  *
- * Key features:
- *   - Handles operator precedence and parenthesization, with the parser's precedence levels
- *   - Supports infix notation for common operators
- *   - Prints a numeral bare and a constant between quotes (ADR-026)
- *   - Round trip: `FOLParser.parse(print(f)) == Right(f)` for every `f` that `FOLParser.parse`
- *     returns
+ * Where this printer departs from the OCaml:
+ *   - It returns a `String`. The OCaml writes to the `Format` boxes (`open_box`, `print_break`),
+ *     which lay a formula out over several lines. This printer writes one line.
+ *   - A function with no arguments prints `f()`, where `print_fargs` prints `f`.
+ *   - A numeral prints bare and a constant between quotes (ADR-026). The OCaml has neither case.
+ *   - `~` is followed by a space before an operand that begins with a symbolic character.
+ *   - The precedence numbers of terms are 1 to 7, where the OCaml uses 14 to 24 in the same order.
  *
- * OCaml reference functions:
- *   - print_term: prints terms with function application
- *   - print_fol_formula: prints FOL formulas with proper precedence
- *   - print_atom: prints atomic formulas (predicates and relations)
+ * The first, second and fourth make the round trip hold: `FOLParser.parse(print(f)) == Right(f)`
+ * for every `f` that `FOLParser.parse` returns.
  */
 object FOLPrinter:
 
@@ -29,21 +30,35 @@ object FOLPrinter:
   /**
    * Print a term as a string
    *
-   * OCaml implementation (simplified):
+   * OCaml implementation (fol.ml):
    *   let rec print_term prec fm =
    *     match fm with
    *       Var x -> print_string x
-   *     | Fn(f,[]) -> print_string f
-   *     | Fn(f,[t]) -> (print_string f; print_string "(";
-   *                     print_term 0 t; print_string ")")
-   *     | Fn(f,args) -> (print_string f; print_string "(";
-   *                      print_term 0 (hd args);
-   *                      do_list (fun t -> print_string ","; print_term 0 t) (tl args);
-   *                      print_string ")")
+   *     | Fn("^",[tm1;tm2]) -> print_infix_term true prec 24 "^" tm1 tm2
+   *     | Fn("/",[tm1;tm2]) -> print_infix_term true prec 22 " /" tm1 tm2
+   *     | Fn("*",[tm1;tm2]) -> print_infix_term false prec 20 " *" tm1 tm2
+   *     | Fn("-",[tm1;tm2]) -> print_infix_term true prec 18 " -" tm1 tm2
+   *     | Fn("+",[tm1;tm2]) -> print_infix_term false prec 16 " +" tm1 tm2
+   *     | Fn("::",[tm1;tm2]) -> print_infix_term false prec 14 "::" tm1 tm2
+   *     | Fn(f,args) -> print_fargs f args
    *
-   * Scala extensions: a nullary application prints its brackets, because `TermParser` reads a bare
+   *   and print_fargs f args =
+   *     print_string f;
+   *     if args = [] then () else
+   *      (print_string "(";
+   *       open_box 0;
+   *       print_term 0 (hd args); print_break 0 0;
+   *       do_list (fun t -> print_string ","; print_break 0 0; print_term 0 t)
+   *               (tl args);
+   *       close_box();
+   *       print_string ")")
+   *
+   * The six infix arms are one guarded arm here, and [[infixPrec]] and [[leftAssocOps]] hold the
+   * precedence and the `isleft` flag each OCaml arm passes.
+   *
+   * Scala departures: a nullary application prints its brackets, because `TermParser` reads a bare
    * word as a variable or a constant; a numeral prints bare and a constant between quotes, since
-   * the literal alphabet holds no `"`.
+   * the literal alphabet holds no `"`. The OCaml has no case for either.
    *
    * Examples:
    *   Var("x") => "x"
@@ -70,15 +85,16 @@ object FOLPrinter:
         // Function application: f(arg1, arg2, ...)
         s"$f(${args.map(printTerm(_, 0)).mkString(", ")})"
 
-  /** Infix operators for terms */
-  private val termInfixOps = Set("+", "-", "*", "/", "^", "::")
+  /** Infix operators for terms: the operators `TermParser` names a function application by. */
+  private val termInfixOps: Set[String] = SymbolText.functionOperators.map(_.text)
 
   /** Check if a function name is an infix operator */
   private def isInfixOp(f: String): Boolean =
     PrinterUtil.isInfixOp(f, termInfixOps)
 
   /**
-   * The parser's six levels, lowest first, and application above them.
+   * The parser's six levels, lowest first, and application above them. The order is the one of
+   * `print_term`'s precedences in fol.ml: `::` 14, `+` 16, `-` 18, `*` 20, `/` 22, `^` 24.
    *
    * Matches `TermParser.parseTerm`:
    *   1. :: (right assoc)
@@ -99,10 +115,27 @@ object FOLPrinter:
       case "^"  => 6
       case _    => 7
 
-  /** The operators `TermParser` builds with `parseLeftInfix`. */
+  /**
+   * The operators `TermParser` builds with `parseLeftInfix`: the ones `print_term` in fol.ml passes
+   * to `print_infix_term` with `isleft` true.
+   */
   private val leftAssocOps: Set[String] = Set("-", "/", "^")
 
-  /** Print an infix term with proper precedence and parentheses */
+  /**
+   * Print an infix term with proper precedence and parentheses
+   *
+   * OCaml implementation (fol.ml):
+   *   and print_infix_term isleft oldprec newprec sym p q =
+   *     if oldprec > newprec then (print_string "("; open_box 0) else ();
+   *     print_term (if isleft then newprec else newprec+1) p;
+   *     print_string sym;
+   *     print_break (if String.sub sym 0 1 = " " then 1 else 0) 0;
+   *     print_term (if isleft then newprec+1 else newprec) q;
+   *     if oldprec > newprec then (close_box(); print_string ")") else ();;
+   *
+   * `PrinterUtil.printBinaryInfix` holds the body, with `rightAssoc` for `not isleft`. It puts one
+   * space on each side of every operator, where the OCaml puts none around `^` and `::`.
+   */
   private def printInfixTerm(
     op: String,
     left: Term,
@@ -127,6 +160,12 @@ object FOLPrinter:
   /**
    * Print a FOL atom (predicate or infix relation)
    *
+   * OCaml implementation (fol.ml):
+   *   let print_atom prec (R(p,args)) =
+   *     if mem p ["="; "<"; "<="; ">"; ">="] & length args = 2
+   *     then print_infix_term false 12 12 (" "^p) (el 0 args) (el 1 args)
+   *     else print_fargs p args;;
+   *
    * Examples: FOL("P", [Var("x")]) => "P(x)" FOL("=", [Var("x"), Var("y")]) => "x = y" FOL("<",
    * [Var("x"), Fn("+", [Var("y"), Numeral(1)])]) => "x < y + 1"
    */
@@ -137,8 +176,8 @@ object FOLPrinter:
       case Nil                                   => pred
       case _                                     => s"$pred(${args.map(printTerm(_)).mkString(", ")})"
 
-  /** Infix relations for formulas */
-  private val formulaInfixRels = Set("=", "<", "<=", ">", ">=")
+  /** Infix relations for formulas: the relations `FOLAtomParser.parseInfixAtom` names an atom by. */
+  private val formulaInfixRels: Set[String] = SymbolText.predicateOperators.map(_.text)
 
   /** Check if a predicate is an infix relation */
   private def isInfixRel(pred: String): Boolean =
@@ -149,19 +188,22 @@ object FOLPrinter:
   /**
    * Print a FOL formula with proper precedence
    *
-   * OCaml implementation (simplified structure):
-   *   let rec print_formula prec fm =
+   * OCaml implementation (formulas.ml):
+   *   let rec print_formula pr fm =
    *     match fm with
    *       False -> print_string "false"
    *     | True -> print_string "true"
-   *     | Atom(R(p,args)) -> print_atom ...
-   *     | Not(p) -> print_prefix 10 "~" p
-   *     | And(p,q) -> print_infix 8 "/\\" p q
-   *     | Or(p,q) -> print_infix 6 "\\/" p q
-   *     | Imp(p,q) -> print_infix 4 "==>" p q
-   *     | Iff(p,q) -> print_infix 2 "<=>" p q
-   *     | Forall(x,p) -> print_qnt "forall" x p
-   *     | Exists(x,p) -> print_qnt "exists" x p
+   *     | Atom(pargs) -> pfn pr pargs
+   *     | Not(p) -> bracket (pr > 10) 1 (print_prefix 10) "~" p
+   *     | And(p,q) -> bracket (pr > 8) 0 (print_infix 8 "/\\") p q
+   *     | Or(p,q) ->  bracket (pr > 6) 0 (print_infix  6 "\\/") p q
+   *     | Imp(p,q) ->  bracket (pr > 4) 0 (print_infix 4 "==>") p q
+   *     | Iff(p,q) ->  bracket (pr > 2) 0 (print_infix 2 "<=>") p q
+   *     | Forall(x,p) -> bracket (pr > 0) 2 print_qnt "forall" (strip_quant fm)
+   *     | Exists(x,p) -> bracket (pr > 0) 2 print_qnt "exists" (strip_quant fm)
+   *
+   * The OCaml is generic in the atom printer `pfn`. This port fixes it to [[printAtom]].
+   * `PrinterUtil.parenthesize` is `bracket`'s test.
    *
    * Precedence levels (higher = binds tighter):
    * 0. Quantifiers (lowest)
@@ -200,6 +242,13 @@ object FOLPrinter:
    * `op`, then the operand, with one space between them when the operand's text begins with a
    * symbolic character, which the lexer would otherwise read as part of `op`.
    *
+   * OCaml implementation (formulas.ml):
+   *   and print_prefix newpr sym p =
+   *    print_string sym; print_formula (newpr+1) p
+   *
+   * Scala departures: the space, which the OCaml never prints, and the operand's precedence, which
+   * is `opPrec` where the OCaml passes `newpr+1`, so `~ ~p` prints without brackets.
+   *
    * {{{
    * printPrefix(10, "~", Formula.Not(p), 0)   // ~ ~p
    * printPrefix(10, "~", p, 0)                // ~p
@@ -217,6 +266,12 @@ object FOLPrinter:
 
   /**
    * Print an infix binary operator
+   *
+   * OCaml implementation (formulas.ml):
+   *   and print_infix newpr sym p q =
+   *     print_formula (newpr+1) p;
+   *     print_string(" "^sym); print_space();
+   *     print_formula newpr q in
    *
    * For RIGHT-associative operators (==>, <=>, \/, /\), we need to:
    *   - Print left side with HIGHER precedence (to force parens if needed)
@@ -245,6 +300,14 @@ object FOLPrinter:
   /**
    * Print a quantified formula
    *
+   * OCaml implementation (formulas.ml):
+   *   and print_qnt qname (bvs,bod) =
+   *     print_string qname;
+   *     do_list (fun v -> print_string " "; print_string v) bvs;
+   *     print_string "."; print_space(); open_box 0;
+   *     print_formula 0 bod;
+   *     close_box()
+   *
    * Examples: Forall("x", Atom(P(x))) => "forall x. P(x)" Exists("y", x < y) => "exists y. x < y"
    *
    * Multiple quantifiers of same type are grouped: Forall("x", Forall("y", ...)) => "forall x y.
@@ -263,6 +326,17 @@ object FOLPrinter:
 
   /**
    * Collect consecutive quantifiers of the same type
+   *
+   * OCaml implementation (formulas.ml):
+   *   let rec strip_quant fm =
+   *     match fm with
+   *       Forall(x,(Forall(y,p) as yp)) | Exists(x,(Exists(y,p) as yp)) ->
+   *           let xs,q = strip_quant yp in x::xs,q
+   *     |  Forall(x,p) | Exists(x,p) -> [x],p
+   *     | _ -> [],fm;;
+   *
+   * This port takes the quantifier's name and its first variable as arguments, where the OCaml
+   * matches on the whole formula.
    *
    * Converts: forall x. forall y. forall z. P(x,y,z) Into: (List("x", "y", "z"), P(x,y,z))
    */

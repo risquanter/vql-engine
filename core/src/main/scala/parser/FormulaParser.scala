@@ -97,6 +97,10 @@ object FormulaParser:
    *
    * Token-shape note: the OCaml dot literal `"."` is now [[lexer.Token.Dot]];
    * additional bound variables arrive as [[lexer.Token.Word]].
+   *
+   * Stricter than the OCaml: `y` binds any string there, so `(` can become a
+   * bound variable. Here only a `Token.Word` does, and any other token throws
+   * `SyntaxError` with "Body of quantified term expected".
    */
   def parseQuant[A](
     ifn: AtomParser[A],

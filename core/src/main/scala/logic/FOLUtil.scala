@@ -8,6 +8,16 @@ package logic
  *   - Substitution (subst, tsubst)
  *   - Variable renaming (variant)
  *   - Universal closure (generalize)
+ *
+ * The list-as-set helpers `union`, `unions`, `subtract` and `insert` give the same sets as their
+ * lib.ml namesakes and a different order. lib.ml passes every argument through `setify`, so its
+ * result is sorted and two equal sets are equal lists. These keep insertion order, so `fv` returns
+ * its variables in another order than the OCaml, and `generalize` quantifies in that order. Code
+ * that compares two such lists with `==` sorts them first.
+ *
+ * {{{
+ * union(List("y"), List("x"))   // List("y", "x"); lib.ml gives ["x"; "y"]
+ * }}}
  */
 object FOLUtil:
 

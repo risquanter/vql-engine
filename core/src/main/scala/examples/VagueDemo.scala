@@ -1,5 +1,6 @@
 package examples
 
+import lexer.VariableText
 import parser.FOLParser
 import vql.parser.VagueQueryParser
 import vql.sampling.SamplingParams
@@ -87,7 +88,7 @@ import vql.typed.TypeDecl.DomainType
   val formula = FOLParser
     .parse("critical(x)")
     .fold(e => sys.error(s"parse failed: ${e.message}"), identity)
-  VagueSemantics.satisfyingSet(formula, "x", folModel) match
+  VagueSemantics.satisfyingSet(formula, VariableText.of("x"), folModel) match
     case Right(set) =>
       println(s"  => ${set.map(_.raw).toList.sortBy(_.toString).mkString("{", ", ", "}")}")
     case Left(err)  => println(s"  error: ${err.formatted}")

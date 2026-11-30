@@ -39,3 +39,13 @@ Only the user writes this file, through `.claude/bin/approve-inventory`.
 - core/src/test/scala/vql/typed/MapDispatcherSpec.scala
 - core/src/test/scala/vql/typed/QueryBinderSpec.scala
 - core/src/test/scala/vql/typed/TypeCatalogSpec.scala
+- core/src/main/scala/vql/quantifier/Quantifier.scala
+- core/src/main/scala/lexer/TokenText.scala
+- core/src/main/scala/vql/typed/TypedSemantics.scala
+- core/src/main/scala/vql/error/TypeCatalogError.scala
+- core/src/main/scala/vql/typed/BoundQuery.scala
+- core/src/main/scala/parser/Combinators.scala
+- core/src/main/scala/parser/SyntaxFailure.scala
+- core/src/main/scala/parser/FormulaParser.scala
+- core/src/main/scala/parser/FOLAtomParser.scala
+- core/src/main/scala/printer/PrinterUtil.scala

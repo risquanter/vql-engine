@@ -1,13 +1,9 @@
 package parser
 
-import lexer.{Found, Token}
+import lexer.{Found, SymbolText, Token}
 import logic.{FOL, Formula, Term}
-import logic.Formula.*
 import parser.Combinators.*
-import parser.Combinators.ParseFailure
-import parser.FormulaParser.AtomParser
 import parser.TermParser.*
-import util.StringUtil.*
 
 /**
  * FOL atom parser from fol.ml
@@ -22,8 +18,11 @@ import util.StringUtil.*
  */
 object FOLAtomParser:
 
-  /** The set of relational-operator surface forms recognised by `parseInfixAtom`. */
-  private val relOps: Set[String] = Set("=", "<", "<=", ">", ">=")
+  /**
+   * The relations `parseInfixAtom` recognises: fol.ml's `["="; "<"; "<="; ">"; ">="]`, held once
+   * in `SymbolText.predicateOperators`.
+   */
+  private val relOps: Set[String] = SymbolText.predicateOperators.map(_.text)
 
   /**
    * Parse infix relational atom
@@ -54,6 +53,10 @@ object FOLAtomParser:
    *                (parse_bracketed (parse_list "," (parse_term vs)) ")" rest)
    *     | p::rest when p <> "(" -> Atom(R(p,[])),rest
    *     | _ -> failwith "parse_atom"
+   *
+   * Stricter than the OCaml: `p` binds any string but `(` there, so `)` or `,`
+   * can become a predicate name. Here every arm takes a [[lexer.Token.Word]]
+   * only, and any other token throws `SyntaxError` with "parse_atom".
    */
   def parseAtom(vs: List[String], inp: List[Token]): ParseResult[FOL] =
     try parseInfixAtom(vs, inp)
@@ -85,19 +88,16 @@ object FOLAtomParser:
             throw new SyntaxError(SyntaxFailure.AtomExpected(Found.of(inp)))
 
   /**
-   * Complete FOL formula parser
+   * Parse a FOL formula from a token list with no bound variables.
    *
-   * OCaml implementation: let parse = make_parser (parse_formula (parse_infix_atom,parse_atom) [])
+   * OCaml implementation:
+   *   let parse = make_parser (parse_formula (parse_infix_atom,parse_atom) []);;
+   *
+   * This is the argument of `make_parser`: `parse_formula (parse_infix_atom,parse_atom) []`. The
+   * `make_parser` step, which lexes a string and refuses leftover tokens, is
+   * [[FOLParser.parseWithLexer]].
    */
   def parse(tokens: List[Token]): ParseResult[Formula[FOL]] =
     FormulaParser.parse(parseInfixAtom, parseAtom)(tokens)
-
-  /** Parse FOL formula from string (with lexing and exhaustion checking) */
-  def parseFromString(s: String): Formula[FOL] =
-    import lexer.Lexer.lex
-    val tokens         = lex(explode(s))
-    val (result, rest) = parse(tokens)
-    if rest.isEmpty then result
-    else throw new Exception(s"Unparsed input: ${tokensLabel(rest)}")
 
 end FOLAtomParser

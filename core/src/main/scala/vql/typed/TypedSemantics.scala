@@ -17,7 +17,7 @@ import vql.sampling.{
 
 object TypedSemantics:
 
-  private type Env = Map[String, Value]
+  private type Env = Map[VariableText, Value]
 
   /** A formula's truth value. `Unknown` holds the dispatcher refusal that left it undecided. */
   private enum Truth:
@@ -27,7 +27,7 @@ object TypedSemantics:
   def evaluate(
     query: BoundQuery,
     model: RuntimeModel,
-    answerTuple: Map[String, Value] = Map.empty,
+    answerTuple: Map[VariableText, Value] = Map.empty,
     samplingParams: SamplingParams = SamplingParams.exact,
     hdrConfig: HDRConfig = HDRConfig.default,
   ): Either[QueryError, EvaluationOutput[Value]] =
@@ -87,7 +87,7 @@ object TypedSemantics:
 
   private def validateAnswerTuple(
     query: BoundQuery,
-    answerTuple: Map[String, Value],
+    answerTuple: Map[VariableText, Value],
   ): Either[QueryError, Env] =
     query.answerVars.foldLeft[Either[QueryError, Env]](Right(answerTuple)) { (acc, boundVar) =>
       acc.flatMap { env =>
@@ -95,7 +95,7 @@ object TypedSemantics:
           case None                               =>
             Left(
               QueryError.ValidationError(
-                ValidationProblem.MissingAnswerValue(VariableText.of(boundVar.name)),
+                ValidationProblem.MissingAnswerValue(boundVar.name),
                 SourcePosition.Unknown,
               )
             )
@@ -103,7 +103,7 @@ object TypedSemantics:
           case Some(v)                            =>
             Left(
               QueryError.ValidationError(
-                ValidationProblem.AnswerSortMismatch(VariableText.of(boundVar.name), boundVar.sort, v.sort),
+                ValidationProblem.AnswerSortMismatch(boundVar.name, boundVar.sort, v.sort),
                 SourcePosition.Unknown,
               )
             )
@@ -309,22 +309,22 @@ object TypedSemantics:
         env
           .get(v.name)
           .toRight(
-            QueryError.UnboundVariableError(VariableText.of(v.name), env.keySet)
+            QueryError.UnboundVariableError(v.name, env.keySet)
           )
           .flatMap { value =>
             if value.sort == v.sort then Right(value)
             else
               Left(
                 QueryError.EvaluationError(
-                  EvaluationFailure.VariableSortMismatch(VariableText.of(v.name), v.sort, value.sort)
+                  EvaluationFailure.VariableSortMismatch(v.name, v.sort, value.sort)
                 )
               )
           }
 
       case BoundTerm.ConstRef(name, sort) =>
-        // Named constant: the IR carries no payload, so the name itself is the
+        // Named constant: the IR carries no payload, so the name's text is the
         // raw carrier, resolved by the runtime model.
-        Right(Value(sort, name))
+        Right(Value(sort, name.value))
 
       case BoundTerm.LiteralRef(_, sort, value) =>
         // value is the parsed literal carrier (Any) produced by the sort's

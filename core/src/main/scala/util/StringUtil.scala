@@ -47,7 +47,10 @@ object StringUtil:
   /** Whitespace characters */
   val space: Char => Boolean = matches(" \t\n\r")
 
-  /** Punctuation characters */
+  /**
+   * Punctuation characters. intro.ml's set is `"()[]{},"`. This one adds `.` and `;`. `Lexer.lex`
+   * does not read this predicate: its own set decides which characters become punctuation tokens.
+   */
   val punctuation: Char => Boolean = matches("()[]{}.,;")
 
   /**

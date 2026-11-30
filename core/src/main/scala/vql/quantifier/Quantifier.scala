@@ -48,6 +48,9 @@ end Quantifier
 
 object Quantifier:
 
+  /** The tolerance a quantifier carries when its text states none: 10% either side of `k/n`. */
+  val DefaultTolerance: Double = 0.1
+
   /**
    * Smart constructors (OCaml pattern: mk_* functions)
    *
@@ -56,19 +59,19 @@ object Quantifier:
    * The case constructors are closed to this package, so every `Quantifier` outside it is built
    * here: `k/n` is a proportion with `n > 0`, and the tolerance lies in `[0, 1]`.
    */
-  def mkAbout(k: Int, n: Int, tol: Double = 0.1): Quantifier =
+  def mkAbout(k: Int, n: Int, tol: Double = DefaultTolerance): Quantifier =
     require(n > 0, "Denominator must be positive")
     require(k >= 0 && k <= n, s"Numerator must be in [0, n]: got k=$k, n=$n")
     require(tol >= 0 && tol <= 1, s"Tolerance must be in [0, 1]: got $tol")
     About(k, n, tol)
 
-  def mkAtLeast(k: Int, n: Int, tol: Double = 0.1): Quantifier =
+  def mkAtLeast(k: Int, n: Int, tol: Double = DefaultTolerance): Quantifier =
     require(n > 0, "Denominator must be positive")
     require(k >= 0 && k <= n, s"Numerator must be in [0, n]: got k=$k, n=$n")
     require(tol >= 0 && tol <= 1, s"Tolerance must be in [0, 1]: got $tol")
     AtLeast(k, n, tol)
 
-  def mkAtMost(k: Int, n: Int, tol: Double = 0.1): Quantifier =
+  def mkAtMost(k: Int, n: Int, tol: Double = DefaultTolerance): Quantifier =
     require(n > 0, "Denominator must be positive")
     require(k >= 0 && k <= n, s"Numerator must be in [0, n]: got k=$k, n=$n")
     require(tol >= 0 && tol <= 1, s"Tolerance must be in [0, 1]: got $tol")
@@ -79,11 +82,11 @@ object Quantifier:
    *
    * Paper reference: Example 3 (Section 5.2) "We use the following quantifiers in our examples..."
    */
-  val almostAll: Quantifier          = About(1, 1, 0.1)   // Q[~1]
-  val aboutHalf: Quantifier          = About(1, 2, 0.1)   // Q[~#]^{1/2}
-  val aboutThreeQuarters: Quantifier = AtLeast(3, 4, 0.1) // Q[≥]^{3/4}
-  val aboutOneThird: Quantifier      = About(1, 3, 0.1)   // Q[~#]^{1/3}
-  val aboutTwoThirds: Quantifier     = AtLeast(2, 3, 0.1) // Q[≥]^{2/3}
+  val almostAll: Quantifier          = About(1, 1, DefaultTolerance)   // Q[~1]
+  val aboutHalf: Quantifier          = About(1, 2, DefaultTolerance)   // Q[~#]^{1/2}
+  val aboutThreeQuarters: Quantifier = AtLeast(3, 4, DefaultTolerance) // Q[≥]^{3/4}
+  val aboutOneThird: Quantifier      = About(1, 3, DefaultTolerance)   // Q[~#]^{1/3}
+  val aboutTwoThirds: Quantifier     = AtLeast(2, 3, DefaultTolerance) // Q[≥]^{2/3}
 
   /**
    * Target proportion (k/n) for a quantifier

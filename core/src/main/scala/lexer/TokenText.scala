@@ -24,7 +24,10 @@ object DecimalText:
 
   extension (text: DecimalText) def value: String = text
 
-/** The content of a quoted literal: zero or more characters of the literal alphabet. */
+/**
+ * The text of a literal: a quoted literal's content, or a numeral. Zero or more characters of the
+ * literal alphabet.
+ */
 opaque type LiteralText = String
 
 object LiteralText:
@@ -79,7 +82,7 @@ enum SymbolText:
 object SymbolText:
 
   /** The relations `FOLAtomParser.parseInfixAtom` names an atom by. */
-  private val predicateOperators: Set[GrammarSymbol] = Set(
+  val predicateOperators: Set[GrammarSymbol] = Set(
     GrammarSymbol.Equal,
     GrammarSymbol.Less,
     GrammarSymbol.LessEqual,
@@ -88,7 +91,7 @@ object SymbolText:
   )
 
   /** The operators `TermParser` names a function application by. */
-  private val functionOperators: Set[GrammarSymbol] = Set(
+  val functionOperators: Set[GrammarSymbol] = Set(
     GrammarSymbol.Cons,
     GrammarSymbol.Plus,
     GrammarSymbol.Minus,

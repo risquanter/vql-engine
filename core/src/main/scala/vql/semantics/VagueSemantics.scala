@@ -1,5 +1,6 @@
 package vql.semantics
 
+import lexer.VariableText
 import logic.{FOL, Formula}
 import vql.error.{QueryError, TypeCheckError}
 import vql.logic.ParsedQuery
@@ -68,7 +69,7 @@ object VagueSemantics:
   def evaluateTyped(
     query: ParsedQuery,
     folModel: FolModel,
-    answerTuple: Map[String, Value] = Map.empty,
+    answerTuple: Map[VariableText, Value] = Map.empty,
     samplingParams: SamplingParams = SamplingParams.exact,
     hdrConfig: HDRConfig = HDRConfig.default,
   ): Either[QueryError, EvaluationOutput[Value]] =
@@ -95,7 +96,7 @@ object VagueSemantics:
    */
   def satisfyingSet(
     formula: Formula[FOL],
-    variable: String,
+    variable: VariableText,
     folModel: FolModel,
   ): Either[QueryError, Set[Value]] =
     for

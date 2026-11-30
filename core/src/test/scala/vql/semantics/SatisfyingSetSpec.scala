@@ -63,7 +63,7 @@ class SatisfyingSetSpec extends FunSuite:
   private def atom(name: String, terms: Term*): Formula[FOL] =
     Formula.Atom(FOL(name, terms.toList))
 
-  private def satisfyingSet(f: Formula[FOL], v: String = "x"): Set[Value] =
+  private def satisfyingSet(f: Formula[FOL], v: VariableText = VariableText.of("x")): Set[Value] =
     VagueSemantics
       .satisfyingSet(f, v, folModel)
       .fold(e => fail(s"satisfyingSet failed: $e"), identity)
@@ -107,13 +107,13 @@ class SatisfyingSetSpec extends FunSuite:
   test("rejects a formula with an extra free variable (UnexpectedFreeVar)"):
     // r(x, y): y is a second free variable, not the satisfying-set variable.
     val f = atom("r", Term.mkVar("x"), Term.mkVar("y"))
-    QueryBinder.bindSatisfyingFormula(f, "x", catalog) match
+    QueryBinder.bindSatisfyingFormula(f, VariableText.of("x"), catalog) match
       case Left(errs) => assert(errs.contains(TypeCheckError.UnexpectedFreeVar(VariableText.of("y"))), s"got $errs")
       case Right(_)   => fail("expected Left for extra free variable")
 
   test("rejects a formula that does not contain the variable (UnconstrainedVar)"):
     val f = atom("p", Term.mkVar("x"))
-    QueryBinder.bindSatisfyingFormula(f, "z", catalog) match
+    QueryBinder.bindSatisfyingFormula(f, VariableText.of("z"), catalog) match
       case Left(errs) => assert(errs.contains(TypeCheckError.UnconstrainedVar(VariableText.of("z"))), s"got $errs")
       case Right(_)   => fail("expected Left when the variable is absent")
 
@@ -124,14 +124,14 @@ class SatisfyingSetSpec extends FunSuite:
       predicates = Map(SymbolName("gt_loss") -> PredicateSig(List(loss, loss))),
     )
     val f            = atom("gt_loss", Term.mkVar("l"), Term.mkVar("l"))
-    QueryBinder.bindSatisfyingFormula(f, "l", valueCatalog) match
+    QueryBinder.bindSatisfyingFormula(f, VariableText.of("l"), valueCatalog) match
       case Left(errs) =>
         assert(errs.contains(TypeCheckError.TypeNotQuantifiable(TypeId("Loss"))), s"got $errs")
       case Right(_)   => fail("expected Left for a value-type variable")
 
   test("facade surfaces an unexpected free variable as a BindError"):
     val f = atom("r", Term.mkVar("x"), Term.mkVar("y"))
-    VagueSemantics.satisfyingSet(f, "x", folModel) match
+    VagueSemantics.satisfyingSet(f, VariableText.of("x"), folModel) match
       case Left(e: QueryError.BindError) =>
         assert(e.messages.exists(_.contains("y")), s"got ${e.messages}")
       case other                         => fail(s"expected BindError, got $other")

@@ -26,8 +26,8 @@ object Combinators:
 
   /**
    * Signals a parse failure no parser backtracks over: the ported `failwith` sites that OCaml's
-   * `try … with Failure _` never reaches. Its message is the OCaml text, word for word (ADR-007
-   * C12).
+   * `try … with Failure _` never reaches. Its message keeps the OCaml text and may add what was
+   * found (ADR-007 C12).
    */
   class SyntaxError(val failure: SyntaxFailure) extends Exception(failure.message)
 
@@ -41,27 +41,39 @@ object Combinators:
   /**
    * Generic iterated infix parser (OCaml: parse_ginfix)
    *
-   * OCaml implementation: let rec parse_ginfix opsym opupdate sof subparser inp = let e1,inp1 =
-   * subparser inp in if inp1 <> [] & hd inp1 = opsym then parse_ginfix opsym opupdate (opupdate sof
-   * e1) subparser (tl inp1) else sof e1,inp1
+   * OCaml implementation:
+   *   let rec parse_ginfix opsym opupdate sof subparser inp =
+   *     let e1,inp1 = subparser inp in
+   *     if inp1 <> [] & hd inp1 = opsym then
+   *        parse_ginfix opsym opupdate (opupdate sof e1) subparser (tl inp1)
+   *     else sof e1,inp1;;
+   *
+   * `A` is the type of one operand and `B` the type of the result, as `sof` takes the one to the
+   * other in the OCaml: `parse_list` builds a list of operands.
    *
    * @param opsym
    *   Token signalling the operator (e.g. `Token.OpSym("+")`)
    */
-  def parseGinfix[A](
+  def parseGinfix[A, B](
     opsym: Token,
-    opupdate: (A => A, A) => (A => A),
-    sof: A => A,
+    opupdate: (A => B, A) => (A => B),
+    sof: A => B,
     subparser: List[Token] => ParseResult[A],
   )(
     inp: List[Token]
-  ): ParseResult[A] =
+  ): ParseResult[B] =
     val (e1, inp1) = subparser(inp)
     if inp1.nonEmpty && inp1.head == opsym then
       parseGinfix(opsym, opupdate, opupdate(sof, e1), subparser)(inp1.tail)
     else (sof(e1), inp1)
 
-  /** Parse left-associative infix operator (OCaml: parse_left_infix) */
+  /**
+   * Parse left-associative infix operator
+   *
+   * OCaml implementation:
+   *   let parse_left_infix opsym opcon =
+   *     parse_ginfix opsym (fun f e1 e2 -> opcon(f e1,e2)) (fun x -> x);;
+   */
   def parseLeftInfix[A](
     opsym: Token,
     opcon: (A, A) => A,
@@ -70,14 +82,20 @@ object Combinators:
   )(
     inp: List[Token]
   ): ParseResult[A] =
-    parseGinfix(
+    parseGinfix[A, A](
       opsym,
       (f: A => A, e1: A) => (x: A) => opcon(f(e1), x),
       identity[A],
       subparser,
     )(inp)
 
-  /** Parse right-associative infix operator (OCaml: parse_right_infix) */
+  /**
+   * Parse right-associative infix operator
+   *
+   * OCaml implementation:
+   *   let parse_right_infix opsym opcon =
+   *     parse_ginfix opsym (fun f e1 e2 -> f(opcon(e1,e2))) (fun x -> x);;
+   */
   def parseRightInfix[A](
     opsym: Token,
     opcon: (A, A) => A,
@@ -86,14 +104,20 @@ object Combinators:
   )(
     inp: List[Token]
   ): ParseResult[A] =
-    parseGinfix(
+    parseGinfix[A, A](
       opsym,
       (f: A => A, e1: A) => (x: A) => f(opcon(e1, x)),
       identity[A],
       subparser,
     )(inp)
 
-  /** Parse comma-separated list (OCaml: parse_list) */
+  /**
+   * Parse comma-separated list
+   *
+   * OCaml implementation:
+   *   let parse_list opsym =
+   *     parse_ginfix opsym (fun f e1 e2 -> (f e1)@[e2]) (fun x -> [x]);;
+   */
   def parseList[A](
     opsym: Token
   )(
@@ -101,14 +125,11 @@ object Combinators:
   )(
     inp: List[Token]
   ): ParseResult[List[A]] =
-    parseGinfix[List[A]](
+    parseGinfix[A, List[A]](
       opsym,
-      (f: List[A] => List[A], e1: List[A]) => (x: List[A]) => f(e1) :+ x.head,
-      (x: List[A]) => List(x.head),
-      (inp: List[Token]) => {
-        val (result, rest) = subparser(inp)
-        (List(result), rest)
-      },
+      (f: A => List[A], e1: A) => (e2: A) => f(e1) :+ e2,
+      (x: A) => List(x),
+      subparser,
     )(inp)
 
   /** Apply function to parse result (OCaml: papply) */

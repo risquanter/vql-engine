@@ -1,5 +1,6 @@
 package vql.typed
 
+import lexer.VariableText
 import munit.FunSuite
 import vql.quantifier.{Quantifier, VagueQuantifier}
 import vql.result.{EvaluationOutput, VagueQueryResult}
@@ -48,7 +49,7 @@ class CompoundRangeSpec extends FunSuite:
     dispatcher = dispatcher,
   )
 
-  private val x = BoundVar("x", item)
+  private val x = BoundVar(VariableText.of("x"), item)
 
   private def atom(pred: String, terms: BoundTerm*): BoundFormula =
     BoundFormula.Atom(BoundAtom(SymbolName(pred), terms.toList))
@@ -80,7 +81,7 @@ class CompoundRangeSpec extends FunSuite:
     assertEquals(rangeElementsOf(BoundFormula.Not(px)), Set(i3, i4))
 
   test("AC-1 existential range extracts { d | ∃a. r(d,a) }"):
-    val a     = BoundVar("a", tag)
+    val a     = BoundVar(VariableText.of("a"), tag)
     val range = BoundFormula.Exists(a, atom("r", BoundTerm.VarRef(x), BoundTerm.VarRef(a)))
     assertEquals(rangeElementsOf(range), Set(i1, i3))
 

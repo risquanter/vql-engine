@@ -144,7 +144,7 @@ variables, no sampling:
 
 ```scala
 // φ is a pre-parsed Formula[FOL] with exactly one free variable `v`
-VagueSemantics.satisfyingSet(phi, "x", folModel)
+VagueSemantics.satisfyingSet(phi, VariableText.of("x"), folModel)
   // Either[QueryError, Set[Value]]
   //   = { d ∈ domain(sort(x)) | evalFormula(phi, { x → d }) == true }
 ```
@@ -167,7 +167,7 @@ boundary. See [ADR-017](ADR-017.md) §6.
 | Q[≤]^{k/n} | `Quantifier.AtMost(k, n, ε)` | `vql.quantifier` |
 | R(x, y') | `range: Formula[FOL]` (in `ParsedQuery`) | `vql.logic` |
 | φ(x, y) | `scope: Formula[FOL]` (in `ParsedQuery`) | `vql.logic` |
-| (y) | `answerVars: List[String]` | `vql.logic` |
+| (y) | `answerVars: List[VariableText]` | `vql.logic` |
 | D_R | `TypedSemantics.collectRangeElements()` result | `vql.typed` |
 | Prop_D(S, φ) | `ProportionEstimator.estimateWithSampling()` | `vql.sampling` |
 | VagueQuantifier threshold | `VagueQuantifier.AtLeast(threshold)` etc. | `vql.quantifier` |

@@ -20,33 +20,33 @@ class ParsedQuerySpec extends FunSuite:
   test("create simple Boolean query") {
     val q = ParsedQuery(
       quantifier = mkAbout(1, 2),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("country", List(mkVar("x")))),
       scope = Atom(FOL("large", List(mkVar("x")))),
       answerVars = Nil,
     )
     assert(q.isBoolean)
     assert(!q.isUnary)
-    assertEquals(q.variable, "x")
+    assertEquals(q.variable, VariableText.of("x"))
   }
 
   test("create unary query with answer variable") {
     val q = ParsedQuery(
       quantifier = mkAbout(1, 2),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("city", List(mkVar("x"), mkVar("y")))),
       scope = Atom(FOL("large", List(mkVar("x")))),
-      answerVars = List("y"),
+      answerVars = List(VariableText.of("y")),
     )
     assert(!q.isBoolean)
     assert(q.isUnary)
-    assertEquals(q.answerVars, List("y"))
+    assertEquals(q.answerVars, List(VariableText.of("y")))
   }
 
   test("create query with complex scope formula") {
     val q = ParsedQuery(
       quantifier = mkAtLeast(3, 4),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("country", List(mkVar("x")))),
       scope = mkExists(
         "y",
@@ -64,28 +64,28 @@ class ParsedQuerySpec extends FunSuite:
   test("extract range variables from unary relation") {
     val q = ParsedQuery(
       quantifier = aboutHalf,
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("country", List(mkVar("x")))),
       scope = True,
     )
-    assertEquals(q.rangeVars, Set("x"))
+    assertEquals(q.rangeVars, Set(VariableText.of("x")))
   }
 
   test("extract range variables from binary relation") {
     val q = ParsedQuery(
       quantifier = aboutHalf,
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("city_of", List(mkVar("x"), mkVar("y")))),
       scope = True,
-      answerVars = List("y"),
+      answerVars = List(VariableText.of("y")),
     )
-    assertEquals(q.rangeVars, Set("x", "y"))
+    assertEquals(q.rangeVars, Set(VariableText.of("x"), VariableText.of("y")))
   }
 
   test("extract range variables with function terms") {
     val q = ParsedQuery(
       quantifier = aboutHalf,
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(
         FOL(
           "relation",
@@ -96,46 +96,46 @@ class ParsedQuerySpec extends FunSuite:
         )
       ),
       scope = True,
-      answerVars = List("y"),
+      answerVars = List(VariableText.of("y")),
     )
-    assertEquals(q.rangeVars, Set("x", "y"))
+    assertEquals(q.rangeVars, Set(VariableText.of("x"), VariableText.of("y")))
   }
 
   test("extract scope variables from simple atom") {
     val q = ParsedQuery(
       quantifier = aboutHalf,
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("country", List(mkVar("x")))),
       scope = Atom(FOL("large", List(mkVar("x")))),
     )
-    assert(q.scopeVars.contains("x"))
+    assert(q.scopeVars.contains(VariableText.of("x")))
   }
 
   test("extract scope variables from complex formula") {
     val q = example1 // Uses ∃y (hasGDP_agr(x,y) ∧ y≤20)
-    assert(q.scopeVars.contains("x"))
-    assert(q.scopeVars.contains("y"))
+    assert(q.scopeVars.contains(VariableText.of("x")))
+    assert(q.scopeVars.contains(VariableText.of("y")))
   }
 
   test("extract scope variables from nested quantifiers") {
     val q = ParsedQuery(
       quantifier = aboutHalf,
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("country", List(mkVar("x")))),
       scope = mkForall("y", mkExists("z", Atom(FOL("P", List(mkVar("x"), mkVar("y"), mkVar("z")))))),
     )
-    assertEquals(q.scopeVars, Set("x", "y", "z"))
+    assertEquals(q.scopeVars, Set(VariableText.of("x"), VariableText.of("y"), VariableText.of("z")))
   }
 
   test("handle constants in scope") {
     val q = ParsedQuery(
       quantifier = aboutHalf,
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("country", List(mkVar("x")))),
       scope = Atom(FOL("capital", List(mkConst("Paris")))),
     )
     // Constants don't contribute to variables
-    assert(!q.scopeVars.contains("Paris"))
+    assert(!q.scopeVars.contains(VariableText.of("Paris")))
   }
 
   // ==================== Validation Tests ====================
@@ -144,7 +144,7 @@ class ParsedQuerySpec extends FunSuite:
     val error = intercept[QueryException] {
       mk(
         mkAbout(1, 2),
-        "x",
+        VariableText.of("x"),
         FOL("country", List(mkVar("y"))), // x not in range!
         True,
       )
@@ -163,7 +163,7 @@ class ParsedQuerySpec extends FunSuite:
     val error = intercept[QueryException] {
       mk(
         mkAbout(1, 2),
-        "x",
+        VariableText.of("x"),
         FOL("city_of", List(mkVar("x"), mkVar("y"))), // y in range
         True,
         Nil,                                      // but y not in answer vars!
@@ -182,18 +182,18 @@ class ParsedQuerySpec extends FunSuite:
   test("mk accepts valid binary range with answer var") {
     val q = mk(
       mkAbout(1, 2),
-      "x",
+      VariableText.of("x"),
       FOL("city_of", List(mkVar("x"), mkVar("y"))),
       Atom(FOL("large", List(mkVar("x")))),
-      List("y"),
+      List(VariableText.of("y")),
     )
-    assertEquals(q.rangeVars, Set("x", "y"))
+    assertEquals(q.rangeVars, Set(VariableText.of("x"), VariableText.of("y")))
   }
 
   test("mk accepts unary range with no answer vars") {
     val q = mk(
       mkAbout(1, 2),
-      "x",
+      VariableText.of("x"),
       FOL("country", List(mkVar("x"))),
       Atom(FOL("large", List(mkVar("x")))),
     )
@@ -206,7 +206,7 @@ class ParsedQuerySpec extends FunSuite:
     val q1 = example1
 
     // Verify structure matches paper
-    assertEquals(q1.variable, "x")
+    assertEquals(q1.variable, VariableText.of("x"))
     q1.range match
       case Atom(fol) => assertEquals(fol.predicate, "country")
       case other     => fail(s"Expected atom range, got $other")
@@ -225,17 +225,17 @@ class ParsedQuerySpec extends FunSuite:
 
   test("example1: variable extraction") {
     val q1 = example1
-    assertEquals(q1.rangeVars, Set("x"))
-    assert(q1.scopeVars.contains("x"))
-    assert(q1.scopeVars.contains("y"))
+    assertEquals(q1.rangeVars, Set(VariableText.of("x")))
+    assert(q1.scopeVars.contains(VariableText.of("x")))
+    assert(q1.scopeVars.contains(VariableText.of("y")))
   }
 
   test("example3Skeleton: unary query structure") {
     val q3 = example3Skeleton
 
-    assertEquals(q3.variable, "x")
+    assertEquals(q3.variable, VariableText.of("x"))
     assert(q3.isUnary)
-    assertEquals(q3.answerVars, List("y"))
+    assertEquals(q3.answerVars, List(VariableText.of("y")))
 
     // Verify quantifier is "about half"
     assertEquals(Quantifier.targetProportion(q3.quantifier), 0.5)
@@ -245,7 +245,7 @@ class ParsedQuerySpec extends FunSuite:
     val q = simpleExample
 
     assert(q.isBoolean)
-    assertEquals(q.variable, "x")
+    assertEquals(q.variable, VariableText.of("x"))
     assertEquals(Quantifier.targetProportion(q.quantifier), 0.5)
 
     // Verify scope is simple atom
@@ -261,7 +261,7 @@ class ParsedQuerySpec extends FunSuite:
   test("isBoolean returns true when no answer vars") {
     val q = ParsedQuery(
       quantifier = aboutHalf,
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("country", List(mkVar("x")))),
       scope = True,
     )
@@ -271,10 +271,10 @@ class ParsedQuerySpec extends FunSuite:
   test("isBoolean returns false when answer vars present") {
     val q = ParsedQuery(
       quantifier = aboutHalf,
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("city", List(mkVar("x"), mkVar("y")))),
       scope = True,
-      answerVars = List("y"),
+      answerVars = List(VariableText.of("y")),
     )
     assert(!q.isBoolean)
   }
@@ -282,10 +282,10 @@ class ParsedQuerySpec extends FunSuite:
   test("isUnary returns true for single answer var") {
     val q = ParsedQuery(
       quantifier = aboutHalf,
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("city", List(mkVar("x"), mkVar("y")))),
       scope = True,
-      answerVars = List("y"),
+      answerVars = List(VariableText.of("y")),
     )
     assert(q.isUnary)
   }
@@ -293,10 +293,10 @@ class ParsedQuerySpec extends FunSuite:
   test("isUnary returns false for multiple answer vars") {
     val q = ParsedQuery(
       quantifier = aboutHalf,
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("relation", List(mkVar("x"), mkVar("y"), mkVar("z")))),
       scope = True,
-      answerVars = List("y", "z"),
+      answerVars = List(VariableText.of("y"), VariableText.of("z")),
     )
     assert(!q.isUnary)
   }
@@ -311,7 +311,7 @@ class ParsedQuerySpec extends FunSuite:
   test("query with nested logical operators") {
     val q = ParsedQuery(
       quantifier = mkAtLeast(2, 3),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("country", List(mkVar("x")))),
       scope = And(
         Atom(FOL("large", List(mkVar("x")))),
@@ -322,14 +322,14 @@ class ParsedQuerySpec extends FunSuite:
       ),
     )
 
-    assert(q.scopeVars.contains("x"))
-    assertEquals(q.rangeVars, Set("x"))
+    assert(q.scopeVars.contains(VariableText.of("x")))
+    assertEquals(q.rangeVars, Set(VariableText.of("x")))
   }
 
   test("query with implication in scope") {
     val q = ParsedQuery(
       quantifier = almostAll,
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("country", List(mkVar("x")))),
       scope = Imp(
         Atom(FOL("large", List(mkVar("x")))),
@@ -344,15 +344,15 @@ class ParsedQuerySpec extends FunSuite:
   test("query with multiple quantifiers in scope") {
     val q = ParsedQuery(
       quantifier = aboutTwoThirds,
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("country", List(mkVar("x")))),
       scope = mkExists("y", mkForall("z", Atom(FOL("relation", List(mkVar("x"), mkVar("y"), mkVar("z")))))),
     )
 
     val vars = q.scopeVars
-    assert(vars.contains("x"))
-    assert(vars.contains("y"))
-    assert(vars.contains("z"))
+    assert(vars.contains(VariableText.of("x")))
+    assert(vars.contains(VariableText.of("y")))
+    assert(vars.contains(VariableText.of("z")))
   }
 
   // ==================== Edge Cases ====================
@@ -360,7 +360,7 @@ class ParsedQuerySpec extends FunSuite:
   test("query with False scope") {
     val q = ParsedQuery(
       quantifier = aboutHalf,
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("country", List(mkVar("x")))),
       scope = False,
     )
@@ -370,7 +370,7 @@ class ParsedQuerySpec extends FunSuite:
   test("query with True scope") {
     val q = ParsedQuery(
       quantifier = aboutHalf,
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("country", List(mkVar("x")))),
       scope = True,
     )
@@ -380,11 +380,11 @@ class ParsedQuerySpec extends FunSuite:
   test("query with empty range (constant-only terms)") {
     val q = ParsedQuery(
       quantifier = aboutHalf,
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("relation", List(mkVar("x"), mkConst("USA")))),
       scope = True,
     )
-    assertEquals(q.rangeVars, Set("x"))
+    assertEquals(q.rangeVars, Set(VariableText.of("x")))
   }
 
   // ==================== Names in a query ====================
@@ -396,9 +396,43 @@ class ParsedQuerySpec extends FunSuite:
     assert(compileErrors("""_root_.logic.Formula.Forall("x", _root_.logic.Formula.True)""").nonEmpty)
     assert(compileErrors("""_root_.logic.Formula.mkForall("x", _root_.logic.Formula.True)""").isEmpty)
 
-  test("a query with a variable or answer variable no query text can produce throws"):
-    val range = Atom(FOL("country", List(mkVar("x"))))
-    intercept[IllegalArgumentException](ParsedQuery(mkAbout(1, 2), "risk-id", range, True, Nil))
-    intercept[IllegalArgumentException](ParsedQuery(mkAbout(1, 2), "x", range, True, List("a b")))
+  test("a query's variable names are not strings"):
+    assert(
+      compileErrors(
+        """_root_.vql.logic.ParsedQuery(_root_.vql.quantifier.Quantifier.aboutHalf, "x", _root_.logic.Formula.True, _root_.logic.Formula.True, Nil)"""
+      ).nonEmpty
+    )
+    assert(
+      compileErrors(
+        """_root_.vql.logic.ParsedQuery(_root_.vql.quantifier.Quantifier.aboutHalf, _root_.lexer.VariableText.of("x"), _root_.logic.Formula.True, _root_.logic.Formula.True, List("y"))"""
+      ).nonEmpty
+    )
+    assert(
+      compileErrors(
+        """_root_.vql.logic.ParsedQuery(_root_.vql.quantifier.Quantifier.aboutHalf, _root_.lexer.VariableText.of("x"), _root_.logic.Formula.True, _root_.logic.Formula.True, Nil)"""
+      ).isEmpty
+    )
+
+  test("rangeVars holds free variables and scopeVars holds bound ones too"):
+    val q = ParsedQuery(
+      quantifier = aboutHalf,
+      variable = VariableText.of("x"),
+      range = mkExists("z", Atom(FOL("near", List(mkVar("x"), mkVar("z"))))),
+      scope = mkExists("y", Atom(FOL("owns", List(mkVar("x"), mkVar("y"))))),
+    )
+    assertEquals(q.rangeVars, Set(VariableText.of("x")))
+    assertEquals(q.scopeVars, Set(VariableText.of("x"), VariableText.of("y")))
+
+  test("the refusal for unanswered range variables lists them in alphabetical order"):
+    val error = intercept[QueryException] {
+      mk(
+        mkAbout(1, 2),
+        VariableText.of("x"),
+        FOL("rel", List("x", "e", "d", "c", "b", "a").map(mkVar)),
+        True,
+        Nil,
+      )
+    }
+    assertEquals(error.error.message, "Range variables a,b,c,d,e must be subset of answer variables ")
 
 end ParsedQuerySpec

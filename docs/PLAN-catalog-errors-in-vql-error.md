@@ -196,12 +196,11 @@ other two errors the typed pipeline reports.
    unchanged.
 
 6. **Raw primitives: conforms, with the reasons stated.**
-   - `DeclarationSite.Constant(name: String)`. The key is matched against
-     `Term.Const.name`, which ADR-007 C8 keeps as a `String`. A consumer may
-     declare a key outside the literal alphabet, so `LiteralText` would throw
-     while an error is being reported. `MismatchSite.Constant` holds a
-     `LiteralText` because its name comes from the caller's query, which the
-     lexer has already restricted to that alphabet.
+   - `DeclarationSite.Constant(name: LiteralText)`. The catalog's constant
+     keys are `LiteralText`, so the consumer builds each key and an invalid
+     one is refused there. An error then reports a key that is already valid.
+     `MismatchSite.Constant` holds a `LiteralText` too. Its name comes from
+     the caller's query, which the lexer has restricted to that alphabet.
    - `DeclarationSite.Parameter.index: Int`. It is the zero-based position
      `zipWithIndex` yields. No opaque type for a position exists, and
      `TypeCheckError.ArityMismatch` holds its counts as `Int`.
@@ -241,13 +240,13 @@ import vql.id.{SymbolName, TypeId}
 
 /** The place in a catalog declaration that names a type. */
 enum DeclarationSite:
-  case Constant(name: String)
+  case Constant(name: LiteralText)
   case Parameter(symbol: SymbolName, kind: SymbolKind, index: Int)
   case FunctionReturn(function: SymbolName)
   case LiteralValidator
 
   def label: String = this match
-    case Constant(name)                             => s"constant '$name'"
+    case Constant(name)                             => s"constant '${name.value}'"
     case Parameter(symbol, SymbolKind.Function, i)  => s"function '${symbol.value}' parameter $i"
     case Parameter(symbol, SymbolKind.Predicate, i) => s"predicate '${symbol.value}' parameter $i"
     case FunctionReturn(function)                   => s"function '${function.value}' return type"
@@ -302,7 +301,7 @@ import vql.error.{DeclarationSite, SymbolKind, TypeCatalogError}
 ```scala
 def apply(
   types: Set[TypeDecl],
-  constants: Map[String, TypeId] = Map.empty,
+  constants: Map[LiteralText, TypeId] = Map.empty,
   functions: Map[SymbolName, FunctionSig] = Map.empty,
   predicates: Map[SymbolName, PredicateSig] = Map.empty,
   literalValidators: Map[TypeId, String => Option[Any]] = Map.empty,

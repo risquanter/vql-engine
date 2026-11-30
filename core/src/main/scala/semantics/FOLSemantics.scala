@@ -19,8 +19,10 @@ import logic.{FOL, Formula, Term}
  *   - TERM EVALUATION: compute value of a term in a model
  *   - SATISFACTION: M,v ⊨ φ (formula φ holds in model M under valuation v)
  *
- * OCaml reference (fol.ml) has basic term evaluation but not full semantics. This implementation
- * extends the concepts with complete model theory.
+ * `FOLSemantics.evalTerm` and `FOLSemantics.holds` port `termval` and `holds` from fol.ml. The
+ * OCaml passes a model as the triple `(domain,func,pred)` and a valuation as a finite partial
+ * function. `Domain`, `Interpretation`, `Valuation` and `Model` name those parts and have no OCaml
+ * origin, and neither have the validity functions and the example models below `holds`.
  */
 
 /**
@@ -174,6 +176,15 @@ object FOLSemantics:
    *
    * [[t]]^M_v = the value of term t in model M under valuation v
    *
+   * OCaml implementation (fol.ml):
+   *   let rec termval (domain,func,pred as m) v tm =
+   *     match tm with
+   *       Var(x) -> apply v x
+   *     | Fn(f,args) -> func f (map (termval m v) args);;
+   *
+   * `Const` and `Numeral` have no OCaml arm. Each is looked up as a function of no arguments,
+   * which is how fol.ml evaluates its `Fn(c,[])`.
+   *
    * Rules:
    *   - [[x]]^M_v = v(x) (variable lookup)
    *   - [[c]]^M_v = I(c) (constant or numeral - 0-ary function)
@@ -218,6 +229,20 @@ object FOLSemantics:
    * Check if a formula holds in a model under a valuation
    *
    * M,v ⊨ φ (read: "M satisfies φ under valuation v")
+   *
+   * OCaml implementation (fol.ml):
+   *   let rec holds (domain,func,pred as m) v fm =
+   *     match fm with
+   *       False -> false
+   *     | True -> true
+   *     | Atom(R(r,args)) -> pred r (map (termval m v) args)
+   *     | Not(p) -> not(holds m v p)
+   *     | And(p,q) -> (holds m v p) & (holds m v q)
+   *     | Or(p,q) -> (holds m v p) or (holds m v q)
+   *     | Imp(p,q) -> not(holds m v p) or (holds m v q)
+   *     | Iff(p,q) -> (holds m v p = holds m v q)
+   *     | Forall(x,p) -> forall (fun a -> holds m ((x |-> a) v) p) domain
+   *     | Exists(x,p) -> exists (fun a -> holds m ((x |-> a) v) p) domain;;
    *
    * Satisfaction rules (Tarski semantics):
    *

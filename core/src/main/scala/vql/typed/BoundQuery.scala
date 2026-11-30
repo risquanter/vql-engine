@@ -1,11 +1,10 @@
 package vql.typed
 
-import lexer.VariableText
+import lexer.{LiteralText, VariableText}
 import vql.quantifier.Quantifier
 
-/** A variable with its sort. Throws `IllegalArgumentException` for a name no query text can produce. */
-case class BoundVar(name: String, sort: TypeId):
-  require(VariableText.admits(name), "A variable name must be a word or a decimal")
+/** A variable with its sort. */
+case class BoundVar(name: VariableText, sort: TypeId)
 
 enum BoundTerm:
 
@@ -14,21 +13,21 @@ enum BoundTerm:
   /**
    * A reference to a named constant declared in [[TypeCatalog.constants]].
    *
-   * The constant's value is resolved at evaluation time by the runtime model; no payload is carried
-   * in the IR.
+   * The constant's value is resolved at evaluation time by the runtime model, which receives the
+   * name as a `String` carrier. No other payload is carried in the IR.
    *
    * @param name
-   *   The constant's identifier as it appears in the query text.
+   *   The constant's name, the text written between quotes in the query.
    * @param sort
    *   The declared sort of the constant.
    */
-  case ConstRef(name: String, sort: TypeId)
+  case ConstRef(name: LiteralText, sort: TypeId)
 
   /**
    * A resolved inline literal from the query text.
    *
    * @param sourceText
-   *   The original source token (e.g. "10000000", "0.05").
+   *   The literal as the query wrote it: a numeral's text, or a quoted literal's content.
    * @param sort
    *   The sort the literal was validated against.
    * @param value
@@ -36,7 +35,7 @@ enum BoundTerm:
    *   chosen carrier, e.g. `Long`, `Double`); it flows into `Value.raw` at evaluation time.
    *   Dispatcher lambdas recover the typed view via `Extract[A]` (ADR-015 §2 / ADR-016).
    */
-  case LiteralRef(sourceText: String, sort: TypeId, value: Any)
+  case LiteralRef(sourceText: LiteralText, sort: TypeId, value: Any)
 
   case FnApp(name: SymbolName, args: List[BoundTerm], sort: TypeId)
 

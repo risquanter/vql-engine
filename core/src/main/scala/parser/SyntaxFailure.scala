@@ -5,7 +5,13 @@ import lexer.{Found, TokenKind}
 /**
  * Why a foundation parser could not build a term or formula. One case per throw template.
  *
- * `message` is the ported parser's `failwith` text, word for word.
+ * `message` keeps the ported parser's `failwith` text and may add what was expected and what was
+ * found (ADR-007 C12).
+ *
+ * {{{
+ * TermExpected(Found.EndOfInput).message   // "term expected", fol.ml's text
+ * NotAnInfixAtom.message                   // "Not an infix atom", where fol.ml writes failwith ""
+ * }}}
  */
 enum SyntaxFailure:
   case FormulaExpected

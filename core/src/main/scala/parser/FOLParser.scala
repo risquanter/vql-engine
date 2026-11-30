@@ -18,8 +18,11 @@ import util.StringUtil.explode
  * before parsing. `parseTokens` keeps the combinator tuple shape (C1) for callers that lex
  * themselves.
  *
- * OCaml equivalent: let parse = make_parser (parse_formula (parse_infix_atom,parse_atom) []) let
- * default_parser = parse
+ * OCaml implementation (fol.ml):
+ *   let parse = make_parser (parse_formula (parse_infix_atom,parse_atom) []);;
+ *   let default_parser = parse;;
+ *
+ * `make_parser` is [[FOLParser.parseWithLexer]], and its argument is [[FOLAtomParser.parse]].
  */
 object FOLParser:
 
@@ -39,6 +42,16 @@ object FOLParser:
 
   /**
    * Parse with a custom lexer.
+   *
+   * OCaml implementation (intro.ml):
+   *   let make_parser pfn s =
+   *     let expr,rest = pfn (lex(explode s)) in
+   *     if rest = [] then expr else failwith "Unparsed input";;
+   *
+   * `pfn` is [[parseTokens]]. Three things differ from the OCaml. The lexer is a parameter.
+   * [[NestingBound.check]] runs on the tokens before `pfn`. Leftover tokens are
+   * `Left(ParseError.Trailing)` where the OCaml writes `failwith "Unparsed input"`, and every
+   * failure the lexer or a parser throws is returned as a `Left`.
    *
    * `Left(ParseError.Lex)` on a lexer error, with the offset of the refused character.
    * `Left(ParseError.Trailing)` when a formula parses but tokens remain. `Left(ParseError.Syntax)`

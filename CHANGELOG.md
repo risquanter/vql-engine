@@ -3,6 +3,31 @@
 This project follows early-semver (pre-1.0): breaking changes bump the minor
 version.
 
+## 0.25.0
+
+### Changed (breaking)
+
+- **A variable's name is a `lexer.VariableText` above the parsed tree.** These
+  signatures take or hold one where they held a `String`:
+  `ParsedQuery.variable`, `ParsedQuery.answerVars`, both `ParsedQuery.mk`
+  functions, `ParsedQuery.rangeVars` and `scopeVars`, `BoundVar.name`,
+  `QueryBinder.bindSatisfyingFormula`'s `variable`,
+  `VagueSemantics.satisfyingSet`'s `variable`, the `answerTuple` keys of
+  `VagueSemantics.evaluateTyped` and `TypedSemantics.evaluate`, and
+  `QueryError.UnboundVariableError.boundVariables`. A caller builds a name with
+  `VariableText.of("x")`. The parsed tree, `Term.Var`, `Formula.Forall` and
+  `Formula.Exists`, keeps `String`.
+- `ParsedQuery`, `BoundVar` and `QueryBinder.bindSatisfyingFormula` no longer
+  throw `IllegalArgumentException` for a name no query text can produce.
+  `VariableText.of` throws it where the caller builds the name.
+- An answer-tuple key that no query text can produce now throws in
+  `VariableText.of`. Before, such a key was accepted and never matched.
+- `ParsedQuery.toString` and `BoundVar.toString` print a name as `Word(x)`
+  where they printed `x`.
+- Two texts list their names in alphabetical order, where they followed a
+  set's iteration order: `UnboundVariableError`'s `bound_variables` context
+  entry, and the message of `ValidationProblem.RangeVariablesNotAnswered`.
+
 ## 0.24.0
 
 ### Changed (breaking)
@@ -22,12 +47,33 @@ version.
   sort, each give it. A consumer's exhaustive match over `TypeCheckError` meets
   it.
 - A numeral never resolves a named constant from `TypeCatalog.constants`.
+- **A named constant's name is a `lexer.LiteralText`.** `TypeCatalog.constants`
+  is `Map[LiteralText, TypeId]`, `DeclarationSite.Constant` holds a
+  `LiteralText`, and so does `BoundTerm.ConstRef.name`. The runtime model still
+  receives the name as a `String`.
+- **`BoundTerm.LiteralRef.sourceText` is a `lexer.LiteralText`**, as the
+  literal's text is in every `TypeCheckError` that carries it.
+- **`Combinators.parseGinfix` takes two type parameters**, `[A, B]`: the
+  operand and the result, as `formulas.ml`'s `parse_ginfix` does.
+  `parseLeftInfix`, `parseRightInfix` and `parseList` are unchanged.
+
+### Removed (breaking)
+
+- `TermParser.parseFromString` and `FOLAtomParser.parseFromString`. A string is
+  parsed through `FOLParser.parse`, and a token list through `TermParser.parse`
+  or `FOLAtomParser.parse`.
+- `parser.Expr` and `parser.SimpleExprParser`, the arithmetic-expression example
+  of `intro.ml`.
 
 ### Added
 
 - `Lexer.lexWithDecimals`. `FOLParser.parse` lexes through it, so a bare
   decimal such as `0.05` parses under `FOLParser` as under `VagueQueryParser`.
 - `Term.mkNumeral`, `StringUtil.isNumeral`.
+- `Quantifier.DefaultTolerance`, the tolerance of a quantifier whose text
+  states none.
+- `SymbolText.predicateOperators` and `SymbolText.functionOperators` are
+  public. `FOLPrinter` prints an infix application for exactly these.
 
 ### Fixed
 

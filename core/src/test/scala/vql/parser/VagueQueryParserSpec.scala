@@ -30,9 +30,15 @@ class VagueQueryParserSpec extends munit.FunSuite:
     expectedRangePred: String,
     expectedAnswerVars: List[String],
   ): Unit =
-    assertEquals(query.variable, expectedVar)
+    assertEquals(query.variable, VariableText.of(expectedVar))
     assertEquals(rangeAtom(query).predicate, expectedRangePred)
-    assertEquals(query.answerVars, expectedAnswerVars)
+    assertEquals(query.answerVars, expectedAnswerVars.map(VariableText.of))
+
+  test("the quantified variable and the answer variables are typed names") {
+    val q = parseOk("Q[~]^{1/2} x (capital(x, y), large(x))(y)")
+    assertEquals(q.variable, VariableText.of("x"))
+    assertEquals(q.answerVars, List(VariableText.of("y")))
+  }
 
   // ==================== Basic Parsing Tests ====================
 

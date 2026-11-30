@@ -7,7 +7,7 @@ import vql.logic.ParsedQuery
 
 object QueryBinder:
 
-  private type Env = Map[String, TypeId]
+  private type Env = Map[VariableText, TypeId]
 
   def bind(query: ParsedQuery, catalog: TypeCatalog): Either[List[TypeCheckError], BoundQuery] =
     for
@@ -15,7 +15,7 @@ object QueryBinder:
       (boundRange, envAfterRange) = rangeResult
       quantifiedVarSort <- envAfterRange
         .get(query.variable)
-        .toRight(List(TypeCheckError.UnconstrainedVar(VariableText.of(query.variable))))
+        .toRight(List(TypeCheckError.UnconstrainedVar(query.variable)))
       _                 <- Either.cond(
                              catalog.domainTypes.contains(quantifiedVarSort),
                              (),
@@ -39,32 +39,30 @@ object QueryBinder:
    * variables are exactly `variable`, and that variable's inferred sort is a domain type. Failure
    * modes, in order: the variable is absent from the formula ([[TypeCheckError.UnconstrainedVar]]);
    * some other free variable appears ([[TypeCheckError.UnexpectedFreeVar]]); the inferred sort is a
-   * value type ([[TypeCheckError.TypeNotQuantifiable]]). Throws `IllegalArgumentException` when
-   * `variable` is a name no query text can produce.
+   * value type ([[TypeCheckError.TypeNotQuantifiable]]).
    */
   def bindSatisfyingFormula(
     formula: Formula[FOL],
-    variable: String,
+    variable: VariableText,
     catalog: TypeCatalog,
   ): Either[List[TypeCheckError], (BoundFormula, BoundVar)] =
-    require(VariableText.admits(variable), "A variable name must be a word or a decimal")
     for
       result <- bindFormula(formula, Map.empty, catalog)
       (bound, env) = result
-      sort <- env.get(variable).toRight(List(TypeCheckError.UnconstrainedVar(VariableText.of(variable))))
+      sort <- env.get(variable).toRight(List(TypeCheckError.UnconstrainedVar(variable)))
       _    <- (env.keySet - variable).toList match
         case Nil    => Right(())
-        case extras => Left(extras.map(extra => TypeCheckError.UnexpectedFreeVar(VariableText.of(extra))))
+        case extras => Left(extras.map(TypeCheckError.UnexpectedFreeVar.apply))
       _    <- Either.cond(catalog.domainTypes.contains(sort), (), List(TypeCheckError.TypeNotQuantifiable(sort)))
     yield (bound, BoundVar(variable, sort))
 
-  private def bindAnswerVars(names: List[String], env: Env): Either[List[TypeCheckError], List[
+  private def bindAnswerVars(names: List[VariableText], env: Env): Either[List[TypeCheckError], List[
     BoundVar
   ]] =
     names.foldLeft[Either[List[TypeCheckError], List[BoundVar]]](Right(Nil)) { (acc, name) =>
       for
         xs <- acc
-        s  <- env.get(name).toRight(List(TypeCheckError.UnboundAnswerVar(VariableText.of(name))))
+        s  <- env.get(name).toRight(List(TypeCheckError.UnboundAnswerVar(name)))
       yield xs :+ BoundVar(name, s)
     }
 
@@ -82,8 +80,8 @@ object QueryBinder:
       case Formula.Or(p, q)     => bindBinary(p, q, env, catalog, BoundFormula.Or.apply)
       case Formula.Imp(p, q)    => bindBinary(p, q, env, catalog, BoundFormula.Imp.apply)
       case Formula.Iff(p, q)    => bindBinary(p, q, env, catalog, BoundFormula.Iff.apply)
-      case Formula.Forall(x, p) => bindQuantified(x, p, env, catalog, BoundFormula.Forall.apply)
-      case Formula.Exists(x, p) => bindQuantified(x, p, env, catalog, BoundFormula.Exists.apply)
+      case Formula.Forall(x, p) => bindQuantified(VariableText.of(x), p, env, catalog, BoundFormula.Forall.apply)
+      case Formula.Exists(x, p) => bindQuantified(VariableText.of(x), p, env, catalog, BoundFormula.Exists.apply)
 
   /**
    * Accumulating product over the error channel (ADR-020): evaluates BOTH sides and, on any
@@ -118,7 +116,7 @@ object QueryBinder:
     }
 
   private def bindQuantified(
-    name: String,
+    name: VariableText,
     body: Formula[FOL],
     env: Env,
     catalog: TypeCatalog,
@@ -128,7 +126,7 @@ object QueryBinder:
     bindFormula(body, scopedEnv, catalog).flatMap {
       case (boundBody, envAfterBody) =>
         envAfterBody.get(name) match
-          case None                                              => Left(List(TypeCheckError.UnconstrainedVar(VariableText.of(name))))
+          case None                                              => Left(List(TypeCheckError.UnconstrainedVar(name)))
           case Some(sort) if !catalog.domainTypes.contains(sort) => Left(List(TypeCheckError.TypeNotQuantifiable(sort)))
           case Some(sort)                                        =>
             val escaped     = envAfterBody - name
@@ -186,28 +184,30 @@ object QueryBinder:
   ): Either[List[TypeCheckError], (BoundTerm, Env)] =
     term match
       case Term.Var(name) =>
-        env.get(name) match
+        val variable = VariableText.of(name)
+        env.get(variable) match
           case None                               =>
-            val newEnv = env + (name -> expected)
-            Right((BoundTerm.VarRef(BoundVar(name, expected)), newEnv))
+            val newEnv = env + (variable -> expected)
+            Right((BoundTerm.VarRef(BoundVar(variable, expected)), newEnv))
           case Some(actual) if actual == expected =>
-            Right((BoundTerm.VarRef(BoundVar(name, actual)), env))
+            Right((BoundTerm.VarRef(BoundVar(variable, actual)), env))
           case Some(actual)                       =>
-            Left(List(TypeCheckError.TypeMismatch(expected, actual, MismatchSite.Variable(VariableText.of(name)))))
+            Left(List(TypeCheckError.TypeMismatch(expected, actual, MismatchSite.Variable(variable))))
 
       case Term.Const(name) =>
-        catalog.constants.get(name) match
+        val text = LiteralText(name)
+        catalog.constants.get(text) match
           case Some(actual) if actual == expected =>
             // Named constant: resolved by the model at eval time.
-            Right((BoundTerm.ConstRef(name, expected), env))
+            Right((BoundTerm.ConstRef(text, expected), env))
           case Some(actual)                       =>
-            Left(List(TypeCheckError.TypeMismatch(expected, actual, MismatchSite.Constant(LiteralText(name)))))
+            Left(List(TypeCheckError.TypeMismatch(expected, actual, MismatchSite.Constant(text))))
           case None                               =>
-            bindLiteral(name, LiteralKind.Text, expected, env, catalog)
+            bindLiteral(text, LiteralKind.Text, expected, env, catalog)
 
       case Term.Numeral(text) =>
         // A number names no constant, so it goes straight to the sort's validator.
-        bindLiteral(text, LiteralKind.Numeral, expected, env, catalog)
+        bindLiteral(LiteralText(text), LiteralKind.Numeral, expected, env, catalog)
 
       case Term.Fn(name, args) =>
         val symbol = SymbolName(name)
@@ -240,12 +240,12 @@ object QueryBinder:
    *
    * {{{
    * // Loss takes numerals
-   * bindLiteral("5000000", LiteralKind.Text, loss, env, catalog)
+   * bindLiteral(LiteralText("5000000"), LiteralKind.Text, loss, env, catalog)
    * // Left(List(LiteralKindMismatch(loss, LiteralKind.Numeral, LiteralText("5000000"))))
    * }}}
    */
   private def bindLiteral(
-    text: String,
+    text: LiteralText,
     written: LiteralKind,
     expected: TypeId,
     env: Env,
@@ -253,14 +253,14 @@ object QueryBinder:
   ): Either[List[TypeCheckError], (BoundTerm, Env)] =
     catalog.literalValidators.get(expected) match
       case None                                              =>
-        Left(List(TypeCheckError.UnknownConstantOrLiteral(LiteralText(text))))
+        Left(List(TypeCheckError.UnknownConstantOrLiteral(text)))
       case Some(validator) if validator.kind != written      =>
-        Left(List(TypeCheckError.LiteralKindMismatch(expected, validator.kind, LiteralText(text))))
+        Left(List(TypeCheckError.LiteralKindMismatch(expected, validator.kind, text)))
       case Some(validator)                                   =>
         validator
-          .parse(text)
+          .parse(text.value)
           .map(raw => (BoundTerm.LiteralRef(text, expected, raw), env))
-          .toRight(List(TypeCheckError.UnparseableConstant(LiteralText(text), expected, LiteralText(text))))
+          .toRight(List(TypeCheckError.UnparseableConstant(text, expected, text)))
 
   /**
    * Both sides already type-checked; a key is judged against the same `(left, right)` pair, so
@@ -268,10 +268,10 @@ object QueryBinder:
    * order across platforms.
    */
   private def mergeEnvs(left: Env, right: Env): Either[List[TypeCheckError], Env] =
-    val keys      = (left.keySet union right.keySet).toList.sorted
+    val keys      = (left.keySet union right.keySet).toList.sortBy(_.value)
     val conflicts = keys.collect {
       case k if left.get(k).exists(a => right.get(k).exists(_ != a)) =>
-        TypeCheckError.ConflictingTypes(VariableText.of(k), left(k), right(k))
+        TypeCheckError.ConflictingTypes(k, left(k), right(k))
     }
     conflicts match
       case Nil => Right(keys.map(k => k -> left.getOrElse(k, right(k))).toMap)

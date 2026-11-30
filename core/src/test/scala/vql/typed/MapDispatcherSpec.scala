@@ -1,6 +1,7 @@
 package vql.typed
 
 import TypeDecl.*
+import lexer.VariableText
 import logic.{FOL, Formula, Term}
 import munit.FunSuite
 import vql.error.{QueryError, RuntimeModelError}
@@ -366,7 +367,7 @@ class MapDispatcherSpec extends FunSuite:
   // Expected: only A satisfies gt_prob(lec(A, 10000000), 0.05) since lec(A)=0.07 > 0.05
   private val lecQuery = ParsedQuery(
     quantifier = Quantifier.mkAbout(1, 2, 0.01),
-    variable = "x",
+    variable = VariableText.of("x"),
     range = Formula.Atom(FOL(symLeaf.value, List(Term.mkVar("x")))),
     scope = Formula.Atom(
       FOL(

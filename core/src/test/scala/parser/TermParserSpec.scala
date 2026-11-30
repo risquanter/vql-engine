@@ -1,25 +1,39 @@
 package parser
 
+import lexer.{Found, Lexer, Token, TokenKind}
 import logic.Term
 import logic.Term.*
 import munit.FunSuite
+import parser.Combinators.ParseFailure
 import parser.TermParser.*
+import util.StringUtil.explode
 
 class TermParserSpec extends FunSuite:
 
+  /** The tokens of `s`, lexed as both parser boundaries lex. */
+  private def tokens(s: String): List[Token] = Lexer.lexWithDecimals(explode(s))
+
+  private val closingParen: TokenKind = TokenKind.of(Token.RParen)
+
+  /** The term `s` parses to, with no token left over. */
+  private def term(s: String): Term =
+    val (result, rest) = parse(tokens(s))
+    assertEquals(rest, Nil)
+    result
+
   test("parse variable") {
-    val result = parseFromString("x")
+    val result = term("x")
     assertEquals(result, mkVar("x"))
   }
 
   test("parse constant (numeric)") {
-    val result = parseFromString("42")
+    val result = term("42")
     assertEquals(result, mkNumeral("42"))
   }
 
   test("parse constant (nil)") {
     // nil is Harrison's nullary application Fn("nil", [])
-    val result = parseFromString("nil")
+    val result = term("nil")
     assertEquals(result, mkFn("nil", List()))
   }
 
@@ -33,139 +47,139 @@ class TermParserSpec extends FunSuite:
   }
 
   test("parse function with no args") {
-    val result = parseFromString("f()")
+    val result = term("f()")
     assertEquals(result, mkFn("f", List()))
   }
 
   test("parse function with one arg") {
-    val result = parseFromString("f(x)")
+    val result = term("f(x)")
     assertEquals(result, mkFn("f", List(mkVar("x"))))
   }
 
   test("parse function with multiple args") {
-    val result = parseFromString("f(x, y, z)")
+    val result = term("f(x, y, z)")
     assertEquals(result, mkFn("f", List(mkVar("x"), mkVar("y"), mkVar("z"))))
   }
 
   test("parse parenthesized term") {
-    val result = parseFromString("(x)")
+    val result = term("(x)")
     assertEquals(result, mkVar("x"))
   }
 
   test("parse unary minus") {
-    val result = parseFromString("- x")
+    val result = term("- x")
     assertEquals(result, mkFn("-", List(mkVar("x"))))
   }
 
   test("parse unary minus with constant") {
-    val result = parseFromString("- 5")
+    val result = term("- 5")
     assertEquals(result, mkFn("-", List(mkNumeral("5"))))
   }
 
   test("parse addition (infix)") {
-    val result = parseFromString("x + y")
+    val result = term("x + y")
     assertEquals(result, mkFn("+", List(mkVar("x"), mkVar("y"))))
   }
 
   test("parse subtraction (infix)") {
-    val result = parseFromString("x - y")
+    val result = term("x - y")
     assertEquals(result, mkFn("-", List(mkVar("x"), mkVar("y"))))
   }
 
   test("parse multiplication (infix)") {
-    val result = parseFromString("x * y")
+    val result = term("x * y")
     assertEquals(result, mkFn("*", List(mkVar("x"), mkVar("y"))))
   }
 
   test("parse division (infix)") {
-    val result = parseFromString("x / y")
+    val result = term("x / y")
     assertEquals(result, mkFn("/", List(mkVar("x"), mkVar("y"))))
   }
 
   test("parse exponentiation (infix)") {
-    val result = parseFromString("x ^ y")
+    val result = term("x ^ y")
     assertEquals(result, mkFn("^", List(mkVar("x"), mkVar("y"))))
   }
 
   test("parse cons (infix)") {
-    val result = parseFromString("x :: y")
+    val result = term("x :: y")
     assertEquals(result, mkFn("::", List(mkVar("x"), mkVar("y"))))
   }
 
   test("parse addition right-associative (x + y + z)") {
     // + is right-associative: x + y + z = x + (y + z)
-    val result = parseFromString("x + y + z")
+    val result = term("x + y + z")
     assertEquals(result, mkFn("+", List(mkVar("x"), mkFn("+", List(mkVar("y"), mkVar("z"))))))
   }
 
   test("parse subtraction left-associative (x - y - z)") {
     // - is left-associative: x - y - z = (x - y) - z
-    val result = parseFromString("x - y - z")
+    val result = term("x - y - z")
     assertEquals(result, mkFn("-", List(mkFn("-", List(mkVar("x"), mkVar("y"))), mkVar("z"))))
   }
 
   test("parse multiplication right-associative (x * y * z)") {
     // * is right-associative: x * y * z = x * (y * z)
-    val result = parseFromString("x * y * z")
+    val result = term("x * y * z")
     assertEquals(result, mkFn("*", List(mkVar("x"), mkFn("*", List(mkVar("y"), mkVar("z"))))))
   }
 
   test("parse division left-associative (x / y / z)") {
     // / is left-associative: x / y / z = (x / y) / z
-    val result = parseFromString("x / y / z")
+    val result = term("x / y / z")
     assertEquals(result, mkFn("/", List(mkFn("/", List(mkVar("x"), mkVar("y"))), mkVar("z"))))
   }
 
   test("parse exponentiation left-associative (x ^ y ^ z)") {
     // ^ is left-associative in OCaml: x ^ y ^ z = (x ^ y) ^ z
-    val result = parseFromString("x ^ y ^ z")
+    val result = term("x ^ y ^ z")
     assertEquals(result, mkFn("^", List(mkFn("^", List(mkVar("x"), mkVar("y"))), mkVar("z"))))
   }
 
   test("parse cons right-associative (x :: y :: z)") {
     // :: is right-associative: x :: y :: z = x :: (y :: z)
-    val result = parseFromString("x :: y :: z")
+    val result = term("x :: y :: z")
     assertEquals(result, mkFn("::", List(mkVar("x"), mkFn("::", List(mkVar("y"), mkVar("z"))))))
   }
 
   test("parse precedence: ^ binds tighter than /") {
     // x / y ^ z should parse as: x / (y ^ z)
-    val result = parseFromString("x / y ^ z")
+    val result = term("x / y ^ z")
     assertEquals(result, mkFn("/", List(mkVar("x"), mkFn("^", List(mkVar("y"), mkVar("z"))))))
   }
 
   test("parse precedence: / binds tighter than *") {
     // x * y / z should parse as: x * (y / z)
-    val result = parseFromString("x * y / z")
+    val result = term("x * y / z")
     assertEquals(result, mkFn("*", List(mkVar("x"), mkFn("/", List(mkVar("y"), mkVar("z"))))))
   }
 
   test("parse precedence: * binds tighter than -") {
     // x - y * z should parse as: x - (y * z)
-    val result = parseFromString("x - y * z")
+    val result = term("x - y * z")
     assertEquals(result, mkFn("-", List(mkVar("x"), mkFn("*", List(mkVar("y"), mkVar("z"))))))
   }
 
   test("parse precedence: - binds tighter than +") {
     // x + y - z should parse as: x + (y - z)
-    val result = parseFromString("x + y - z")
+    val result = term("x + y - z")
     assertEquals(result, mkFn("+", List(mkVar("x"), mkFn("-", List(mkVar("y"), mkVar("z"))))))
   }
 
   test("parse precedence: + binds tighter than ::") {
     // x :: y + z should parse as: x :: (y + z)
-    val result = parseFromString("x :: y + z")
+    val result = term("x :: y + z")
     assertEquals(result, mkFn("::", List(mkVar("x"), mkFn("+", List(mkVar("y"), mkVar("z"))))))
   }
 
   test("parse parentheses override precedence") {
     // (x + y) * z - parentheses force + to be evaluated first
-    val result = parseFromString("( x + y ) * z")
+    val result = term("( x + y ) * z")
     assertEquals(result, mkFn("*", List(mkFn("+", List(mkVar("x"), mkVar("y"))), mkVar("z"))))
   }
 
   test("parse nested function calls") {
-    val result = parseFromString("f(g(x), h(y))")
+    val result = term("f(g(x), h(y))")
     assertEquals(
       result,
       mkFn(
@@ -180,7 +194,7 @@ class TermParserSpec extends FunSuite:
 
   test("parse complex nested expression") {
     // f(x + y, g(z))
-    val result = parseFromString("f( x + y , g(z) )")
+    val result = term("f( x + y , g(z) )")
     assertEquals(
       result,
       mkFn(
@@ -195,7 +209,7 @@ class TermParserSpec extends FunSuite:
 
   test("parse OCaml example: sqrt(1 - cos(power(x + y, 2)))") {
     // Simplified version without sqrt
-    val result = parseFromString("1 - cos( power( x + y , 2 ) )")
+    val result = term("1 - cos( power( x + y , 2 ) )")
     assertEquals(
       result,
       mkFn(
@@ -222,7 +236,7 @@ class TermParserSpec extends FunSuite:
   test("parse arithmetic: 2 * x + 3") {
     // parseRightInfix("+") parses its operands with the * level, which reads
     // "2 * x" and stops at "+", so the result is (2 * x) + 3.
-    val result = parseFromString("2 * x + 3")
+    val result = term("2 * x + 3")
     assertEquals(
       result,
       mkFn(
@@ -236,7 +250,7 @@ class TermParserSpec extends FunSuite:
   }
 
   test("parse list construction: 1 :: 2 :: nil") {
-    val result = parseFromString("1 :: 2 :: nil")
+    val result = term("1 :: 2 :: nil")
     // :: is right-associative: 1 :: (2 :: nil)
     assertEquals(
       result,
@@ -257,31 +271,31 @@ class TermParserSpec extends FunSuite:
   }
 
   test("fail on empty input") {
-    intercept[Exception] {
-      parseFromString("")
-    }
+    val e = intercept[ParseFailure](parse(tokens("")))
+    assertEquals(e.failure, SyntaxFailure.TermExpected(Found.EndOfInput))
   }
 
-  test("fail on unparsed input") {
-    intercept[Exception] {
-      parseFromString("x + y )")
-    }
+  test("a token after a complete term is left unparsed") {
+    val (result, rest) = parse(tokens("x + y )"))
+    assertEquals(result, mkFn("+", List(mkVar("x"), mkVar("y"))))
+    assertEquals(rest, List(Token.RParen))
   }
 
   test("fail on missing closing paren in function") {
-    intercept[Exception] {
-      parseFromString("f( x")
-    }
+    val e = intercept[ParseFailure](parse(tokens("f( x")))
+    assertEquals(e.failure, SyntaxFailure.ClosingBracketExpected(closingParen, Found.EndOfInput))
   }
 
   test("fail on missing comma in function args") {
-    intercept[Exception] {
-      parseFromString("f(x y)")
-    }
+    val e = intercept[ParseFailure](parse(tokens("f(x y)")))
+    assertEquals(
+      e.failure,
+      SyntaxFailure.ClosingBracketExpected(closingParen, Found.of(tokens("y)"))),
+    )
   }
 
   test("parse multiple unary minus") {
-    val result = parseFromString("- - x")
+    val result = term("- - x")
     assertEquals(result, mkFn("-", List(mkFn("-", List(mkVar("x"))))))
   }
 
@@ -289,7 +303,7 @@ class TermParserSpec extends FunSuite:
     // x :: y + z - w * u / v ^ 2
     // Precedence (low to high): :: < + < - < * < / < ^
     // So: x :: (y + (z - (w * (u / (v ^ 2)))))
-    val result = parseFromString("x :: y + z - w * u / v ^ 2")
+    val result = term("x :: y + z - w * u / v ^ 2")
     assertEquals(
       result,
       mkFn(
@@ -347,17 +361,17 @@ class TermParserSpec extends FunSuite:
   }
 
   test("T3: bare alphanumeric Word → Term.Var (unchanged behaviour)") {
-    val result = parseFromString("Cyber")
+    val result = term("Cyber")
     assertEquals(result, mkVar("Cyber"))
   }
 
   test("T4: bare numeric Word → Term.Numeral") {
-    val result = parseFromString("42")
+    val result = term("42")
     assertEquals(result, mkNumeral("42"))
   }
 
   test("a quoted nil is text, and a bound numeric name is a variable") {
-    assertEquals(parseFromString("\"nil\""), mkConst("nil"))
+    assertEquals(term("\"nil\""), mkConst("nil"))
     val formula = FOLParser.parse("forall 42. p(42)").fold(e => fail(e.message), identity)
     formula match
       case logic.Formula.Forall("42", logic.Formula.Atom(logic.FOL("p", List(term)))) => assertEquals(term, mkVar("42"))
@@ -370,34 +384,31 @@ class TermParserSpec extends FunSuite:
   }
 
   test("F2 end-to-end via lex+parse: \"IT Risk\" round-trips to Term.Const") {
-    val result = parseFromString("\"IT Risk\"")
+    val result = term("\"IT Risk\"")
     assertEquals(result, mkConst("IT Risk"))
   }
 
   test("F2: StringLit inside a function call — f(\"IT Risk\")") {
-    val result = parseFromString("f(\"IT Risk\")")
+    val result = term("f(\"IT Risk\")")
     assertEquals(result, mkFn("f", List(mkConst("IT Risk"))))
   }
 
   test("F2: mixed bare + quoted args — f(x, \"IT Risk\")") {
-    val result = parseFromString("f(x, \"IT Risk\")")
+    val result = term("f(x, \"IT Risk\")")
     assertEquals(result, mkFn("f", List(mkVar("x"), mkConst("IT Risk"))))
   }
 
-  // -----------------------------------------------------------------------
-  // Regression: parseAtomicTerm Nil arm must raise ParseFailure, not a
-  // MatchError. Without this,
-  // formula-level callers cannot backtrack from `term-expected` failures to
-  // sibling alternatives such as the bracketed-formula branch reached by
-  // inputs like `~(~p)`. See FOLAtomParserSpec "regression: ~(~p) ...".
-  // -----------------------------------------------------------------------
+  // parseAtomicTerm's Nil arm throws ParseFailure, so a formula-level caller
+  // can backtrack from "term expected" to a sibling alternative, such as the
+  // bracketed-formula branch that `~(~p)` reaches. FOLAtomParserSpec's
+  // "regression: ~(~p) ..." covers that caller.
   test(
     "regression: parseAtomicTerm on empty input raises ParseFailure (catchable for backtracking)"
   ) {
-    val e = intercept[parser.Combinators.ParseFailure] {
+    val e = intercept[ParseFailure] {
       parse(Nil)
     }
-    assertEquals(e.failure, SyntaxFailure.TermExpected(lexer.Found.EndOfInput))
+    assertEquals(e.failure, SyntaxFailure.TermExpected(Found.EndOfInput))
   }
 
 end TermParserSpec

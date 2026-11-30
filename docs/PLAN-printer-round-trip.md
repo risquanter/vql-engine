@@ -233,8 +233,8 @@ takes text:
 `Lexer.lexWithDecimals` runs `Lexer.lex` and then joins each `digits`, `.`,
 `digits` triple into one `Token.Word`. `FOLParser.parse` and
 `VagueQueryParser.parse` both lex through it. `mergeDecimalTokens` moves from
-`VagueQueryParser` into `Lexer` unchanged. `Lexer.lex` itself is unchanged, so
-`SimpleExpr` and `TermParser.parseFromString` keep Harrison's lexing.
+`VagueQueryParser` into `Lexer` unchanged. `Lexer.lex` itself is unchanged.
+No production entry lexes with it alone (§4.18).
 
 One input changes meaning under `FOLParser`. A quantified variable named with
 digits, followed by a body that begins with digits, such as `forall 1. 2 = y`,
@@ -551,14 +551,14 @@ final case class LiteralValidator(kind: LiteralKind, parse: String => Option[Any
 
 case class TypeCatalog private (
   types: Set[TypeDecl],
-  constants: Map[String, TypeId],
+  constants: Map[LiteralText, TypeId],
   functions: Map[SymbolName, FunctionSig],
   predicates: Map[SymbolName, PredicateSig],
   literalValidators: Map[TypeId, LiteralValidator])
 
 def apply(
   types: Set[TypeDecl],
-  constants: Map[String, TypeId] = Map.empty,
+  constants: Map[LiteralText, TypeId] = Map.empty,
   functions: Map[SymbolName, FunctionSig] = Map.empty,
   predicates: Map[SymbolName, PredicateSig] = Map.empty,
   literalValidators: Map[TypeId, LiteralValidator] = Map.empty,
@@ -566,7 +566,7 @@ def apply(
 
 def unsafe(
   types: Set[TypeDecl],
-  constants: Map[String, TypeId] = Map.empty,
+  constants: Map[LiteralText, TypeId] = Map.empty,
   functions: Map[SymbolName, FunctionSig] = Map.empty,
   predicates: Map[SymbolName, PredicateSig] = Map.empty,
   literalValidators: Map[TypeId, LiteralValidator] = Map.empty,
@@ -578,7 +578,9 @@ records in `vql/typed/TypeCatalog.scala`, whose member
 `case class FunctionSig(params: List[TypeId], returns: TypeId)` is the
 nearest. Keep: no existing type holds a validator with its kind. The
 `Option[Any]` is ADR-015's erased carrier, which `Extract[A]` re-tightens.
-`constants` keeps `Map[String, TypeId]`, which this plan does not change.
+`constants` is keyed by `LiteralText`, the existing type for the content of a
+quoted literal, because a named constant is written between quotes. The
+change was ruled during Phase 2 and is stated with its other holders in §4.17.
 
 ### 4.14 `core/src/main/scala/vql/typed/LiteralParser.scala`
 
@@ -637,6 +639,94 @@ today.
 
 `ParsedQuery.example1` builds `mkNumeral("20")`. `FOLDemo` builds its numbers
 with `mkNumeral` and keeps `mkConst` for its names. No signature changes.
+
+### 4.17 Phase 2 boyscout additions
+
+Three boyscout findings of Phase 2 were approved for this plan on 2026-11-26.
+Typing the quantified variable's name was ruled into a plan of its own.
+
+**The default tolerance**, in `core/src/main/scala/vql/quantifier/Quantifier.scala`.
+Its value is the default `docs/VagueQuantifiers.md` states. The three smart
+constructors, the five named quantifiers and `VagueQueryParser`'s quantifier
+without a tolerance read it.
+
+```scala
+object Quantifier:
+  val DefaultTolerance: Double = 0.1
+  def mkAbout(k: Int, n: Int, tol: Double = DefaultTolerance): Quantifier
+  def mkAtLeast(k: Int, n: Int, tol: Double = DefaultTolerance): Quantifier
+  def mkAtMost(k: Int, n: Int, tol: Double = DefaultTolerance): Quantifier
+```
+
+**The printer's operators**, in `core/src/main/scala/lexer/TokenText.scala`
+and `core/src/main/scala/printer/FOLPrinter.scala`. The printer reads the sets
+the parsers name applications by, so the two cannot drift.
+
+```scala
+object SymbolText:
+  val predicateOperators: Set[GrammarSymbol]
+  val functionOperators: Set[GrammarSymbol]
+
+// FOLPrinter
+private val termInfixOps: Set[String]     = SymbolText.functionOperators.map(_.text)
+private val formulaInfixRels: Set[String] = SymbolText.predicateOperators.map(_.text)
+```
+
+**A named constant's name is a `LiteralText`** in every holder. The runtime
+model still receives it as a `String` carrier.
+
+```scala
+// vql/typed/TypeCatalog.scala: the field, apply, unsafe and collectErrors
+constants: Map[LiteralText, TypeId]
+// vql/error/TypeCatalogError.scala
+case Constant(name: LiteralText)
+// vql/typed/BoundQuery.scala
+case ConstRef(name: LiteralText, sort: TypeId)
+case LiteralRef(sourceText: LiteralText, sort: TypeId, value: Any)
+// vql/typed/TypedSemantics.scala
+case BoundTerm.ConstRef(name, sort) => Right(Value(sort, name.value))
+```
+
+### 4.18 The ported core after the ADR-007 review
+
+The review of ADR-007 against Harrison's source changed two signatures in the
+ported core. Both were ruled on 2026-11-27.
+
+**`parseGinfix` has the type of `formulas.ml`'s `parse_ginfix`**, in
+`core/src/main/scala/parser/Combinators.scala`. `A` is one operand and `B` the
+result, so `parseList` builds its list as the OCaml does.
+
+```scala
+def parseGinfix[A, B](
+  opsym: Token,
+  opupdate: (A => B, A) => (A => B),
+  sof: A => B,
+  subparser: List[Token] => ParseResult[A],
+)(inp: List[Token]): ParseResult[B]
+```
+
+**The copies of `intro.ml`'s `make_parser` are removed.** `make_parser` lexes
+a string, runs a parser and refuses leftover tokens. `FOLParser.parseWithLexer`
+and `VagueQueryParser.parse` do that work in production, and their scaladoc
+quotes the OCaml and states the differences. The removed members threw a plain
+`Exception`, which ADR-007 C2 and C12 do not allow.
+
+```scala
+// core/src/main/scala/parser/TermParser.scala: removed
+def parseFromString(s: String): Term
+// core/src/main/scala/parser/FOLAtomParser.scala: removed
+def parseFromString(s: String): Formula[FOL]
+// core/src/main/scala/parser/SimpleExpr.scala: the file is deleted
+enum Expr
+object SimpleExprParser
+```
+
+`FOLAtomParserSpec` parses through `FOLParser.parse`. `TermParserSpec` lexes
+with `Lexer.lexWithDecimals` and calls `TermParser.parse`. Their failure tests
+assert the exact failure where they asserted `Exception`. `SimpleExprSpec` is
+deleted with its file. `CombinatorsSpec` and `TermParserSpec` test the
+associativity, precedence and bracket cases it held against the production
+parsers.
 
 ---
 

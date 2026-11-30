@@ -54,8 +54,8 @@ A literal node carries a parsed payload; a named-constant node carries only a na
 
 ```scala
 enum BoundTerm:
-  case ConstRef(name: String, sort: TypeId)                          // resolved by model
-  case LiteralRef[A](sourceText: String, sort: TypeId,
+  case ConstRef(name: LiteralText, sort: TypeId)                     // resolved by model
+  case LiteralRef[A](sourceText: LiteralText, sort: TypeId,
                      carrier: Carrier[A], value: A)                  // typed payload
   case VarRef(...)
   case FnApp(...)
@@ -103,8 +103,8 @@ case ConstRef(sourceText: String, sort: TypeId, raw: Any)
 
 ```scala
 // GOOD: one node per IR shape
-case ConstRef(name: String, sort: TypeId)
-case LiteralRef[A](sourceText: String, sort: TypeId,
+case ConstRef(name: LiteralText, sort: TypeId)
+case LiteralRef[A](sourceText: LiteralText, sort: TypeId,
                    carrier: Carrier[A], value: A)
 ```
 

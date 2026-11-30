@@ -36,20 +36,13 @@ import vql.quantifier.Quantifier
  *   Scope predicate φ(x,y) as FOL formula
  * @param answerVars
  *   Free variables y (answer variables)
- * @throws IllegalArgumentException
- *   if `variable` or an answer variable is a name no query text can produce
  */
 case class ParsedQuery(
   quantifier: Quantifier,
-  variable: String,
+  variable: VariableText,
   range: Formula[FOL],
   scope: Formula[FOL],
-  answerVars: List[String] = Nil):
-
-  require(
-    (variable :: answerVars).forall(VariableText.admits),
-    "A query's variable names must be words or decimals",
-  )
+  answerVars: List[VariableText] = Nil):
 
   /**
    * Free variables of the range formula R(x,y').
@@ -57,8 +50,8 @@ case class ParsedQuery(
    * Inner range quantifiers bind their own variables, so those are excluded (ADR-017 §4):
    * validation is stated over the free variables via `FOLUtil.fvFOL`.
    */
-  def rangeVars: Set[String] =
-    FOLUtil.fvFOL(range).toSet
+  def rangeVars: Set[VariableText] =
+    FOLUtil.fvFOL(range).map(VariableText.of).toSet
 
   /**
    * All variables occurring in the scope formula φ(x,y), free and bound.
@@ -66,8 +59,8 @@ case class ParsedQuery(
    * Uses `FOLUtil.varFOL`, which includes variables bound by inner `forall`/`exists` — this reports
    * every variable appearing in the scope regardless of binding.
    */
-  def scopeVars: Set[String] =
-    FOLUtil.varFOL(scope).toSet
+  def scopeVars: Set[VariableText] =
+    FOLUtil.varFOL(scope).map(VariableText.of).toSet
 
   /**
    * Check if query is Boolean (no answer variables)
@@ -109,29 +102,29 @@ object ParsedQuery:
    */
   def mk(
     q: Quantifier,
-    x: String,
+    x: VariableText,
     r: Formula[FOL],
     phi: Formula[FOL],
-    y: List[String],
+    y: List[VariableText],
   ): ParsedQuery =
     val query = ParsedQuery(q, x, r, phi, y)
 
-    val rangeVariables = query.rangeVars.map(VariableText.of)
+    val rangeVariables = query.rangeVars
 
     // Validation: x must occur free in the range formula
-    if !query.rangeVars.contains(x) then
+    if !rangeVariables.contains(x) then
       throw QueryException(
         QueryError.ValidationError(
-          ValidationProblem.QuantifiedVariableNotInRange(VariableText.of(x), rangeVariables),
+          ValidationProblem.QuantifiedVariableNotInRange(x, rangeVariables),
           SourcePosition.Unknown,
         )
       )
 
     // Paper constraint: y' ⊆ y (free range vars minus x ⊆ answer vars)
-    if !(query.rangeVars - x).subsetOf(y.toSet) then
+    if !(rangeVariables - x).subsetOf(y.toSet) then
       throw QueryException(
         QueryError.ValidationError(
-          ValidationProblem.RangeVariablesNotAnswered(rangeVariables - VariableText.of(x), y.map(VariableText.of)),
+          ValidationProblem.RangeVariablesNotAnswered(rangeVariables - x, y),
           SourcePosition.Unknown,
         )
       )
@@ -146,10 +139,10 @@ object ParsedQuery:
    */
   def mk(
     q: Quantifier,
-    x: String,
+    x: VariableText,
     r: FOL,
     phi: Formula[FOL],
-    y: List[String] = Nil,
+    y: List[VariableText] = Nil,
   ): ParsedQuery =
     mk(q, x, Formula.Atom(r), phi, y)
 
@@ -165,7 +158,7 @@ object ParsedQuery:
     import Formula.*, Term.*
     ParsedQuery(
       quantifier = Quantifier.mkAtLeast(3, 4),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("country", List(mkVar("x")))),
       scope = mkExists(
         "y",
@@ -191,10 +184,10 @@ object ParsedQuery:
     import Formula.*, Term.*
     ParsedQuery(
       quantifier = Quantifier.mkAbout(1, 2),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("capital", List(mkVar("x")))),
       scope = True, // Placeholder - would be complex formula
-      answerVars = List("y"),
+      answerVars = List(VariableText.of("y")),
     )
 
   /** Simple example: about half of countries are large */
@@ -202,7 +195,7 @@ object ParsedQuery:
     import Formula.*, Term.*
     ParsedQuery(
       quantifier = Quantifier.aboutHalf,
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Atom(FOL("country", List(mkVar("x")))),
       scope = Atom(FOL("large", List(mkVar("x")))),
       answerVars = Nil,

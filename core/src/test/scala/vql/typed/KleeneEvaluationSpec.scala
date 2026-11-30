@@ -15,8 +15,8 @@ class KleeneEvaluationSpec extends FunSuite:
 
   private val asset = TypeId("Asset")
   private val other = TypeId("Other")
-  private val x     = BoundVar("x", asset)
-  private val y     = BoundVar("y", asset)
+  private val x     = BoundVar(VariableText.of("x"), asset)
+  private val y     = BoundVar(VariableText.of("y"), asset)
 
   private val r = SymbolName("r")
   private val q = SymbolName("q")
@@ -103,7 +103,7 @@ class KleeneEvaluationSpec extends FunSuite:
   }
 
   test("a failure that is not a dispatcher refusal fails at once, even where another operand decides") {
-    val mismatched = atom(t, BoundVar("x", other))
+    val mismatched = atom(t, BoundVar(VariableText.of("x"), other))
     assertEquals(
       satisfying(BoundFormula.Or(mismatched, BoundFormula.True)),
       Left(QueryError.EvaluationError(EvaluationFailure.VariableSortMismatch(VariableText.of("x"), other, asset))),

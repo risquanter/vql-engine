@@ -81,6 +81,11 @@ object TermParser:
    *  - Every term is built through [[Term.mkVar]], [[Term.mkFn]],
    *    [[Term.mkConst]] and [[Term.mkNumeral]], where the OCaml source applies
    *    the constructors.
+   *
+   * Stricter than the OCaml: `f` and `a` bind any string there, so `)` or `,`
+   * can become a function or a variable name. Here both arms take a
+   * [[lexer.Token.Word]] only, and any other token throws `ParseFailure` with
+   * "term expected".
    */
   def parseAtomicTerm(vs: List[String])(inp: List[Token]): ParseResult[Term] =
     inp match
@@ -155,16 +160,16 @@ object TermParser:
       )
     )(inp)
 
-  /** Convenience wrapper: parse term from token list with empty variable context. */
+  /**
+   * Parse a term from a token list with no bound variables: `parse_term []`.
+   *
+   * fol.ml wraps it for strings:
+   *   let parset = make_parser (parse_term []);;
+   *
+   * `parset` has no counterpart here, because no query text is a bare term. A term is read from a
+   * string as part of a formula, through [[FOLParser.parse]].
+   */
   def parse(tokens: List[Token]): ParseResult[Term] =
     parseTerm(List())(tokens)
-
-  /** Parse term from string (with lexing and exhaustion checking) */
-  def parseFromString(s: String): Term =
-    import lexer.Lexer.lex
-    val tokens         = lex(explode(s))
-    val (result, rest) = parse(tokens)
-    if rest.isEmpty then result
-    else throw new Exception(s"Unparsed input: ${tokensLabel(rest)}")
 
 end TermParser

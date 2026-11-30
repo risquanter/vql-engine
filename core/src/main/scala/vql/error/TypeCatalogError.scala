@@ -1,16 +1,17 @@
 package vql.error
 
+import lexer.LiteralText
 import vql.id.{SymbolName, TypeId}
 
 /** The place in a catalog declaration that names a type. */
 enum DeclarationSite:
-  case Constant(name: String)
+  case Constant(name: LiteralText)
   case Parameter(symbol: SymbolName, kind: SymbolKind, index: Int)
   case FunctionReturn(function: SymbolName)
   case LiteralValidator
 
   def label: String = this match
-    case Constant(name)                             => s"constant '$name'"
+    case Constant(name)                             => s"constant '${name.value}'"
     case Parameter(symbol, SymbolKind.Function, i)  => s"function '${symbol.value}' parameter $i"
     case Parameter(symbol, SymbolKind.Predicate, i) => s"predicate '${symbol.value}' parameter $i"
     case FunctionReturn(function)                   => s"function '${function.value}' return type"

@@ -1,62 +1,66 @@
 package parser
 
-import logic.{FOL, Formula, Term}
+import lexer.{Found, Token, TokenKind}
+import logic.{FOL, Formula}
 import logic.Formula.*
 import logic.Term.*
 import munit.FunSuite
-import parser.FOLAtomParser.*
 
 class FOLAtomParserSpec extends FunSuite:
+
+  /** The formula `s` parses to through `FOLParser.parse`. */
+  private def formula(s: String): Formula[FOL] =
+    FOLParser.parse(s).fold(e => fail(e.message), identity)
 
   // ========== Atom Parsing Tests ==========
 
   test("parse nullary predicate") {
-    val result = parseFromString("P")
+    val result = formula("P")
     assertEquals(result, Atom(FOL("P", List())))
   }
 
   test("parse predicate with no args (with parens)") {
-    val result = parseFromString("P()")
+    val result = formula("P()")
     assertEquals(result, Atom(FOL("P", List())))
   }
 
   test("parse predicate with one arg") {
-    val result = parseFromString("P(x)")
+    val result = formula("P(x)")
     assertEquals(result, Atom(FOL("P", List(mkVar("x")))))
   }
 
   test("parse predicate with multiple args") {
-    val result = parseFromString("P(x, y, z)")
+    val result = formula("P(x, y, z)")
     assertEquals(result, Atom(FOL("P", List(mkVar("x"), mkVar("y"), mkVar("z")))))
   }
 
   test("parse equality (infix)") {
-    val result = parseFromString("x = y")
+    val result = formula("x = y")
     assertEquals(result, Atom(FOL("=", List(mkVar("x"), mkVar("y")))))
   }
 
   test("parse less than (infix)") {
-    val result = parseFromString("x < y")
+    val result = formula("x < y")
     assertEquals(result, Atom(FOL("<", List(mkVar("x"), mkVar("y")))))
   }
 
   test("parse less than or equal (infix)") {
-    val result = parseFromString("x <= y")
+    val result = formula("x <= y")
     assertEquals(result, Atom(FOL("<=", List(mkVar("x"), mkVar("y")))))
   }
 
   test("parse greater than (infix)") {
-    val result = parseFromString("x > y")
+    val result = formula("x > y")
     assertEquals(result, Atom(FOL(">", List(mkVar("x"), mkVar("y")))))
   }
 
   test("parse greater than or equal (infix)") {
-    val result = parseFromString("x >= y")
+    val result = formula("x >= y")
     assertEquals(result, Atom(FOL(">=", List(mkVar("x"), mkVar("y")))))
   }
 
   test("parse infix with complex terms: (x + y) < z") {
-    val result = parseFromString("x + y < z")
+    val result = formula("x + y < z")
     assertEquals(
       result,
       Atom(
@@ -72,7 +76,7 @@ class FOLAtomParserSpec extends FunSuite:
   }
 
   test("parse predicate with complex term args") {
-    val result = parseFromString("P(f(x), g(y, z))")
+    val result = formula("P(f(x), g(y, z))")
     assertEquals(
       result,
       Atom(
@@ -90,12 +94,12 @@ class FOLAtomParserSpec extends FunSuite:
   // ========== Formula Parsing Tests ==========
 
   test("parse negation of predicate") {
-    val result = parseFromString("~ P(x)")
+    val result = formula("~ P(x)")
     assertEquals(result, Not(Atom(FOL("P", List(mkVar("x"))))))
   }
 
   test("parse conjunction of predicates") {
-    val result = parseFromString("P(x) /\\ Q(y)")
+    val result = formula("P(x) /\\ Q(y)")
     assertEquals(
       result,
       And(
@@ -106,7 +110,7 @@ class FOLAtomParserSpec extends FunSuite:
   }
 
   test("parse disjunction of predicates") {
-    val result = parseFromString("P(x) \\/ Q(y)")
+    val result = formula("P(x) \\/ Q(y)")
     assertEquals(
       result,
       Or(
@@ -117,7 +121,7 @@ class FOLAtomParserSpec extends FunSuite:
   }
 
   test("parse implication with predicates") {
-    val result = parseFromString("P(x) ==> Q(x)")
+    val result = formula("P(x) ==> Q(x)")
     assertEquals(
       result,
       Imp(
@@ -128,17 +132,17 @@ class FOLAtomParserSpec extends FunSuite:
   }
 
   test("parse universal quantification") {
-    val result = parseFromString("forall x . P(x)")
+    val result = formula("forall x . P(x)")
     assertEquals(result, mkForall("x", Atom(FOL("P", List(mkVar("x"))))))
   }
 
   test("parse existential quantification") {
-    val result = parseFromString("exists x . P(x)")
+    val result = formula("exists x . P(x)")
     assertEquals(result, mkExists("x", Atom(FOL("P", List(mkVar("x"))))))
   }
 
   test("parse forall with infix relation") {
-    val result = parseFromString("forall x . x < 2")
+    val result = formula("forall x . x < 2")
     assertEquals(
       result,
       mkForall("x", Atom(FOL("<", List(mkVar("x"), mkNumeral("2"))))),
@@ -146,7 +150,7 @@ class FOLAtomParserSpec extends FunSuite:
   }
 
   test("parse nested quantifiers with relation") {
-    val result = parseFromString("forall x . exists y . x < y")
+    val result = formula("forall x . exists y . x < y")
     assertEquals(
       result,
       mkForall("x", mkExists("y", Atom(FOL("<", List(mkVar("x"), mkVar("y")))))),
@@ -154,7 +158,7 @@ class FOLAtomParserSpec extends FunSuite:
   }
 
   test("parse multiple quantified variables") {
-    val result = parseFromString("forall x y . exists z . x < z /\\ y < z")
+    val result = formula("forall x y . exists z . x < z /\\ y < z")
     assertEquals(
       result,
       mkForall(
@@ -175,7 +179,7 @@ class FOLAtomParserSpec extends FunSuite:
 
   test("parse complex FOL formula with all operators") {
     // forall x. P(x) ==> exists y. Q(x, y) /\ R(y)
-    val result = parseFromString("forall x . P(x) ==> exists y . Q(x, y) /\\ R(y)")
+    val result = formula("forall x . P(x) ==> exists y . Q(x, y) /\\ R(y)")
     assertEquals(
       result,
       mkForall(
@@ -195,7 +199,7 @@ class FOLAtomParserSpec extends FunSuite:
   }
 
   test("parse arithmetic in FOL: 2 * x + 1 = y") {
-    val result = parseFromString("2 * x + 1 = y")
+    val result = formula("2 * x + 1 = y")
     assertEquals(
       result,
       Atom(
@@ -217,13 +221,13 @@ class FOLAtomParserSpec extends FunSuite:
   }
 
   test("parse parenthesized infix relation") {
-    val result = parseFromString("( x < y )")
+    val result = formula("( x < y )")
     assertEquals(result, Atom(FOL("<", List(mkVar("x"), mkVar("y")))))
   }
 
   test("parse precedence: conjunction binds tighter than implication") {
     // P(x) /\ Q(x) ==> R(x) should parse as: (P(x) /\ Q(x)) ==> R(x)
-    val result = parseFromString("P(x) /\\ Q(x) ==> R(x)")
+    val result = formula("P(x) /\\ Q(x) ==> R(x)")
     assertEquals(
       result,
       Imp(
@@ -237,38 +241,36 @@ class FOLAtomParserSpec extends FunSuite:
   }
 
   test("parse true and false constants") {
-    val result = parseFromString("true /\\ false")
+    val result = formula("true /\\ false")
     assertEquals(result, And(True, False))
   }
 
   test("parse mixed true/false with predicates") {
-    val result = parseFromString("P(x) \\/ false")
+    val result = formula("P(x) \\/ false")
     assertEquals(result, Or(Atom(FOL("P", List(mkVar("x")))), False))
   }
 
   test("parse negation of quantified formula") {
-    val result = parseFromString("~ forall x . P(x)")
+    val result = formula("~ forall x . P(x)")
     assertEquals(result, Not(mkForall("x", Atom(FOL("P", List(mkVar("x")))))))
   }
 
   test("parse double negation") {
-    val result = parseFromString("~ ~ P(x)")
+    val result = formula("~ ~ P(x)")
     assertEquals(result, Not(Not(Atom(FOL("P", List(mkVar("x")))))))
   }
 
-  // Regression: `~(~p)` (no space, parenthesised inner negation). Before the
-  // F1 token-shape rewrite, parseAtomicTerm's Nil arm produced an implicit
-  // MatchError that the combinator layer could not catch as a ParseFailure;
-  // the parser failed to backtrack from the term-atom branch to the
-  // bracketed-formula branch and rejected this input. See TermParserSpec
-  // "regression: parseAtomicTerm on empty input raises ParseFailure ...".
+  // `~(~p)` has no space and a parenthesised inner negation. The term-atom
+  // branch throws ParseFailure on it, and the parser backtracks to the
+  // bracketed-formula branch. TermParserSpec's "regression: parseAtomicTerm
+  // on empty input raises ParseFailure ..." covers the throw.
   test("regression: ~(~p) parses as Not(Not(p)) via combinator backtracking") {
-    val result = parseFromString("~(~p)")
+    val result = formula("~(~p)")
     assertEquals(result, Not(Not(Atom(FOL("p", List())))))
   }
 
   test("parse relation with function terms") {
-    val result = parseFromString("f(x) = g(y)")
+    val result = formula("f(x) = g(y)")
     assertEquals(
       result,
       Atom(
@@ -284,7 +286,7 @@ class FOLAtomParserSpec extends FunSuite:
   }
 
   test("parse OCaml example: x + y < z") {
-    val result = parseFromString("x + y < z")
+    val result = formula("x + y < z")
     assertEquals(
       result,
       Atom(
@@ -300,7 +302,7 @@ class FOLAtomParserSpec extends FunSuite:
   }
 
   test("parse bi-implication with predicates") {
-    val result = parseFromString("P(x) <=> Q(x)")
+    val result = formula("P(x) <=> Q(x)")
     assertEquals(
       result,
       Iff(
@@ -312,7 +314,7 @@ class FOLAtomParserSpec extends FunSuite:
 
   test("parse complex nested quantifiers") {
     // exists x. forall y. exists z. P(x, y) ==> Q(y, z)
-    val result = parseFromString("exists x . forall y . exists z . P(x, y) ==> Q(y, z)")
+    val result = formula("exists x . forall y . exists z . P(x, y) ==> Q(y, z)")
     assertEquals(
       result,
       mkExists(
@@ -332,7 +334,7 @@ class FOLAtomParserSpec extends FunSuite:
   }
 
   test("parse relation with arithmetic: (2 * x + 3) < (y - 1)") {
-    val result = parseFromString("( 2 * x + 3 ) < ( y - 1 )")
+    val result = formula("( 2 * x + 3 ) < ( y - 1 )")
     assertEquals(
       result,
       Atom(
@@ -354,21 +356,24 @@ class FOLAtomParserSpec extends FunSuite:
   }
 
   test("fail on empty input") {
-    intercept[Exception] {
-      parseFromString("")
-    }
+    assertEquals(
+      FOLParser.parse(""),
+      Left(ParseError.Syntax(SyntaxFailure.FormulaExpected, SourcePosition.Unknown)),
+    )
   }
 
   test("fail on incomplete quantifier") {
-    intercept[Exception] {
-      parseFromString("forall x")
-    }
+    assertEquals(
+      FOLParser.parse("forall x"),
+      Left(ParseError.Syntax(SyntaxFailure.QuantifierBodyExpected(Found.EndOfInput), SourcePosition.Unknown)),
+    )
   }
 
   test("fail on unparsed input") {
-    intercept[Exception] {
-      parseFromString("P(x) )")
-    }
+    assertEquals(
+      FOLParser.parse("P(x) )"),
+      Left(ParseError.Trailing(TokenKind.of(Token.RParen), Nil, SourcePosition.Unknown)),
+    )
   }
 
 end FOLAtomParserSpec

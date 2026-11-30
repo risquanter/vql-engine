@@ -403,13 +403,13 @@ import vql.error.SymbolKind
 
 /** The place in a catalog declaration that names a type. */
 enum DeclarationSite:
-  case Constant(name: String)
+  case Constant(name: LiteralText)
   case Parameter(symbol: SymbolName, kind: SymbolKind, index: Int)
   case FunctionReturn(function: SymbolName)
   case LiteralValidator
 
   def label: String = this match
-    case Constant(name)                             => s"constant '$name'"
+    case Constant(name)                             => s"constant '${name.value}'"
     case Parameter(symbol, SymbolKind.Function, i)  => s"function '${symbol.value}' parameter $i"
     case Parameter(symbol, SymbolKind.Predicate, i) => s"predicate '${symbol.value}' parameter $i"
     case FunctionReturn(function)                   => s"function '${function.value}' return type"
@@ -460,10 +460,10 @@ existing member denotes this set.
 
 **Raw primitives in this file's signatures.**
 
-- `DeclarationSite.Constant(name: String)` and `constants: Map[String, TypeId]`.
-  The key is matched against `Term.Const.name`, which ADR-007 C8 keeps a
-  `String`. A consumer may declare a key outside the literal alphabet, so
-  `LiteralText` would throw while an error is being reported.
+- `DeclarationSite.Constant(name: LiteralText)` and
+  `constants: Map[LiteralText, TypeId]`. The consumer builds each key, so an
+  invalid one is refused there and an error reports a key that is already
+  valid.
 - `DeclarationSite.Parameter.index: Int`. It is the zero-based position
   `zipWithIndex` yields over `sig.params`. No opaque type for a position
   exists, and `TypeCheckError.ArityMismatch` holds its two counts as `Int`.

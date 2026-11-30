@@ -88,7 +88,7 @@ object QueryError:
       case QuantifiedVariableNotInRange(variable, _)                =>
         s"Quantified variable '${variable.value}' must occur free in the range formula"
       case RangeVariablesNotAnswered(rangeVariables, answerVariables) =>
-        s"Range variables ${rangeVariables.map(_.value).mkString(",")} must be subset of answer variables ${answerVariables.map(_.value).mkString(",")}"
+        s"Range variables ${rangeVariables.map(_.value).toList.sorted.mkString(",")} must be subset of answer variables ${answerVariables.map(_.value).mkString(",")}"
       case MissingAnswerValue(variable)                             =>
         s"Missing answer tuple value for '${variable.value}'"
       case AnswerSortMismatch(variable, expected, actual)           =>
@@ -195,18 +195,18 @@ object QueryError:
     override val context = Map("errors" -> errors.mkString("; "))
 
   /**
-   * Unbound variable in valuation. `boundVariables` holds the names bound at that point, which
-   * include the keys of the caller's answer tuple, so they are any text the caller chose.
+   * Unbound variable in valuation. `boundVariables` holds the names bound at that point: the
+   * query's variables and the keys of the caller's answer tuple.
    */
   case class UnboundVariableError(
     variableName: VariableText,
-    boundVariables: Set[String])
+    boundVariables: Set[VariableText])
     extends QueryError:
     def message = s"Unbound variable: '${variableName.value}'"
 
     override val context = Map(
       "variable"        -> variableName.value,
-      "bound_variables" -> boundVariables.mkString(", "),
+      "bound_variables" -> boundVariables.map(_.value).toList.sorted.mkString(", "),
     )
 
 end QueryError

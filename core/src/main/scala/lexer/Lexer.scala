@@ -113,8 +113,10 @@ object Lexer:
    *
    * Scala extensions over the OCaml original (admissible under ADR-007 C13):
    *  - punctuation chars in [[punctChars]] short-circuit to dedicated [[Token]]
-   *    cases before the symbolic check (resolves the `.`/`,` overlap noted in
-   *    `StringUtil.symbolic`);
+   *    cases before the symbolic check. intro.ml has no such branch: there a
+   *    bracket or a comma falls to `fun c -> false` and becomes a one-character
+   *    token, and `.` joins a symbolic run, so `x.~p` lexes as `"x"`, `".~"`,
+   *    `"p"`. Here `.` is always the single token [[Token.Dot]];
    *  - `"` opens a [[Token.StringLit]] branch consuming until the matching `"`
    *    (no escapes; a newline or a character outside the literal alphabet ⇒
    *    [[LexerError]]).
@@ -178,9 +180,11 @@ object Lexer:
   /**
    * Merge `Word(digits)` `Dot` `Word(digits)` triples into a single `Word("d1.d2")` decimal token.
    *
-   * The lexer treats `.` as punctuation (matching the OCaml source), so a decimal literal such as
-   * `0.05` lexes as `[Token.Word("0"), Token.Dot, Token.Word("05")]`; this post-processor collapses
-   * such triples to `[Token.Word("0.05")]` so `TermParser` reads the merged form as a numeral.
+   * `lex` reads `.` as the punctuation token `Token.Dot`, so a decimal literal such as `0.05` lexes
+   * as `[Token.Word("0"), Token.Dot, Token.Word("05")]`; this post-processor collapses such triples
+   * to `[Token.Word("0.05")]` so `TermParser` reads the merged form as a numeral. It has no OCaml
+   * origin: intro.ml puts `.` in `symbolic`, so its `lex` gives `"0"`, `"."`, `"05"` as well, and
+   * fol.ml has no decimals.
    *
    * Only digit-dot-digit triples are merged; other token sequences are unchanged. The body is
    * iterative, so the stack use is constant in the number of tokens (ADR-024).

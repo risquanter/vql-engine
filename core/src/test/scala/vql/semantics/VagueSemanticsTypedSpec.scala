@@ -56,7 +56,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
 
   private val query = ParsedQuery(
     quantifier = Quantifier.mkAbout(1, 2, 0.01),
-    variable = "x",
+    variable = VariableText.of("x"),
     range = Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
     scope = Formula.Atom(FOL("coastal", List(Term.mkVar("x")))),
     answerVars = Nil,
@@ -169,7 +169,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
   test("bindTyped returns BindError (not ValidationError) on type-check failure"):
     val badQuery = ParsedQuery(
       quantifier = Quantifier.mkAbout(1, 2, 0.01),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Formula.Atom(FOL("nonexistent_predicate", List(Term.mkVar("x")))),
       scope = Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
       answerVars = Nil,
@@ -185,7 +185,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
   test("evaluateTyped returns BindError (not ValidationError) for malformed query"):
     val badQuery   = ParsedQuery(
       quantifier = Quantifier.mkAbout(1, 2, 0.01),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Formula.Atom(FOL("nonexistent_predicate", List(Term.mkVar("x")))),
       scope = Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
       answerVars = Nil,
@@ -250,7 +250,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
   private def sortQuery(scope: Formula[FOL]): ParsedQuery =
     ParsedQuery(
       quantifier = Quantifier.mkAbout(1, 2, 0.01),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
       scope = scope,
       answerVars = Nil,
@@ -353,7 +353,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
     // error is reported, because scope binds against the range's output environment.
     val q = ParsedQuery(
       quantifier = Quantifier.mkAbout(1, 2, 0.01),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = bigConst("0.5"),
       scope = leafArity2,
       answerVars = Nil,
@@ -399,7 +399,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
     )
     val q                   = ParsedQuery(
       quantifier = Quantifier.mkAbout(1, 2, 0.01),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
       scope = scope,
       answerVars = Nil,
@@ -448,7 +448,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
   test("ModelValidationError raised when enumerable type has no registered domain (root variable)"):
     val queryOverLoss = ParsedQuery(
       quantifier = Quantifier.mkAbout(1, 2, 0.01),
-      variable = "l",
+      variable = VariableText.of("l"),
       range = Formula.Atom(FOL("hasloss", List(Term.mkVar("l")))),
       scope = Formula.True,
       answerVars = Nil,
@@ -465,7 +465,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
   test("ModelValidationError raised when enumerable type has no registered domain (nested Forall)"):
     val queryWithInnerForall = ParsedQuery(
       quantifier = Quantifier.mkAbout(1, 2, 0.01),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
       scope = Formula.mkForall("l", Formula.Atom(FOL("hasloss", List(Term.mkVar("l"))))),
       answerVars = Nil,
@@ -481,7 +481,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
   test("ModelValidationError raised when enumerable type has no registered domain (nested Exists)"):
     val queryWithInnerExists = ParsedQuery(
       quantifier = Quantifier.mkAbout(1, 2, 0.01),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
       scope = Formula.mkExists("l", Formula.Atom(FOL("hasloss", List(Term.mkVar("l"))))),
       answerVars = Nil,
@@ -514,9 +514,9 @@ class VagueSemanticsTypedSpec extends FunSuite:
     // Manually construct a BoundQuery over Loss, bypassing QueryBinder.bind
     val boundQuery       = BoundQuery(
       quantifier = Quantifier.mkAbout(1, 2, 0.01),
-      variable = BoundVar("l", loss),
+      variable = BoundVar(VariableText.of("l"), loss),
       range = BoundFormula.Atom(
-        BoundAtom(SymbolName("hasloss"), List(BoundTerm.VarRef(BoundVar("l", loss))))
+        BoundAtom(SymbolName("hasloss"), List(BoundTerm.VarRef(BoundVar(VariableText.of("l"), loss))))
       ),
       scope = BoundFormula.True,
       answerVars = Nil,
@@ -556,7 +556,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
   test("And short-circuits: right branch not dispatched when left is False"):
     val sentinel   = SymbolName("and-sentinel")
     var dispatched = false
-    val x          = BoundVar("x", asset)
+    val x          = BoundVar(VariableText.of("x"), asset)
     val scope      = BoundFormula.And(
       BoundFormula.False,
       BoundFormula.Atom(BoundAtom(sentinel, List(BoundTerm.VarRef(x)))),
@@ -579,7 +579,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
   test("Or short-circuits: right branch not dispatched when left is True"):
     val sentinel   = SymbolName("or-sentinel")
     var dispatched = false
-    val x          = BoundVar("x", asset)
+    val x          = BoundVar(VariableText.of("x"), asset)
     val scope      = BoundFormula.Or(
       BoundFormula.True,
       BoundFormula.Atom(BoundAtom(sentinel, List(BoundTerm.VarRef(x)))),
@@ -602,7 +602,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
   test("Imp short-circuits: consequent not dispatched when antecedent is False"):
     val sentinel   = SymbolName("imp-sentinel")
     var dispatched = false
-    val x          = BoundVar("x", asset)
+    val x          = BoundVar(VariableText.of("x"), asset)
     val scope      = BoundFormula.Imp(
       BoundFormula.False,
       BoundFormula.Atom(BoundAtom(sentinel, List(BoundTerm.VarRef(x)))),
@@ -626,7 +626,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
 
   private val siteCatalog = TypeCatalog.unsafe(
     types = Set(DomainType(asset), ValueType(lossSort)),
-    constants = Map("acme" -> asset),
+    constants = Map(LiteralText("acme") -> asset),
     functions = Map(SymbolName("p95") -> FunctionSig(List(asset), lossSort)),
     predicates = Map(
       SymbolName("leaf") -> PredicateSig(List(asset)),
@@ -646,13 +646,33 @@ class VagueSemanticsTypedSpec extends FunSuite:
 
   end siteModel
 
-  private def refusalFor(text: String, answerTuple: Map[String, Value] = Map.empty): QueryError =
+  private def refusalFor(text: String, answerTuple: Map[VariableText, Value] = Map.empty): QueryError =
     VagueQueryParser.parse(text) match
       case Left(e)      => fail(s"expected the text to parse, got ${e.formatted}")
       case Right(query) =>
         VagueSemantics.evaluateTyped(query, siteModel, answerTuple = answerTuple) match
           case Left(e)  => e
           case Right(_) => fail("expected evaluateTyped to refuse the query")
+
+  test("a query with an answer variable evaluates with a tuple keyed by that variable's name"):
+    val evaluated = VagueQueryParser
+      .parse("Q[~]^{1/2} x (big(x, y), leaf(x))(y)")
+      .flatMap(VagueSemantics.evaluateTyped(_, siteModel, answerTuple = Map(VariableText.of("y") -> Value(lossSort, 1.0))))
+    assertEquals(evaluated.map(_.satisfyingElements.size), Right(2))
+
+  test("an unbound variable is refused with the bound names, listed in alphabetical order"):
+    val x          = BoundVar(VariableText.of("x"), asset)
+    val w          = BoundVar(VariableText.of("w"), asset)
+    val boundQuery = BoundQuery(
+      quantifier = Quantifier.mkAbout(1, 2, 0.01),
+      variable = x,
+      range = BoundFormula.True,
+      scope = BoundFormula.Atom(BoundAtom(SymbolName("leaf"), List(BoundTerm.VarRef(w)))),
+    )
+    val refusal    = TypedSemantics.evaluate(boundQuery, siteModel.model, answerTuple = Map(VariableText.of("z") -> vA))
+    val expected   = QueryError.UnboundVariableError(VariableText.of("w"), Set(VariableText.of("z"), VariableText.of("x")))
+    assertEquals(refusal, Left(expected))
+    assertEquals(expected.context("bound_variables"), "x, z")
 
   test("a type mismatch from query text reports its site: a variable, a constant, a function's return"):
     val cases = List(
@@ -680,7 +700,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
       ),
     )
     assertEquals(missing.formatted, "Validation error in 'answer_tuple': Missing answer tuple value for 'y'")
-    val wrongSort = refusalFor(text, Map("y" -> vA))
+    val wrongSort = refusalFor(text, Map(VariableText.of("y") -> vA))
     assertEquals(
       wrongSort,
       QueryError.ValidationError(
@@ -753,7 +773,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
 
     def satisfying(text: String): Either[QueryError, Set[Value]] =
       val formula = FOLParser.parse(text).fold(e => fail(s"parse failed for [$text]: $e"), identity)
-      VagueSemantics.satisfyingSet(formula, "x", lookupModel)
+      VagueSemantics.satisfyingSet(formula, VariableText.of("x"),lookupModel)
 
     assertEquals(satisfying("""same(x, asset_with_id("a2"))"""), Right(Set(Value(asset, "a2"))))
     assertEquals(satisfying("""same(x, asset_with_id("zz"))"""), Right(Set.empty[Value]))
@@ -801,7 +821,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
     assert(VagueSemantics.evaluateTyped(query, nestingModel, samplingParams = SamplingParams.exact).isRight)
 
     val scope = FOLParser.parse(nestedScope(253, 62)).fold(e => fail(s"parse failed: $e"), identity)
-    assert(VagueSemantics.satisfyingSet(scope, "x", nestingModel).isRight)
+    assert(VagueSemantics.satisfyingSet(scope, VariableText.of("x"),nestingModel).isRight)
   }
 
   test("e2e: one more negation or one more application is refused before parsing") {
@@ -861,7 +881,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
     )
     val formula = FOLParser.parse("q(x) /\\ r(x)").fold(e => fail(s"parse failed: ${e.message}"), identity)
     assertEquals(
-      VagueSemantics.satisfyingSet(formula, "x", partialModel).map(_.flatMap(_.extract[String].toOption)),
+      VagueSemantics.satisfyingSet(formula, VariableText.of("x"),partialModel).map(_.flatMap(_.extract[String].toOption)),
       Right(Set("a1")),
     )
   }

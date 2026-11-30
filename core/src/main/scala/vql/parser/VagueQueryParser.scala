@@ -1,6 +1,6 @@
 package vql.parser
 
-import lexer.{Found, GrammarSymbol, Lexer, LexerError, Token, TokenKind, WordText}
+import lexer.{Found, GrammarSymbol, Lexer, LexerError, Token, TokenKind, VariableText, WordText}
 import parser.{FOLAtomParser, FormulaParser, NestingBound, SourcePosition}
 import parser.Combinators.{ParseFailure, SyntaxError, tokenLabel}
 import util.StringUtil
@@ -34,6 +34,16 @@ object VagueQueryParser:
 
   /**
    * Parse a vague query string.
+   *
+   * The body follows intro.ml's `make_parser`, with [[parseTokens]] as `pfn`:
+   *   let make_parser pfn s =
+   *     let expr,rest = pfn (lex(explode s)) in
+   *     if rest = [] then expr else failwith "Unparsed input";;
+   *
+   * Three things differ from the OCaml. The lexer joins decimals. [[NestingBound.check]] runs on
+   * the tokens before `pfn`. Leftover tokens are `ParseRefusal.TrailingTokens` in a `Left` where
+   * the OCaml writes `failwith "Unparsed input"`, and every failure the lexer or a parser throws is
+   * returned as a `Left`.
    *
    * `Left(QueryError.ParseError)` when the text is no query, or when its tokens cross a limit of
    * [[NestingBound]] before any parsing. `Left(QueryError.ValidationError)` when a parsed query
@@ -132,7 +142,7 @@ object VagueQueryParser:
             if StringUtil.isNumeral(tolStr) =>
             (tolStr.toDouble, rest2)
           case _ =>
-            (0.1, afterBrace) // Default tolerance
+            (Quantifier.DefaultTolerance, afterBrace)
 
         val build: (Int, Int, Double) => Quantifier = op match
           case "~" | "~#" => Quantifier.mkAbout
@@ -167,14 +177,14 @@ object VagueQueryParser:
     else build(k, n, tolerance)
 
   /** Parse variable name: single identifier token. */
-  private def parseVariable(tokens: List[Token]): (String, List[Token]) =
+  private def parseVariable(tokens: List[Token]): (VariableText, List[Token]) =
     tokens match
-      case Token.Word(v) :: rest if isIdentifier(v) => (v, rest)
+      case Token.Word(v) :: rest if isIdentifier(v) => (VariableText.of(v), rest)
       case _                                        =>
         throw QueryException(refused(ParseRefusal.VariableExpected(Found.of(tokens))))
 
   /** Parse optional answer variables: (y₁, …, yₘ) */
-  private def parseAnswerVars(tokens: List[Token]): (List[String], List[Token]) =
+  private def parseAnswerVars(tokens: List[Token]): (List[VariableText], List[Token]) =
     tokens match
       case Token.LParen :: rest =>
         val (vars, afterVars) = parseVariableList(rest)
@@ -184,13 +194,13 @@ object VagueQueryParser:
         (Nil, tokens) // No answer variables (Boolean query)
 
   /** Parse comma-separated list of variables. */
-  private def parseVariableList(tokens: List[Token]): (List[String], List[Token]) =
-    def loop(tokens: List[Token], acc: List[String]): (List[String], List[Token]) =
+  private def parseVariableList(tokens: List[Token]): (List[VariableText], List[Token]) =
+    def loop(tokens: List[Token], acc: List[VariableText]): (List[VariableText], List[Token]) =
       tokens match
         case Token.Word(v) :: Token.Comma :: rest if isIdentifier(v) =>
-          loop(rest, acc :+ v)
+          loop(rest, acc :+ VariableText.of(v))
         case Token.Word(v) :: rest if isIdentifier(v)                =>
-          (acc :+ v, rest)
+          (acc :+ VariableText.of(v), rest)
         case Token.RParen :: _                                       =>
           (acc, tokens) // Empty list or end of list
         case _                                                       =>

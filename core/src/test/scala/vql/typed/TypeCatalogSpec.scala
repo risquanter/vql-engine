@@ -1,6 +1,7 @@
 package vql.typed
 
 import TypeDecl.*
+import lexer.LiteralText
 import munit.FunSuite
 import vql.error.{DeclarationSite, LiteralKind, SymbolKind, TypeCatalogError}
 
@@ -21,7 +22,7 @@ class TypeCatalogSpec extends FunSuite:
 
     val result = TypeCatalog(
       types = Set(DomainType(asset), ValueType(loss), DomainType(bool)),
-      constants = Map("rootAsset" -> asset),
+      constants = Map(LiteralText("rootAsset") -> asset),
       functions = Map(
         SymbolName("p95") -> FunctionSig(List(asset), loss)
       ),
@@ -153,14 +154,14 @@ class TypeCatalogSpec extends FunSuite:
 
     TypeCatalog(
       types = Set(DomainType(asset)),
-      constants = Map("root" -> ghost),
+      constants = Map(LiteralText("root") -> ghost),
       literalValidators = Map(ghost -> LiteralValidator(LiteralKind.Text, s => Some(s))),
     ) match
       case Left(errors) =>
         assertEquals(
           errors.toSet,
           Set(
-            TypeCatalogError.UnknownType(ghost, DeclarationSite.Constant("root")),
+            TypeCatalogError.UnknownType(ghost, DeclarationSite.Constant(LiteralText("root"))),
             TypeCatalogError.UnknownType(ghost, DeclarationSite.LiteralValidator),
           ),
         )
@@ -204,7 +205,7 @@ class TypeCatalogSpec extends FunSuite:
   test("UnknownType's message names the type and each declaration site"):
     val ghost = TypeId("Ghost")
     val cases = List(
-      DeclarationSite.Constant("root") -> "unknown type 'Ghost' in constant 'root'",
+      DeclarationSite.Constant(LiteralText("root")) -> "unknown type 'Ghost' in constant 'root'",
       DeclarationSite.Parameter(SymbolName("f"), SymbolKind.Function, 0) ->
         "unknown type 'Ghost' in function 'f' parameter 0",
       DeclarationSite.Parameter(SymbolName("p"), SymbolKind.Predicate, 1) ->

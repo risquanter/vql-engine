@@ -1,15 +1,16 @@
 package printer
 
 /**
- * Shared utilities for pretty printing with precedence handling.
+ * Shared utilities for pretty printing with precedence handling. This file is not a port: it holds
+ * the bodies of OCaml functions that `FOLPrinter` names, written once for terms and formulas.
  *
- * Provides generic functions for:
- *   - Parenthesization based on precedence
- *   - Binary infix operator printing
- *   - Operator classification
+ *   - [[parenthesize]] is the test of formulas.ml's `bracket`, and of `print_infix_term`'s
+ *     `if oldprec > newprec`.
+ *   - [[printBinaryInfix]] is fol.ml's `print_infix_term` and formulas.ml's `print_infix`, with
+ *     `rightAssoc` for `not isleft`.
+ *   - [[isInfixOp]] is the `mem p [...]` test of fol.ml's `print_atom`.
  *
- * Used by FOLPrinter and potentially future printers (vague queries, etc.) All functions are pure
- * with no side effects.
+ * All functions are pure with no side effects.
  */
 object PrinterUtil:
 

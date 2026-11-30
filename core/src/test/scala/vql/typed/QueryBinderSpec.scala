@@ -35,7 +35,7 @@ class QueryBinderSpec extends FunSuite:
   test("binds loss comparison query with unambiguous literal typing"):
     val query = ParsedQuery(
       quantifier = Quantifier.mkAtLeast(2, 3),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
       scope = Formula.Atom(
         FOL("gt_loss", List(Term.mkFn("p95", List(Term.mkVar("x"))), Term.mkNumeral("5000000")))
@@ -49,7 +49,7 @@ class QueryBinderSpec extends FunSuite:
   test("binds probability comparison query with explicit sort-specific predicate"):
     val query = ParsedQuery(
       quantifier = Quantifier.mkAtLeast(1, 2),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
       scope = Formula.Atom(
         FOL(
@@ -66,7 +66,7 @@ class QueryBinderSpec extends FunSuite:
   test("fails when literal does not validate against expected type"):
     val query = ParsedQuery(
       quantifier = Quantifier.mkAtLeast(1, 2),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
       scope =
         Formula.Atom(FOL("gt_loss", List(Term.mkFn("p95", List(Term.mkVar("x"))), Term.mkNumeral("0.05")))),
@@ -79,7 +79,7 @@ class QueryBinderSpec extends FunSuite:
   test("fails with unknown symbol"):
     val query = ParsedQuery(
       quantifier = Quantifier.mkAtLeast(1, 2),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Formula.Atom(FOL("unknown_range", List(Term.mkVar("x")))),
       scope = Formula.True,
       answerVars = Nil,
@@ -106,7 +106,7 @@ class QueryBinderSpec extends FunSuite:
   test("bind fails with TypeNotQuantifiable when root variable resolves to a value type"):
     val query = ParsedQuery(
       quantifier = Quantifier.mkAtLeast(1, 2),
-      variable = "l",
+      variable = VariableText.of("l"),
       range = Formula.Atom(FOL("gt_loss", List(Term.mkVar("l"), Term.mkVar("l")))),
       scope = Formula.True,
       answerVars = Nil,
@@ -120,7 +120,7 @@ class QueryBinderSpec extends FunSuite:
   test("bind fails with TypeNotQuantifiable for nested Forall over value type"):
     val query = ParsedQuery(
       quantifier = Quantifier.mkAtLeast(1, 2),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
       scope = Formula.mkForall("l", Formula.Atom(FOL("gt_loss", List(Term.mkVar("l"), Term.mkVar("l"))))),
       answerVars = Nil,
@@ -134,7 +134,7 @@ class QueryBinderSpec extends FunSuite:
   test("bind fails with TypeNotQuantifiable for nested Exists over value type"):
     val query = ParsedQuery(
       quantifier = Quantifier.mkAtLeast(1, 2),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
       scope = Formula.mkExists("l", Formula.Atom(FOL("gt_loss", List(Term.mkVar("l"), Term.mkVar("l"))))),
       answerVars = Nil,
@@ -148,7 +148,7 @@ class QueryBinderSpec extends FunSuite:
   test("bind succeeds when root variable resolves to a domain type"):
     val query = ParsedQuery(
       quantifier = Quantifier.mkAtLeast(1, 2),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
       scope = Formula.True,
       answerVars = Nil,
@@ -163,7 +163,7 @@ class QueryBinderSpec extends FunSuite:
     // leaf expects Asset for x; gt_loss expects Loss for x — the merged range env conflicts.
     val query = ParsedQuery(
       quantifier = Quantifier.mkAtLeast(1, 2),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Formula.And(
         Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
         Formula.Atom(FOL("gt_loss", List(Term.mkVar("x"), Term.mkVar("x")))),
@@ -182,7 +182,7 @@ class QueryBinderSpec extends FunSuite:
   test("bind fails with TypeNotQuantifiable for an inner range quantifier over a value type"):
     val query = ParsedQuery(
       quantifier = Quantifier.mkAtLeast(1, 2),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Formula.And(
         Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
         Formula.mkExists("l", Formula.Atom(FOL("gt_loss", List(Term.mkVar("l"), Term.mkVar("l"))))),
@@ -198,7 +198,7 @@ class QueryBinderSpec extends FunSuite:
   test("bind succeeds for a sort-consistent compound range"):
     val query = ParsedQuery(
       quantifier = Quantifier.mkAtLeast(1, 2),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Formula.Or(
         Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
         Formula.Not(Formula.Atom(FOL("leaf", List(Term.mkVar("x"))))),
@@ -239,7 +239,7 @@ class QueryBinderSpec extends FunSuite:
   test("validator parses inline literal, LiteralRef.value is parsed Any (Long)"):
     val query = ParsedQuery(
       quantifier = Quantifier.mkAtLeast(1, 2),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
       scope = Formula.Atom(
         FOL("gt_loss", List(Term.mkFn("p95", List(Term.mkVar("x"))), Term.mkNumeral("5000000")))
@@ -249,7 +249,7 @@ class QueryBinderSpec extends FunSuite:
     QueryBinder.bind(query, catalog) match
       case Right(bq)  =>
         val cr = firstLiteralRef(bq)
-        assertEquals(cr.sourceText, "5000000")
+        assertEquals(cr.sourceText, LiteralText("5000000"))
         assertEquals(cr.sort, loss)
         assertEquals(cr.value, 5000000L: Any)
         // Carrier must be the parsed primitive, NOT the source text:
@@ -262,7 +262,7 @@ class QueryBinderSpec extends FunSuite:
   test("validator parses Double literal, LiteralRef.value is Double"):
     val query = ParsedQuery(
       quantifier = Quantifier.mkAtLeast(1, 2),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
       scope = Formula.Atom(
         FOL(
@@ -281,7 +281,7 @@ class QueryBinderSpec extends FunSuite:
         val probArg = scope.args(1) match
           case c: BoundTerm.LiteralRef => c
           case other                   => fail(s"expected LiteralRef as 2nd arg, got $other")
-        assertEquals(probArg.sourceText, "0.05")
+        assertEquals(probArg.sourceText, LiteralText("0.05"))
         assertEquals(probArg.sort, prob)
         assertEquals(probArg.value, 0.05: Any)
         assert(probArg.value.isInstanceOf[Double])
@@ -290,7 +290,7 @@ class QueryBinderSpec extends FunSuite:
   test("validator returns None -> UnparseableConstant(name, sort, sourceText)"):
     val query = ParsedQuery(
       quantifier = Quantifier.mkAtLeast(1, 2),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
       // "0.05" cannot be parsed as Long for the loss sort.
       scope =
@@ -319,7 +319,7 @@ class QueryBinderSpec extends FunSuite:
     )
     val query       = ParsedQuery(
       quantifier = Quantifier.mkAtLeast(1, 2),
-      variable = "x",
+      variable = VariableText.of("x"),
       range = Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
       scope = Formula.Atom(
         FOL("gt_loss", List(Term.mkFn("p95", List(Term.mkVar("x"))), Term.mkNumeral("5000000")))
@@ -341,10 +341,41 @@ class QueryBinderSpec extends FunSuite:
         )
       case Right(_)   => fail("expected Left for sort with no validator")
 
-  test("a BoundVar or satisfying-set variable no query text can produce throws"):
-    intercept[IllegalArgumentException](BoundVar("risk-id", asset))
-    val f = Formula.Atom(FOL("leaf", List(Term.mkVar("x"))))
-    intercept[IllegalArgumentException](QueryBinder.bindSatisfyingFormula(f, "risk-id", catalog))
+  test("a BoundVar's name and a satisfying-set variable are not strings"):
+    assert(compileErrors("""_root_.vql.typed.BoundVar("x", _root_.vql.typed.TypeId("Asset"))""").nonEmpty)
+    assert(
+      compileErrors(
+        """_root_.vql.typed.BoundVar(_root_.lexer.VariableText.of("x"), _root_.vql.typed.TypeId("Asset"))"""
+      ).isEmpty
+    )
+    assert(
+      compileErrors(
+        """(c: _root_.vql.typed.TypeCatalog) => _root_.vql.typed.QueryBinder.bindSatisfyingFormula(_root_.logic.Formula.True, "x", c)"""
+      ).nonEmpty
+    )
+    assert(
+      compileErrors(
+        """(c: _root_.vql.typed.TypeCatalog) => _root_.vql.typed.QueryBinder.bindSatisfyingFormula(_root_.logic.Formula.True, _root_.lexer.VariableText.of("x"), c)"""
+      ).isEmpty
+    )
+
+  test("the binder converts each name it reads from the tree"):
+    val query = ParsedQuery(
+      quantifier = Quantifier.mkAtLeast(1, 2),
+      variable = VariableText.of("x"),
+      range = Formula.Atom(FOL("leaf", List(Term.mkVar("x")))),
+      scope = Formula.mkExists("y", Formula.Atom(FOL("leaf", List(Term.mkVar("y"))))),
+      answerVars = Nil,
+    )
+    val y     = BoundVar(VariableText.of("y"), asset)
+    QueryBinder.bind(query, catalog) match
+      case Right(bound) =>
+        assertEquals(bound.variable.name, VariableText.of("x"))
+        assertEquals(
+          bound.scope,
+          BoundFormula.Exists(y, BoundFormula.Atom(BoundAtom(SymbolName("leaf"), List(BoundTerm.VarRef(y))))),
+        )
+      case Left(errs)   => fail(s"expected Right, got Left($errs)")
 
   // ==================== Typed fields of each bind error ====================
 
@@ -353,10 +384,10 @@ class QueryBinderSpec extends FunSuite:
   private def bindErrors(
     range: Formula[FOL],
     scope: Formula[FOL],
-    answerVars: List[String] = Nil,
+    answerVars: List[VariableText] = Nil,
     cat: TypeCatalog = catalog,
   ): List[TypeCheckError] =
-    val query = ParsedQuery(Quantifier.mkAtLeast(1, 2), "x", range, scope, answerVars)
+    val query = ParsedQuery(Quantifier.mkAtLeast(1, 2), VariableText.of("x"), range, scope, answerVars)
     QueryBinder.bind(query, cat) match
       case Left(errs) => errs
       case Right(_)   => fail("expected the binder to refuse the query")
@@ -394,7 +425,7 @@ class QueryBinderSpec extends FunSuite:
     )
     val withConstant = TypeCatalog.unsafe(
       types = Set(DomainType(asset), ValueType(loss)),
-      constants = Map("acme" -> asset),
+      constants = Map(LiteralText("acme") -> asset),
       predicates = Map(SymbolName("leaf") -> PredicateSig(List(asset)), SymbolName("big") -> PredicateSig(List(loss))),
     )
     assertEquals(
@@ -407,9 +438,9 @@ class QueryBinderSpec extends FunSuite:
     )
 
   test("UnboundAnswerVar, UnconstrainedVar and ConflictingTypes carry the variable's text"):
-    assertEquals(bindErrors(leafX, leafX, answerVars = List("z")), List(TypeCheckError.UnboundAnswerVar(VariableText.of("z"))))
+    assertEquals(bindErrors(leafX, leafX, answerVars = List(VariableText.of("z"))), List(TypeCheckError.UnboundAnswerVar(VariableText.of("z"))))
     assertEquals(
-      bindErrors(atom("leaf", Term.mkVar("y")), leafX, answerVars = List("y")),
+      bindErrors(atom("leaf", Term.mkVar("y")), leafX, answerVars = List(VariableText.of("y"))),
       List(TypeCheckError.UnconstrainedVar(VariableText.of("x"))),
     )
     val conflict = Formula.And(
@@ -462,7 +493,7 @@ class QueryBinderSpec extends FunSuite:
 
   test("an application returning a domain sort binds in a domain-sort position"):
     val range = atom("same", Term.mkVar("x"), Term.mkFn("asset_with_id", List(Term.mkConst("a2"))))
-    val query = ParsedQuery(Quantifier.mkAtLeast(1, 1), "x", range, Formula.True, Nil)
+    val query = ParsedQuery(Quantifier.mkAtLeast(1, 1), VariableText.of("x"),range, Formula.True, Nil)
     val bound = QueryBinder.bind(query, catalogWithLookup).fold(e => fail(s"bind failed: $e"), identity)
 
     assertEquals(bound.variable.sort, asset)
@@ -486,7 +517,7 @@ class QueryBinderSpec extends FunSuite:
 
   test("a numeral at a numeral sort binds to a LiteralRef"):
     val bound = QueryBinder
-      .bind(ParsedQuery(Quantifier.mkAtLeast(1, 1), "x", atom("same", Term.mkVar("x"), Term.mkVar("x")), atom("gt_loss", Term.mkNumeral("5"), Term.mkNumeral("6")), Nil), catalogWithLookup)
+      .bind(ParsedQuery(Quantifier.mkAtLeast(1, 1), VariableText.of("x"),atom("same", Term.mkVar("x"), Term.mkVar("x")), atom("gt_loss", Term.mkNumeral("5"), Term.mkNumeral("6")), Nil), catalogWithLookup)
       .fold(e => fail(s"bind failed: $e"), identity)
     assertEquals(firstLiteralRef(bound).value, 5L: Any)
 
@@ -513,19 +544,21 @@ class QueryBinderSpec extends FunSuite:
   test("a numeral never resolves a named constant, and quoted text does"):
     val withConstant = TypeCatalog.unsafe(
       types = Set(DomainType(asset), ValueType(loss)),
-      constants = Map("7" -> loss, "inherent" -> loss),
+      constants = Map(LiteralText("7") -> loss, LiteralText("inherent") -> loss),
       predicates = Map(SymbolName("leaf") -> PredicateSig(List(asset)), SymbolName("big") -> PredicateSig(List(loss))),
     )
     assertEquals(
       bindErrors(leafX, atom("big", Term.mkNumeral("7")), cat = withConstant),
       List(TypeCheckError.UnknownConstantOrLiteral(LiteralText("7"))),
     )
-    val query = ParsedQuery(Quantifier.mkAtLeast(1, 1), "x", leafX, atom("big", Term.mkConst("inherent")), Nil)
+    val query = ParsedQuery(Quantifier.mkAtLeast(1, 1), VariableText.of("x"),leafX, atom("big", Term.mkConst("inherent")), Nil)
     QueryBinder.bind(query, withConstant) match
       case Right(bq) =>
         bq.scope match
-          case BoundFormula.Atom(BoundAtom(_, List(BoundTerm.ConstRef("inherent", sort)))) => assertEquals(sort, loss)
-          case other                                                                    => fail(s"expected ConstRef, got $other")
+          case BoundFormula.Atom(BoundAtom(_, List(BoundTerm.ConstRef(name, sort)))) =>
+            assertEquals(name, LiteralText("inherent"))
+            assertEquals(sort, loss)
+          case other                                                              => fail(s"expected ConstRef, got $other")
       case Left(errs) => fail(s"expected Right, got $errs")
 
 end QueryBinderSpec
