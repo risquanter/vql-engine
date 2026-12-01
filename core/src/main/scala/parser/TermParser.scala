@@ -2,7 +2,6 @@ package parser
 
 import lexer.{Found, Token}
 import logic.Term
-import logic.Term.*
 import parser.Combinators.*
 import util.StringUtil
 import util.StringUtil.*

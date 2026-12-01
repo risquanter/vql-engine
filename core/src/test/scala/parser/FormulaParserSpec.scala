@@ -37,7 +37,7 @@ class FormulaParserSpec extends FunSuite:
     val tokens         = lex(explode(s))
     val (result, rest) = parse(parseNoInfix, parsePropAtom)(tokens)
     if rest.isEmpty then result
-    else throw new Exception(s"Unparsed input: ${tokensLabel(rest)}")
+    else throw new Exception(s"Unparsed input: ${rest.map(tokenLabel).mkString(" ")}")
 
   test("parse true constant") {
     val result = parseFromString("true")

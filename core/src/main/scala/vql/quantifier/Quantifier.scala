@@ -48,7 +48,7 @@ end Quantifier
 
 object Quantifier:
 
-  /** The tolerance a quantifier carries when its text states none: 10% either side of `k/n`. */
+  /** The tolerance `ε` a quantifier carries when its text states none. */
   val DefaultTolerance: Double = 0.1
 
   /**

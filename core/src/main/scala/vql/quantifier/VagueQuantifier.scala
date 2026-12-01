@@ -1,9 +1,5 @@
 package vql.quantifier
 
-// Quantifier is in the same package (vql.quantifier) after being moved from vql.logic.
-// No import or alias needed.
-import vql.result.VagueQueryResult
-
 /**
  * Vague quantifier for proportional reasoning over populations.
  *
@@ -62,9 +58,9 @@ end VagueQuantifier
  * @param target
  *   Target proportion in [0, 1]
  * @param tolerance
- *   Acceptable deviation from target (default: 0.1 = ±10%)
+ *   Acceptable deviation from target (default: [[Quantifier.DefaultTolerance]])
  */
-case class Approximately(target: Double, tolerance: Double = 0.1) extends VagueQuantifier:
+case class Approximately(target: Double, tolerance: Double = Quantifier.DefaultTolerance) extends VagueQuantifier:
   require(target >= 0.0 && target <= 1.0, s"Target must be in [0, 1], got $target")
   require(tolerance >= 0.0 && tolerance <= 1.0, s"Tolerance must be in [0, 1], got $tolerance")
 
@@ -73,9 +69,8 @@ case class Approximately(target: Double, tolerance: Double = 0.1) extends VagueQ
   val upperBound: Double = math.min(1.0, target + tolerance)
 
   def toQuantifier: Quantifier =
-    // Convert percentage target to ratio k/n with denominator 1000 for precision
-    val k = math.round(target * 1000).toInt
-    Quantifier.About(k, 1000, tolerance)
+    val k = math.round(target * VagueQuantifier.RatioDenominator).toInt
+    Quantifier.About(k, VagueQuantifier.RatioDenominator, tolerance)
 
   def describe: String =
     s"approximately ${(target * 100).toInt}% (±${(tolerance * 100).toInt}%)"
@@ -96,8 +91,8 @@ case class AtLeast(threshold: Double, tolerance: Double = 0.0) extends VagueQuan
   require(tolerance >= 0.0 && tolerance <= 1.0, s"Tolerance must be in [0, 1], got $tolerance")
 
   def toQuantifier: Quantifier =
-    val k = math.round(threshold * 1000).toInt
-    Quantifier.AtLeast(k, 1000, tolerance)
+    val k = math.round(threshold * VagueQuantifier.RatioDenominator).toInt
+    Quantifier.AtLeast(k, VagueQuantifier.RatioDenominator, tolerance)
 
   def describe: String =
     if tolerance > 0 then s"at least about ${(threshold * 100).toInt}%"
@@ -117,8 +112,8 @@ case class AtMost(threshold: Double, tolerance: Double = 0.0) extends VagueQuant
   require(tolerance >= 0.0 && tolerance <= 1.0, s"Tolerance must be in [0, 1], got $tolerance")
 
   def toQuantifier: Quantifier =
-    val k = math.round(threshold * 1000).toInt
-    Quantifier.AtMost(k, 1000, tolerance)
+    val k = math.round(threshold * VagueQuantifier.RatioDenominator).toInt
+    Quantifier.AtMost(k, VagueQuantifier.RatioDenominator, tolerance)
 
   def describe: String =
     if tolerance > 0 then s"at most about ${(threshold * 100).toInt}%"
@@ -126,6 +121,12 @@ case class AtMost(threshold: Double, tolerance: Double = 0.0) extends VagueQuant
 
 /** Common vague quantifiers with sensible defaults. */
 object VagueQuantifier:
+
+  /**
+   * The `n` of the ratio `k/n` that [[VagueQuantifier.toQuantifier]] writes a proportion as, so a
+   * proportion keeps three decimal places.
+   */
+  private[quantifier] val RatioDenominator: Int = 1000
 
   /**
    * Convert from the canonical ratio-based [[vql.quantifier.Quantifier]] to the ergonomic
@@ -143,9 +144,9 @@ object VagueQuantifier:
       AtMost(k.toDouble / n.toDouble, tol)
 
   // Approximately quantifiers (Q[~#])
-  val aboutHalf: Approximately          = Approximately(0.5, 0.1)  // [0.4, 0.6]
-  val aboutQuarter: Approximately       = Approximately(0.25, 0.1) // [0.15, 0.35]
-  val aboutThreeQuarters: Approximately = Approximately(0.75, 0.1) // [0.65, 0.85]
+  val aboutHalf: Approximately          = Approximately(0.5, Quantifier.DefaultTolerance)  // [0.4, 0.6]
+  val aboutQuarter: Approximately       = Approximately(0.25, Quantifier.DefaultTolerance) // [0.15, 0.35]
+  val aboutThreeQuarters: Approximately = Approximately(0.75, Quantifier.DefaultTolerance) // [0.65, 0.85]
 
   // At-least quantifiers (Q[≥])
   val most: AtLeast      = AtLeast(0.7) // ≥ 70%
@@ -161,7 +162,7 @@ object VagueQuantifier:
   val notMany: AtMost    = AtMost(0.4)  // ≤ 40%
 
   /** Create custom approximately quantifier. */
-  def approximately(percent: Double, tolerancePercent: Double = 10.0): Approximately =
+  def approximately(percent: Double, tolerancePercent: Double = Quantifier.DefaultTolerance * 100): Approximately =
     Approximately(percent / 100.0, tolerancePercent / 100.0)
 
   /** Create custom at-least quantifier. */

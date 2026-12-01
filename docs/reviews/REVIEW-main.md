@@ -347,3 +347,94 @@ discharged:
 escalated:
   none
 ```
+
+```
+COVERAGE  tier=routine  scope=the two plans the user named, PLAN-printer-round-trip
+          (PRT) and PLAN-typed-variable-names (TVN) (File scope source 1): every
+          file in git diff 9ef0c1e HEAD (commits 0e51ebf, c653c8c, e172d6a) and
+          the working-tree edit of docs/PLAN-typed-variable-names.md
+read-in-full:
+  docs/PLAN-printer-round-trip.md, docs/PLAN-printer-round-trip-INVENTORY.md
+  docs/PLAN-typed-variable-names.md, docs/PLAN-typed-variable-names-INVENTORY.md
+  docs/ADR-007.md
+  core/src/main/scala/util/StringUtil.scala
+  core/src/main/scala/lexer/{Lexer,TokenKind,TokenText}.scala
+  core/src/main/scala/logic/{Term,FOLUtil}.scala
+  core/src/main/scala/parser/{Combinators,TermParser,FOLAtomParser,FOLParser,
+    FormulaParser,SyntaxFailure}.scala
+  core/src/main/scala/printer/{FOLPrinter,PrinterUtil}.scala
+  core/src/main/scala/semantics/FOLSemantics.scala (body of holds, the validity
+    functions and the numeric fallback read; the remaining model helpers by scan)
+  core/src/main/scala/vql/error/{QueryError,TypeCheckError,TypeCatalogError}.scala
+  core/src/main/scala/vql/fragment/FragmentCheck.scala
+  core/src/main/scala/vql/logic/ParsedQuery.scala
+  core/src/main/scala/vql/parser/VagueQueryParser.scala
+  core/src/main/scala/vql/quantifier/Quantifier.scala
+  core/src/main/scala/vql/semantics/VagueSemantics.scala
+  core/src/main/scala/vql/typed/{BoundQuery,LiteralParser,QueryBinder,
+    TypeCatalog,TypedSemantics}.scala
+  core/src/main/scala/examples/{FOLDemo,VagueDemo}.scala
+  reviewed by diff and by the tests the plans name: the other 33 files of the
+    list (ADRs 001, 002, 014, 015, 016, 017, 018, 024, 026, Architecture.md,
+    VagueQuantifiers.md, CHANGELOG.md, the two other plans, the skill, build.sbt,
+    and the 18 spec files)
+discharged:
+  1 plan conformance — 4 findings reported — SimpleExpr.scala deleted with no
+    inventory bullet (PLAN-printer-round-trip-INVENTORY.md); FOLPrinterSpec.scala
+    :462-467 sits at 253 operators and 63 parentheses, not at ADR-024's limits
+    (NestingBound.scala:47-62 counting); TVN §3.4 misses the Set-order texts at
+    QueryBinder.scala:53 and QueryError.scala:152,157; ADR-007.md:45 still states
+    sof: A => A against Combinators.scala:57-61. Four PRT passages swept
+    (§3.1, §4.2, §4.15, §9). TVN §7.2 counts hold: QueryBinder.scala:83,84,187
+    and none in TypedSemantics.scala
+  2 family search — 1 finding reported — commands: grep -rn "enum
+    .*(Error|Failure|Refusal|Problem)" core/src/main/scala; grep -n "opaque
+    type\|^enum" core/src/main/scala/lexer/TokenText.scala; grep -rn "enum
+    .*Kind" core/src/main/scala; grep -rn "case class" core/src/main/scala/vql/typed;
+    grep -rn "0\.1\b" core/src/main/scala; grep -rn "isNumeric\|forall(numeric)\|
+    _.isDigit" core/src/main/scala. Outcomes: StringUtil.isNumeral generalise
+    (isNumeric || isDecimalLiteral, StringUtil.scala:96-98; VagueQueryParser's
+    private isNumeric removed for it); Lexer.lexWithDecimals keep;
+    Term.Numeral, Term.mkNumeral keep; TermParser.constantOf, NilName keep;
+    FOLPrinter.leftAssocOps keep; termInfixOps, formulaInfixRels, relOps replace
+    taken (SymbolText.functionOperators/predicateOperators); LiteralKind keep
+    (TokenKind carries text, SymbolKind names symbols); LiteralKindMismatch keep
+    (UnparseableConstant means the validator ran); LiteralValidator keep;
+    LiteralParser.kind keep; QueryBinder.bindLiteral keep;
+    Quantifier.DefaultTolerance keep, with four holders of the same default left
+    at VagueQuantifier.scala:67,146-148 (finding)
+  3 mechanical bug scan — PASS on the hunks; whole-file results under 7
+  4 convention conformance — 1 finding reported (ADR-007 C11 notes missing in
+    ported files); if/else: PrinterUtil.scala:83-84 made one match (boyscout);
+    every other if in scope is a single comparison or predicate
+  5 test presence — 1 finding reported (the nesting-limit test, under 1); PRT
+    §7.1 and TVN §7.1 tests otherwise present: LexerSpec.scala:303-312,
+    TermParserSpec.scala:347-381, LiteralParserSpec.scala:38,58,
+    QueryBinderSpec.scala:344-378,518-544, FragmentCheckSpec.scala:28-40,
+    FOLPrinterSpec.scala:30-49,398-460, VagueSemanticsTypedSpec.scala:657-676,
+    954-963, ParsedQuerySpec.scala:399-437, VagueQueryParserSpec.scala:37-41;
+    sbt test pass, JVM and Node
+  6 drive-by changes — 1 finding reported (FOLAtomParser.scala:25 relOps,
+    VagueQueryParser.scala:224 parseInteger, edits to two implemented plans and
+    ADR-016, none named in either plan)
+  7 boyscout pass — 3 findings reported, all pre-existing:
+    FOLSemantics.scala:318-328 satisfiable discards the result of holds;
+    FOLSemantics.scala:489-494 an Option built by hand; Combinators.scala:157,160
+    isEmpty/headOption and :180 tokensLabel have no caller in core/src/main
+  8 terminology freshness (name level) — discharged: no glossary
+escalated:
+  public signatures across logic.Term, vql.typed, vql.error, vql.semantics,
+    parser.Combinators (wire contracts) → complex
+  QueryBinder.scala:197-263, TermParser.scala:54-57 — a quoted number and a
+    numeral name now refused, nil now a function, forall 1. 2 now one word
+    (changed error-path semantics) → complex
+  Term equality now separates 42 and "42"; VariableText is the key of Env in
+    QueryBinder.scala:10 and TypedSemantics.scala:20, so a Map of five or more
+    keys iterates in a new order (identity and equality machinery) → complex
+  FOLParser.scala:31 and VagueQueryParser.scala:55 lex through lexWithDecimals;
+    TokenText.scala:28 LiteralText now also holds a numeral, read by
+    LiteralRef.sourceText and LiteralKindMismatch.sourceText (a lexer, a parser
+    or a binder that receives a caller's text; register ADR-035 §5) → security
+  FOLAtomParser.scala:25, VagueQueryParser.scala:224 (code the plan does not
+    specify) → complex
+```

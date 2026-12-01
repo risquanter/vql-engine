@@ -80,8 +80,9 @@ object PrinterUtil:
   ): String =
     // For right-associative: left needs higher prec, right uses same prec
     // For left-associative: left uses same prec, right needs higher prec
-    val leftPrec  = if rightAssoc then opPrec + 1 else opPrec
-    val rightPrec = if rightAssoc then opPrec else opPrec + 1
+    val (leftPrec, rightPrec) = rightAssoc match
+      case true  => (opPrec + 1, opPrec)
+      case false => (opPrec, opPrec + 1)
 
     val leftStr  = leftPrinter(leftPrec)
     val rightStr = rightPrinter(rightPrec)

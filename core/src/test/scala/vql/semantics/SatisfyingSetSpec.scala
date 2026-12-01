@@ -111,6 +111,17 @@ class SatisfyingSetSpec extends FunSuite:
       case Left(errs) => assert(errs.contains(TypeCheckError.UnexpectedFreeVar(VariableText.of("y"))), s"got $errs")
       case Right(_)   => fail("expected Left for extra free variable")
 
+  test("lists the extra free variables sorted by name"):
+    // r(x, z) ∧ r(x, y): z is met before y, and the errors name y first.
+    val f = Formula.And(atom("r", Term.mkVar("x"), Term.mkVar("z")), atom("r", Term.mkVar("x"), Term.mkVar("y")))
+    assertEquals(
+      QueryBinder.bindSatisfyingFormula(f, VariableText.of("x"), catalog).left.toOption,
+      Some(List(
+        TypeCheckError.UnexpectedFreeVar(VariableText.of("y")),
+        TypeCheckError.UnexpectedFreeVar(VariableText.of("z")),
+      )),
+    )
+
   test("rejects a formula that does not contain the variable (UnconstrainedVar)"):
     val f = atom("p", Term.mkVar("x"))
     QueryBinder.bindSatisfyingFormula(f, VariableText.of("z"), catalog) match

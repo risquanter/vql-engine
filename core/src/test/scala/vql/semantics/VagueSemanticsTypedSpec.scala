@@ -34,7 +34,6 @@ import vql.typed.{
   TypeId,
   Value,
 }
-import vql.typed.Extract.*
 import vql.typed.TypeDecl.{DomainType, ValueType}
 
 class VagueSemanticsTypedSpec extends FunSuite:
@@ -531,6 +530,11 @@ class VagueSemanticsTypedSpec extends FunSuite:
         assert(e.availableTypes.contains(TypeId("Asset")))
       case Left(other) => fail(s"Expected DomainNotFoundError, got $other")
       case Right(_)    => fail("Expected Left")
+
+  test("DomainNotFoundError lists the available types sorted by name"):
+    val e = QueryError.DomainNotFoundError(loss, Set(TypeId("Zone"), asset))
+    assertEquals(e.context.get("available"), Some("Asset, Zone"))
+    assertEquals(e.formatted, "No domain found for type 'Loss'. Available types with domains: Asset, Zone")
 
   // ==================== S-1: And/Or/Imp short-circuit ====================
   // Verifies that the right branch of connectives is never dispatched when

@@ -20,7 +20,7 @@ import util.StringUtil.symbolic
  *   - `~` is followed by a space before an operand that begins with a symbolic character.
  *   - The precedence numbers of terms are 1 to 7, where the OCaml uses 14 to 24 in the same order.
  *
- * The first, second and fourth make the round trip hold: `FOLParser.parse(print(f)) == Right(f)`
+ * The second, third and fourth make the round trip hold: `FOLParser.parse(print(f)) == Right(f)`
  * for every `f` that `FOLParser.parse` returns.
  */
 object FOLPrinter:

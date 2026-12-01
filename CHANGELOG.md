@@ -3,7 +3,7 @@
 This project follows early-semver (pre-1.0): breaking changes bump the minor
 version.
 
-## 0.25.0
+## 0.24.0
 
 ### Changed (breaking)
 
@@ -24,14 +24,12 @@ version.
   `VariableText.of`. Before, such a key was accepted and never matched.
 - `ParsedQuery.toString` and `BoundVar.toString` print a name as `Word(x)`
   where they printed `x`.
-- Two texts list their names in alphabetical order, where they followed a
-  set's iteration order: `UnboundVariableError`'s `bound_variables` context
-  entry, and the message of `ValidationProblem.RangeVariablesNotAnswered`.
-
-## 0.24.0
-
-### Changed (breaking)
-
+- Five refusals list their names in alphabetical order, where they followed a
+  set's or a map's iteration order: `UnboundVariableError`'s `bound_variables`
+  context entry, the message of `ValidationProblem.RangeVariablesNotAnswered`,
+  the `UnexpectedFreeVar` errors of `QueryBinder.bindSatisfyingFormula`,
+  `DomainNotFoundError`'s `available` context entry and `formatted` text, and
+  the errors of `TypeCatalog.apply`, sorted by name within each kind.
 - **A number and a quoted literal are different values.** `42` is the number
   42 and `"42"` is the text "42". `logic.Term` gains `Numeral(text)`, and
   `Term.Const` holds quoted text only. A bare `nil` is `Fn("nil", [])`. A
@@ -64,6 +62,16 @@ version.
   or `FOLAtomParser.parse`.
 - `parser.Expr` and `parser.SimpleExprParser`, the arithmetic-expression example
   of `intro.ml`.
+- `Combinators.isEmpty`, `Combinators.headOption` and `Combinators.tokensLabel`.
+  The first two repeat `List`'s own methods. A caller replaces
+  `tokensLabel(ts)` with `ts.map(Combinators.tokenLabel).mkString(" ")`.
+- `FOLSemantics.satisfiable`, `valid`, `isLogicallyValid` and `entails`. Each
+  gave a wrong answer: `satisfiable` answered `true` for every formula with no
+  free variables, and the other three answered from a caught exception on a
+  formula with free variables. `FOLSemantics.holds` decides a formula in a
+  model and stays.
+- `SampleSizeCalculator.power`. Its formula was a simplification that
+  understated the power for small samples, and nothing called it.
 
 ### Added
 

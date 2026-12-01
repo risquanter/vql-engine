@@ -153,15 +153,9 @@ object Combinators:
     else
       throw new ParseFailure(SyntaxFailure.ClosingBracketExpected(TokenKind.of(cbra), Found.of(rest)))
 
-  /** Helper to check if token list is empty */
-  def isEmpty(inp: List[Token]): Boolean = inp.isEmpty
-
-  /** Helper to get head of token list safely */
-  def headOption(inp: List[Token]): Option[Token] = inp.headOption
-
   /**
-   * Render a single [[Token]] back to its surface-syntax string for error messages — preserves the
-   * look of OCaml-original `failwith` strings while stripping ADT noise.
+   * Render a single [[Token]] back to its surface-syntax string for error messages. It has no OCaml
+   * origin.
    */
   def tokenLabel(t: Token): String = t match
     case Token.Word(s)      => s
@@ -175,9 +169,5 @@ object Combinators:
     case Token.RBrace       => "}"
     case Token.Comma        => ","
     case Token.Dot          => "."
-
-  /** Render a token stream back to a space-separated string for error messages. */
-  def tokensLabel(ts: List[Token]): String =
-    ts.map(tokenLabel).mkString(" ")
 
 end Combinators

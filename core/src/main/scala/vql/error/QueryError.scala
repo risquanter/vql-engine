@@ -147,14 +147,17 @@ object QueryError:
     extends QueryError:
     def message = s"No domain found for type '${typeName.value}'"
 
+    /** The names in `availableTypes`, sorted so the text does not follow the set's order. */
+    private def availableText: String = availableTypes.toList.map(_.value).sorted.mkString(", ")
+
     override val context = Map(
       "type"      -> typeName.value,
-      "available" -> availableTypes.map(_.value).mkString(", "),
+      "available" -> availableText,
     )
 
     override def formatted: String =
       s"No domain found for type '${typeName.value}'. " +
-        s"Available types with domains: ${availableTypes.map(_.value).mkString(", ")}"
+        s"Available types with domains: $availableText"
 
   /**
    * Raised during the typed bind phase when a constant or literal token is not found in the

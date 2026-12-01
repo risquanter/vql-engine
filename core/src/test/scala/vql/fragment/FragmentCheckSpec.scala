@@ -205,8 +205,8 @@ class FragmentCheckSpec extends FunSuite:
   test("e2e: a plain predicate application is in Targeting"):
     assertEquals(FragmentCheck.check(parsed("P(x)"), Fragment.Targeting(Set.empty, Set.empty)), Right(()))
 
-  test("e2e: a parsed literal argument is a Const, so it stays in Targeting"):
-    // `5` parses to Term.Const; the atom has no function application
+  test("e2e: a parsed literal argument is a Numeral, so it stays in Targeting"):
+    // `5` parses to Term.Numeral; the atom has no function application
     assertEquals(FragmentCheck.check(parsed("x < 5"), Fragment.Targeting(Set.empty, Set.empty)), Right(()))
 
   test("e2e: a parsed quantifier leaves Targeting"):

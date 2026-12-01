@@ -4,14 +4,16 @@
 **Version this was read at:** 0.24.0. The signatures quoted in §1 are the
 working tree's on 2026-11-30, which holds the last changes of
 `docs/PLAN-printer-round-trip.md`.
-**Target version:** 0.25.0. The public signatures of §4 change type, and each
-is a change a consumer notices (`CLAUDE.md`, "Versioning and release", MINOR).
+**Target version:** 0.24.0, released together with
+`docs/PLAN-printer-round-trip.md`, because 0.24.0 was not published. The
+public signatures of §4 change type, and each is a change a consumer notices
+(`CLAUDE.md`, "Versioning and release", MINOR).
 **Plan code:** `TVN`, the initials of the filename slug `typed-variable-names`.
 Decisions are `TVN-D-<n>`. This plan rules none.
 **Origin:** a ruling of 2026-11-29, given while `docs/PLAN-printer-round-trip.md`
 was being implemented. The question was where typing a variable's name is done.
-The user chose "option B", a plan of its own, which ships after 0.24.0 as its
-own release. The ruling was given on this statement: "`Term.Var` keeps its
+The user chose "option B", a plan of its own. It ships in the same release,
+0.24.0, as `docs/PLAN-printer-round-trip.md`. The ruling was given on this statement: "`Term.Var` keeps its
 `String`, because ADR-007 preserves the ported core, so the binder converts the
 name where it reads a `Term.Var`."
 **Earlier position this plan replaces:** `docs/archive/plans/DONE_PLAN-typed-refusals.md`
@@ -243,12 +245,14 @@ that the order is the same on both platforms (ADR-020 §4). It sorts strings
 today. It will sort by `VariableText.value`, which is the same string, so the
 order of `ConflictingTypes` errors does not move.
 
-### 3.4 Two texts list their names in a fixed order
+### 3.4 Refusals list their names in a fixed order
 
-Two texts in `QueryError.scala` join the names of a `Set` in the set's
-iteration order. A Scala `Set` of more than four elements is a hash set, and
-its iteration order is not the order the names were added in. Both texts will
-join the names sorted by `value`, so neither depends on the set's order
+Five refusals list the names of a `Set` or a `Map` in its iteration order. A
+Scala `Set` or `Map` of more than four elements is a hash collection, and its
+iteration order is not the order the names were added in. That order follows
+the element type's `hashCode`, so it moves when the element type changes, as a
+variable's name does here from `String` to `VariableText`. Each refusal will
+list the names sorted by `value`, so none depends on the collection's order
 (ADR-025, Context).
 
 - `UnboundVariableError.context("bound_variables")`. `boundVariables` becomes
@@ -256,6 +260,12 @@ join the names sorted by `value`, so neither depends on the set's order
 - `ValidationProblem.RangeVariablesNotAnswered.message`. `rangeVariables` is a
   `Set[VariableText]` already. `answerVariables` is a `List` in the query's
   order and is not sorted.
+- `QueryBinder.bindSatisfyingFormula`'s `UnexpectedFreeVar` errors, one per
+  extra free variable.
+- `DomainNotFoundError.context("available")` and `DomainNotFoundError.formatted`.
+- `TypeCatalog.apply`'s errors. Within each kind of declaration the
+  `UnknownType` errors come sorted by the declared name, and the
+  `NameCollision` errors come last, sorted by symbol.
 
 One example. A range with the free variables `e`, `d`, `c`, `b`, `a` and no
 answer variables is refused. The sentence will read "Range variables a,b,c,d,e
@@ -273,9 +283,9 @@ appear in the hash set's order.
   `VariableText.of`. Before, such a key was accepted and never matched.
 - `ParsedQuery.toString` and `BoundVar.toString` print a name as `Word(x)`
   where they printed `x`.
-- The two texts of §3.4 list their names in alphabetical order.
-- Nothing else in behaviour changes. Every `Left` the binder and the evaluator
-  return holds the same values as before.
+- The five refusals of §3.4 list their names in alphabetical order.
+- Nothing else in behaviour changes. Every other `Left` the binder and the
+  evaluator return holds the same values, in the same order, as before.
 
 ---
 
@@ -505,7 +515,7 @@ API.
 | ADR-022 | yes | compliant | §2's bounded text types now hold the name outside refusals too. No refusal is added and no text type is widened. |
 | ADR-023 | yes | compliant | `vql.error` still imports only `vql.id` and the foundation. No `TypeCheckError` case is reshaped. |
 | ADR-024 | yes | compliant | No grammar construct and no recursion is added. `NestingBound` is untouched. |
-| ADR-025 | yes | compliant | The truth-value logic and the declared-order walks are untouched. §3.4 removes two dependences on a set's order. |
+| ADR-025 | yes | compliant | The truth-value logic and the declared-order walks are untouched. §3.4 removes five dependences on a collection's order. |
 | ADR-026 | no | compliant | No literal path changes. |
 
 ADR-016 is Proposed and is not validated against. ADR-019 and ADR-021 are
@@ -521,7 +531,7 @@ ADR-004 × ADR-023 (no `vql.typed` import in `vql.error`).
 - *ADR-022 §2, §3 and register's ADR-035 §5.* In the repository `register`,
   `docs/dev/decision-records/ADR-035-error-leakage-prevention.md` says of a
   defect's reason: "It never names `UnboundVariableError`'s bound variables,
-  which hold caller text of any kind." After 0.25.0 they hold `VariableText`
+  which hold caller text of any kind." After 0.24.0 they hold `VariableText`
   values. That sentence becomes wrong, and it is register's to amend.
 - *ADR-001, ADR-015 and register's ADR-028 §1–§2, §4.* The row applies by
   subject, because `evaluateTyped`'s signature changes. No passage of ADR-028
@@ -619,9 +629,10 @@ from an unrelated cause would pass the test.
   `answerTuple = Map(VariableText.of("y") -> value)`, returns its output. The
   same query with an empty tuple returns `MissingAnswerValue(VariableText.of("y"))`.
 - `VagueSemanticsTypedSpec`: a hand-built `BoundQuery` whose scope reads a
-  variable that nothing binds returns `UnboundVariableError` with
-  `boundVariables == Set(VariableText.of("x"))`, and its
-  `context("bound_variables")` lists two names in alphabetical order.
+  variable that nothing binds, under the bound names `z` and `x`, returns
+  `UnboundVariableError` with
+  `boundVariables == Set(VariableText.of("z"), VariableText.of("x"))`, and its
+  `context("bound_variables")` is `"x, z"`.
 - `SatisfyingSetSpec`: `satisfyingSet(phi, VariableText.of("x"), folModel)`
   returns the set it returns today.
 
@@ -650,14 +661,15 @@ sbt test                                                                      # 
   `BoundVar (name, sort)` with no type.
 - Scaladoc: `ParsedQuery` (§4.1), `BoundVar` (§4.3),
   `QueryBinder.bindSatisfyingFormula` (§4.4) and `UnboundVariableError` (§4.6).
-- `CHANGELOG.md`, a new section 0.25.0, "Changed (breaking)": the public
+- `CHANGELOG.md`, the section 0.24.0, "Changed (breaking)": the public
   signatures listed in §3.5, the removed `require`s, the answer-tuple key that
-  now throws, the changed `toString`, and the two texts of §3.4.
+  now throws, the changed `toString`, and the five refusals of §3.4.
 
 **What register must do.** On approval this is written once into the
 repository `register`, as a new entry of `docs/dev/TODO.md`:
 
-- `build.sbt` line 40: `vqlEngineVersion` to `"0.25.0"`.
+- `build.sbt` line 40: `vqlEngineVersion` to `"0.24.0"`, the same bump as the
+  entry for `docs/PLAN-printer-round-trip.md`.
 - `modules/common/.../http/requests/QueryRequest.scala` line 48:
   `parsed.answerVars` holds `VariableText` values, and `answerVariable` takes a
   `String`.
@@ -705,4 +717,5 @@ Not edited: every file in ADR-007's scope tables, and
    and the commands of §7.2. Then the register entry of §8.
 3. **Release.** The user runs the version change and `docs/RELEASE.md`. The
    version change is
-   `sed -i 's/^ThisBuild \/ version      := .*/ThisBuild \/ version      := "0.25.0"/' build.sbt`.
+   `sed -i 's/^ThisBuild \/ version      := .*/ThisBuild \/ version      := "0.24.0"/' build.sbt`.
+   The release is the one of `docs/PLAN-printer-round-trip.md`.

@@ -38,7 +38,8 @@ object QueryBinder:
    * The formula is bound from an empty environment; the result is valid only when its free
    * variables are exactly `variable`, and that variable's inferred sort is a domain type. Failure
    * modes, in order: the variable is absent from the formula ([[TypeCheckError.UnconstrainedVar]]);
-   * some other free variable appears ([[TypeCheckError.UnexpectedFreeVar]]); the inferred sort is a
+   * some other free variable appears ([[TypeCheckError.UnexpectedFreeVar]], one per variable, sorted
+   * by name); the inferred sort is a
    * value type ([[TypeCheckError.TypeNotQuantifiable]]).
    */
   def bindSatisfyingFormula(
@@ -50,7 +51,7 @@ object QueryBinder:
       result <- bindFormula(formula, Map.empty, catalog)
       (bound, env) = result
       sort <- env.get(variable).toRight(List(TypeCheckError.UnconstrainedVar(variable)))
-      _    <- (env.keySet - variable).toList match
+      _    <- (env.keySet - variable).toList.sortBy(_.value) match
         case Nil    => Right(())
         case extras => Left(extras.map(TypeCheckError.UnexpectedFreeVar.apply))
       _    <- Either.cond(catalog.domainTypes.contains(sort), (), List(TypeCheckError.TypeNotQuantifiable(sort)))

@@ -112,14 +112,4 @@ class CombinatorsSpec extends FunSuite:
     assertEquals(simple, (5, List(w("x"))))
   }
 
-  test("isEmpty helper") {
-    assert(isEmpty(List()))
-    assert(!isEmpty(List(w("x"))))
-  }
-
-  test("headOption helper") {
-    assertEquals(headOption(List(w("x"), w("y"))), Some(w("x")))
-    assertEquals(headOption(List()), None)
-  }
-
 end CombinatorsSpec

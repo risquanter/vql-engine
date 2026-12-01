@@ -487,6 +487,10 @@ end quantifiersDemo
  *
  * This is the foundation of logical reasoning: what conclusions follow from
  * our premises?
+ *
+ * The demo checks one model: the premises hold in it, and so does the
+ * conclusion. `FOLSemantics.holds` decides truth in one model. It does not
+ * decide entailment, which ranges over every model.
  */
 def entailmentDemo(): Unit =
   println("SECTION 7: Entailment (Logical Consequence)")
@@ -549,17 +553,10 @@ def entailmentDemo(): Unit =
   println(s"  Conclusion holds? ${FOLSemantics.holds(conclusion, model, Valuation(Map.empty))}")
   println()
 
-  // The entailment function checks if conclusion holds in ALL models where premises hold
-  val premises = List(premise1, premise2)
-  println(s"Do premises entail conclusion? ${FOLSemantics.entails(premises, conclusion, model)}")
-  println()
-
-  // Invalid entailment: trying to conclude something not implied
-  val invalidConclusion = Formula.Atom(FOL("human", List(Term.mkConst("fido"))))
-  println("Testing invalid entailment:")
-  println(
-    s"  Can we conclude human(fido)? ${FOLSemantics.entails(premises, invalidConclusion, model)}"
-  )
+  // A sentence the premises do not imply is false in this model
+  val notImplied = Formula.Atom(FOL("human", List(Term.mkConst("fido"))))
+  println("A sentence the premises do not imply:")
+  println(s"  human(fido) holds? ${FOLSemantics.holds(notImplied, model, Valuation(Map.empty))}")
   println(s"  (No, because fido is not stated to be human)")
   println()
 

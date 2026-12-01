@@ -460,8 +460,8 @@ class FOLPrinterSpec extends FunSuite:
   }
 
   test("a formula at both nesting limits prints and parses back") {
-    // 253 negations and the header's three operators make 256; the formula's `(`, `p(` and 62 `f(`s make 64
-    val source = "~ " * 253 + "p(" + "f(" * 62 + "x" + ")" * 62 + ")"
+    // 256 negations are 256 operators, and `p(` with 63 `f(`s nests 64 parentheses: both of ADR-024's limits
+    val source = "~ " * 256 + "p(" + "f(" * 63 + "x" + ")" * 63 + ")"
     val parsed = parseOk(source)
     assertEquals(FOLParser.parse(printFormula(parsed)), Right(parsed))
   }

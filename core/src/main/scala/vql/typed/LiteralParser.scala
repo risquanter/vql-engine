@@ -10,8 +10,8 @@ import vql.error.LiteralKind
  * carriers and register them in `TypeCatalog.literalValidators` (ADR-015 §1).
  *
  * The library-internal adapter that widens `LiteralParser[A].parse: String => Either[String, A]` to
- * the catalog's `String => Option[Any]` shape is the **only** sanctioned cast site on the injection
- * side (ADR-015 § Code Smells).
+ * the `String => Option[Any]` of the catalog's `LiteralValidator` is the **only** sanctioned cast site
+ * on the injection side (ADR-015 § Code Smells).
  */
 trait LiteralParser[A]:
   /** The kind of literal this parser reads (ADR-026). */

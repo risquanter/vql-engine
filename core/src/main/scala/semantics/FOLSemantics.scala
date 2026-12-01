@@ -22,7 +22,7 @@ import logic.{FOL, Formula, Term}
  * `FOLSemantics.evalTerm` and `FOLSemantics.holds` port `termval` and `holds` from fol.ml. The
  * OCaml passes a model as the triple `(domain,func,pred)` and a valuation as a finite partial
  * function. `Domain`, `Interpretation`, `Valuation` and `Model` name those parts and have no OCaml
- * origin, and neither have the validity functions and the example models below `holds`.
+ * origin, and neither have the example models below `holds`.
  */
 
 /**
@@ -307,89 +307,6 @@ object FOLSemantics:
 
   end holds
 
-  // ==================== Validity and Satisfiability ====================
-
-  /**
-   * Check if a formula is satisfiable in a model
-   *
-   * φ is satisfiable in M if there exists a valuation v such that M,v ⊨ φ
-   *
-   * For closed formulas (no free variables), this is just holds(φ, M, ∅)
-   */
-  def satisfiable[D](formula: Formula[FOL], model: Model[D]): Boolean =
-    // For closed formulas, valuation doesn't matter
-    try
-      holds(formula, model, Valuation(Map.empty))
-      true
-    catch
-      case _: Exception =>
-        // If we have free variables, try to find a satisfying valuation
-        // This is a simplified check - real implementation would enumerate valuations
-        false
-
-  /**
-   * Check if a formula is valid in a model
-   *
-   * φ is valid in M (written M ⊨ φ) if M,v ⊨ φ for ALL valuations v
-   *
-   * For closed formulas, this equals satisfiability. For open formulas, we'd need to check all
-   * possible valuations.
-   */
-  def valid[D](formula: Formula[FOL], model: Model[D]): Boolean =
-    // For closed formulas, check with empty valuation
-    // For open formulas, this is a simplified check
-    try holds(formula, model, Valuation(Map.empty))
-    catch case _: Exception => false
-
-  /**
-   * Check if formula is logically valid (true in all models)
-   *
-   * ⊨ φ means φ is true in EVERY model
-   *
-   * Note: This is undecidable in general for FOL! This method can only check specific models.
-   */
-  def isLogicallyValid(formula: Formula[FOL], models: List[Model[?]]): Boolean =
-    models.forall(model => valid(formula, model))
-
-  // ==================== Semantic Entailment ====================
-
-  /**
-   * Check if premises semantically entail conclusion
-   *
-   * Γ ⊨ φ means: in every model where all of Γ are true, φ is also true
-   *
-   * Equivalently: Γ ⊨ φ iff Γ ∪ {¬φ} is unsatisfiable
-   *
-   * @param premises
-   *   Set of formulas (assumptions)
-   * @param conclusion
-   *   Formula to check
-   * @param model
-   *   Model to check in
-   * @return
-   *   true if entailment holds in this model
-   */
-  def entails[D](
-    premises: List[Formula[FOL]],
-    conclusion: Formula[FOL],
-    model: Model[D],
-  ): Boolean =
-    // Check if: whenever all premises are true, conclusion is also true
-    val valuation = Valuation[D](Map.empty)
-
-    // If any premise is false, entailment holds vacuously
-    val allPremisesHold = premises.forall(p =>
-      try holds(p, model, valuation)
-      catch case _: Exception => true // Ignore free variable issues
-    )
-
-    if !allPremisesHold then true // Vacuously true
-    else
-      try holds(conclusion, model, valuation)
-      catch case _: Exception => false
-
-  end entails
-
   // ==================== Convenience Constructors ====================
 
   /**
@@ -487,11 +404,9 @@ object FOLSemantics:
 
     // Use withFunctionFallback for dynamic numeric constant resolution
     val numericFallback: String => Option[List[Int] => Int] = name =>
-      if name.forall(_.isDigit) || (name.startsWith("-") && name.tail.nonEmpty && name.tail.forall(
-          _.isDigit
-        ))
-      then Some(_ => name.toInt)
-      else None
+      Option.when(
+        name.forall(_.isDigit) || (name.startsWith("-") && name.tail.nonEmpty && name.tail.forall(_.isDigit))
+      )(_ => name.toInt)
 
     val dynamicInterp = Interpretation[Int](
       domain,

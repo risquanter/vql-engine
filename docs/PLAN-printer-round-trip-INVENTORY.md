@@ -49,3 +49,5 @@ Only the user writes this file, through `.claude/bin/approve-inventory`.
 - core/src/main/scala/parser/FormulaParser.scala
 - core/src/main/scala/parser/FOLAtomParser.scala
 - core/src/main/scala/printer/PrinterUtil.scala
+- core/src/main/scala/vql/quantifier/VagueQuantifier.scala
+- core/src/main/scala/vql/sampling/SampleSizeCalculator.scala

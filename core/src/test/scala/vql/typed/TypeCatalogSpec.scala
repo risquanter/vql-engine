@@ -93,6 +93,29 @@ class TypeCatalogSpec extends FunSuite:
     assert(result.isLeft)
     assert(result.left.exists(_.contains(TypeCatalogError.NameCollision(SymbolName("foo")))))
 
+  test("errors of one kind come sorted by name"):
+    val asset = TypeId("Asset")
+
+    val result = TypeCatalog(
+      types = Set(DomainType(asset)),
+      constants = Map(LiteralText("zeta") -> TypeId("Zed"), LiteralText("alpha") -> TypeId("Ayy")),
+      functions = Map(
+        SymbolName("zz") -> FunctionSig(List(asset), asset),
+        SymbolName("aa") -> FunctionSig(List(asset), asset),
+      ),
+      predicates = Map(SymbolName("zz") -> PredicateSig(List(asset)), SymbolName("aa") -> PredicateSig(List(asset))),
+    )
+
+    assertEquals(
+      result.left.toOption,
+      Some(List(
+        TypeCatalogError.UnknownType(TypeId("Ayy"), DeclarationSite.Constant(LiteralText("alpha"))),
+        TypeCatalogError.UnknownType(TypeId("Zed"), DeclarationSite.Constant(LiteralText("zeta"))),
+        TypeCatalogError.NameCollision(SymbolName("aa")),
+        TypeCatalogError.NameCollision(SymbolName("zz")),
+      )),
+    )
+
   // Validators may produce any consumer carrier (ADR-015 §4); e.g. parse
   // Long literals into Long carriers.
   test("validator returning Some(parsedValue: Any) is accepted"):

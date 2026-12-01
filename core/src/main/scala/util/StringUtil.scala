@@ -84,16 +84,16 @@ object StringUtil:
     s.nonEmpty && forall(numeric, explode(s))
 
   /**
-   * Check if string is a decimal literal of the form `digits.digits` (e.g. `"0.05"`, `"3.14"`).
+   * Check if string is a decimal literal of the form `digits.digits` (e.g. `"0.05"`, `"3.14"`). It
+   * has no OCaml origin.
    *
-   * Shared by [[parser.TermParser]] and [[vql.parser.VagueQueryParser]] to avoid regex duplication.
    * The single-backslash form `\d` is required — raw strings with `\\d` do not match the regex `\d`
    * character class.
    */
   def isDecimalLiteral(s: String): Boolean =
     s.nonEmpty && s.matches("""\d+\.\d+""")
 
-  /** Digits, or digits `.` digits: the text of a numeral. */
+  /** Digits, or digits `.` digits: the text of a numeral. It has no OCaml origin. */
   def isNumeral(s: String): Boolean =
     isNumeric(s) || isDecimalLiteral(s)
 

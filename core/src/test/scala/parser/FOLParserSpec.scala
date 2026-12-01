@@ -1,7 +1,7 @@
 package parser
 
 import lexer.{GrammarSymbol, LexFailure, TokenKind, WordText}
-import logic.{FOL, Formula, Term}
+import logic.{FOL, Formula}
 import logic.Formula.*
 import logic.Term.*
 import munit.FunSuite

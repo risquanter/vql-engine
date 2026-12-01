@@ -233,7 +233,8 @@ takes text:
 `Lexer.lexWithDecimals` runs `Lexer.lex` and then joins each `digits`, `.`,
 `digits` triple into one `Token.Word`. `FOLParser.parse` and
 `VagueQueryParser.parse` both lex through it. `mergeDecimalTokens` moves from
-`VagueQueryParser` into `Lexer` unchanged. `Lexer.lex` itself is unchanged.
+`VagueQueryParser` into `Lexer` and joins the same triples. `Lexer.lex` itself
+is unchanged.
 No production entry lexes with it alone (§4.18).
 
 One input changes meaning under `FOLParser`. A quantified variable named with
@@ -372,8 +373,9 @@ def lexWithDecimals(inp: List[Char]): List[Token]
 private def mergeDecimalTokens(tokens: List[Token]): List[Token]
 ```
 
-`mergeDecimalTokens` moves from `VagueQueryParser`, where it is `private`,
-with its body and scaladoc unchanged. Family: `Lexer`'s entries, `lex` and
+`mergeDecimalTokens` moves from `VagueQueryParser`, where it is `private`. Its
+digit test reads `StringUtil.isNumeric`, and its scaladoc states that it has no
+OCaml origin (ADR-007 C11). Family: `Lexer`'s entries, `lex` and
 `lexString`. Keep: no entry joins decimals today.
 
 ### 4.3 `core/src/main/scala/lexer/TokenKind.scala`
@@ -607,12 +609,12 @@ A consumer's own `LiteralParser` instance meets `kind` as a compile error.
  *
  * {{{
  * // Loss takes numerals
- * bindLiteral("5000000", LiteralKind.Text, loss, env, catalog)
+ * bindLiteral(LiteralText("5000000"), LiteralKind.Text, loss, env, catalog)
  * // Left(List(LiteralKindMismatch(loss, LiteralKind.Numeral, LiteralText("5000000"))))
  * }}}
  */
 private def bindLiteral(
-  text: String,
+  text: LiteralText,
   written: LiteralKind,
   expected: TypeId,
   env: Env,
@@ -621,14 +623,17 @@ private def bindLiteral(
 
 // in bindTermExpected:
 case Term.Const(name) =>
-  catalog.constants.get(name) match
-    case Some(actual) if actual == expected => Right((BoundTerm.ConstRef(name, expected), env))
-    case Some(actual)                       => Left(List(TypeCheckError.TypeMismatch(expected, actual, MismatchSite.Constant(LiteralText(name)))))
-    case None                               => bindLiteral(name, LiteralKind.Text, expected, env, catalog)
+  val text = LiteralText(name)
+  catalog.constants.get(text) match
+    case Some(actual) if actual == expected => Right((BoundTerm.ConstRef(text, expected), env))
+    case Some(actual)                       => Left(List(TypeCheckError.TypeMismatch(expected, actual, MismatchSite.Constant(text))))
+    case None                               => bindLiteral(text, LiteralKind.Text, expected, env, catalog)
 
 case Term.Numeral(text) =>
-  bindLiteral(text, LiteralKind.Numeral, expected, env, catalog)
+  bindLiteral(LiteralText(text), LiteralKind.Numeral, expected, env, catalog)
 ```
+
+`text` is a `LiteralText` because `LiteralRef.sourceText` holds one (§4.17).
 
 `bindLiteral` is a sequential point. It binds one term and threads `env`
 unchanged, so ADR-020's accumulation sites are unchanged. `BoundTerm` is
@@ -671,6 +676,12 @@ object SymbolText:
 private val termInfixOps: Set[String]     = SymbolText.functionOperators.map(_.text)
 private val formulaInfixRels: Set[String] = SymbolText.predicateOperators.map(_.text)
 ```
+
+`FOLAtomParser`'s `relOps` reads `SymbolText.predicateOperators` too, so the
+atom parser and the printer name the same relations. `VagueQueryParser`'s
+`parseInteger` tests its digits with `StringUtil.isNumeric`, the test the
+lexer's numerals pass, in place of `_.isDigit`. The two differ only on
+Unicode digits, which the lexer never puts in a `Word`.
 
 **A named constant's name is a `LiteralText`** in every holder. The runtime
 model still receives it as a `String` carrier.
@@ -926,11 +937,12 @@ Every test below is under `core/src/test`, so it runs on the JVM and on Node.
   working this plan, fixed inside it (CLAUDE.md, "A defect found while working
   an approved plan").
 - **`FOLPrinterSpec`, "a formula at both nesting limits prints and parses
-  back".** The source is `NestingBoundStackSpec`'s `scope`:
-  `"~ " * 253 + "p(" + "f(" * 62 + "x" + ")" * 62 + ")"`, at 256 operators and
-  64 parentheses, ADR-024's two limits. It asserts the law on it, on the JVM
-  and on Node. Today it fails, because the 253 negations print as one run of
-  `~`.
+  back".** The source is the standalone formula `FragmentCheckSpec` uses:
+  `"~ " * 256 + "p(" + "f(" * 63 + "x" + ")" * 63 + ")"`, at 256 operators and
+  64 parentheses, ADR-024's two limits. `NestingBoundStackSpec`'s `scope` is
+  three operators and one parenthesis short, because a query header wraps it.
+  The test asserts the law on the formula, on the JVM and on Node. A printer
+  that prints the negations as one run of `~` fails it.
 - **End to end, in `VagueSemanticsTypedSpec`,** through parse, bind and
   evaluate, as `docs/WORKING-INSTRUCTIONS.md` requires for the new public
   `LiteralValidator`: a catalog with a numeral sort `Loss` and a text sort
@@ -996,8 +1008,13 @@ Outside the gated region, listed so the scope is complete: `CHANGELOG.md`,
 `docs/VagueQuantifiers.md`, `docs/Architecture.md`, `docs/ADR-026.md` (new),
 `docs/ADR-001.md`, `docs/ADR-002.md`, `docs/ADR-007.md`, `docs/ADR-015.md`,
 `docs/ADR-018.md`, `docs/ADR-024.md`,
-`.claude/skills/vql-adr-constraints/SKILL.md`. `PrinterUtil.scala` does not
-change: `printBinaryInfix` already takes the associativity as a parameter.
+`.claude/skills/vql-adr-constraints/SKILL.md`. Three other documents
+quote `ConstRef`, `LiteralRef`, `DeclarationSite.Constant` or
+`constants` and now write the `LiteralText` of §4.17:
+`docs/ADR-016-carrier-witness-on-symmetric-value-typeclasses.md`,
+`docs/PLAN-catalog-errors-in-vql-error.md` and
+`docs/PLAN-node-returning-functions.md`. `PrinterUtil.scala` keeps every
+signature: `printBinaryInfix` already takes the associativity as a parameter.
 
 ---
 

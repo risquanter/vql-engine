@@ -57,7 +57,8 @@ object TypeCatalog:
 
   /**
    * Validate and construct. Returns Left if any type reference is undeclared or any symbol name
-   * collides between functions and predicates.
+   * collides between functions and predicates. The errors come by kind of declaration, each kind
+   * sorted by name, and the name collisions last.
    *
    * @param types
    *   The type declarations. Use [[DomainType]] for types that can be quantified over and
@@ -108,12 +109,12 @@ object TypeCatalog:
     val typeIds      = types.map(_.typeId)
     val unknownTypes = List.newBuilder[TypeCatalogError]
 
-    constants.foreach { (key, s) =>
+    constants.toList.sortBy(_._1.value).foreach { (key, s) =>
       if !typeIds.contains(s) then
         unknownTypes += TypeCatalogError.UnknownType(s, DeclarationSite.Constant(key))
     }
 
-    functions.foreach { (sym, sig) =>
+    functions.toList.sortBy(_._1.value).foreach { (sym, sig) =>
       sig.params.zipWithIndex.foreach { (s, i) =>
         if !typeIds.contains(s) then
           unknownTypes += TypeCatalogError.UnknownType(
@@ -128,7 +129,7 @@ object TypeCatalog:
         )
     }
 
-    predicates.foreach { (sym, sig) =>
+    predicates.toList.sortBy(_._1.value).foreach { (sym, sig) =>
       sig.params.zipWithIndex.foreach { (s, i) =>
         if !typeIds.contains(s) then
           unknownTypes += TypeCatalogError.UnknownType(
@@ -138,7 +139,7 @@ object TypeCatalog:
       }
     }
 
-    literalValidators.keys.foreach { s =>
+    literalValidators.keys.toList.sortBy(_.value).foreach { s =>
       if !typeIds.contains(s) then
         unknownTypes += TypeCatalogError.UnknownType(s, DeclarationSite.LiteralValidator)
     }
@@ -147,6 +148,7 @@ object TypeCatalog:
       functions.keySet
         .intersect(predicates.keySet)
         .toList
+        .sortBy(_.value)
         .map(TypeCatalogError.NameCollision(_))
 
     unknownTypes.result() ++ collisions

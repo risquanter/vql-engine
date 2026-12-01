@@ -161,14 +161,15 @@ object Lexer:
 
   end lex
 
-  /** Convenience function: lex from string directly */
+  /** [[lex]] over a string's characters. It has no OCaml origin. */
   def lexString(s: String): List[Token] =
     lex(explode(s))
 
   /**
    * [[lex]], then each `digits`, `.`, `digits` triple joined into one `Token.Word`. Both parser
    * boundaries lex through it, so a decimal is written without quotes under either (ADR-026). The
-   * body is iterative, so the stack use is constant in the number of tokens (ADR-024).
+   * body is iterative, so the stack use is constant in the number of tokens (ADR-024). It has no
+   * OCaml origin.
    *
    * {{{
    * lexWithDecimals(explode("p(0.05)"))  // List(Word("p"), LParen, Word("0.05"), RParen)

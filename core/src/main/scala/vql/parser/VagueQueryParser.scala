@@ -79,7 +79,7 @@ object VagueQueryParser:
 
   // ── Combinators ─────────────────────────────────────────────────────
   // Each is List[Token] => (A, List[Token]) — the ParseResult pattern.
-  // Throws QueryException on error, like FOLAtomParser.
+  // Throws QueryException on error.
 
   /**
    * Parse vague query from tokens — combinator style. Runs no nesting bound. A caller holding tokens

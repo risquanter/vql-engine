@@ -32,22 +32,34 @@ enum Term:
 
 object Term:
 
-  /** A variable. Throws `IllegalArgumentException` for a name no query text can produce. */
+  /**
+   * A variable. Throws `IllegalArgumentException` for a name no query text can produce. It has no
+   * OCaml origin: `fol.ml` applies the constructor `Var` directly.
+   */
   def mkVar(name: String): Term =
     require(VariableText.admits(name), "A variable name must be a word or a decimal")
     Var(name)
 
-  /** A function application. Throws `IllegalArgumentException` for a name no query text can produce. */
+  /**
+   * A function application. Throws `IllegalArgumentException` for a name no query text can produce.
+   * It has no OCaml origin: `fol.ml` applies the constructor `Fn` directly.
+   */
   def mkFn(name: String, args: List[Term]): Term =
     require(SymbolText.admitsFunction(name), "A function name must be a word, a decimal or a term operator")
     Fn(name, args)
 
-  /** A constant. Throws `IllegalArgumentException` for text outside the literal alphabet. */
+  /**
+   * A constant. Throws `IllegalArgumentException` for text outside the literal alphabet. It has no
+   * OCaml origin.
+   */
   def mkConst(name: String): Term =
     require(LiteralText.admits(name), "A constant must stay within the literal alphabet")
     Const(name)
 
-  /** A numeral. Throws `IllegalArgumentException` unless `StringUtil.isNumeral(text)`. */
+  /**
+   * A numeral. Throws `IllegalArgumentException` unless `StringUtil.isNumeral(text)`. It has no
+   * OCaml origin.
+   */
   def mkNumeral(text: String): Term =
     require(StringUtil.isNumeral(text), "A numeral is digits, or digits.digits")
     Numeral(text)
