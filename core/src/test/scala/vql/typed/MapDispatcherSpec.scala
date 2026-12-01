@@ -238,6 +238,24 @@ class MapDispatcherSpec extends FunSuite:
       case _                                                   => false
     })
 
+  test("validateAgainst lists the missing symbols and domains of each kind sorted by name"):
+    val zed     = TypeId("Zed")
+    val ayy     = TypeId("Ayy")
+    val catalog = TypeCatalog.unsafe(
+      types = Set(DomainType(tAsset), DomainType(zed), DomainType(ayy)),
+      predicates = Map(SymbolName("zz") -> PredicateSig(List(tAsset)), SymbolName("aa") -> PredicateSig(List(tAsset))),
+    )
+    val model   = RuntimeModel(domains = Map(tAsset -> OrderedDomain.of(List("A"))), dispatcher = MapDispatcher(predicates = Map.empty, functions = Map.empty))
+    assertEquals(
+      model.validateAgainst(catalog).left.toOption,
+      Some(List(
+        RuntimeModelError.MissingPredicateImplementation(SymbolName("aa")),
+        RuntimeModelError.MissingPredicateImplementation(SymbolName("zz")),
+        RuntimeModelError.MissingDomainForType(ayy),
+        RuntimeModelError.MissingDomainForType(zed),
+      )),
+    )
+
   test(
     "validateAgainst returns MissingFunctionImplementation when function absent from MapDispatcher"
   ):

@@ -58,21 +58,29 @@ case class RuntimeModel(
   private[typed] val elements: Map[TypeId, Vector[Value]] =
     domains.map((sort, domain) => sort -> domain.carriers.map(Value(sort, _)))
 
+  /**
+   * This model, or every catalog symbol the dispatcher does not implement and every domain sort
+   * with no domain. The errors come by kind: functions, then predicates, then domains, each kind
+   * sorted by name, so the list does not follow a set's order.
+   */
   def validateAgainst(catalog: TypeCatalog): Either[List[RuntimeModelError], RuntimeModel] =
     val missingFns     = catalog.functions.keySet
       .diff(dispatcher.functionSymbols)
       .toList
+      .sortBy(_.value)
       .map(RuntimeModelError.MissingFunctionImplementation(_))
     val missingPreds   = catalog.predicates.keySet
       .diff(dispatcher.predicateSymbols)
       .toList
+      .sortBy(_.value)
       .map(RuntimeModelError.MissingPredicateImplementation(_))
     val missingDomains = catalog.domainTypes
       .diff(domains.keySet)
       .toList
+      .sortBy(_.value)
       .map(RuntimeModelError.MissingDomainForType(_))
     val errors         = missingFns ++ missingPreds ++ missingDomains
-    if errors.isEmpty then Right(this) else Left(errors)
+    Either.cond(errors.isEmpty, this, errors)
 
   end validateAgainst
 
