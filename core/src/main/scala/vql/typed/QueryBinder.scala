@@ -261,7 +261,7 @@ object QueryBinder:
         validator
           .parse(text.value)
           .map(raw => (BoundTerm.LiteralRef(text, expected, raw), env))
-          .toRight(List(TypeCheckError.UnparseableConstant(text, expected, text)))
+          .toRight(List(TypeCheckError.UnparseableConstant(expected, text)))
 
   /**
    * Both sides already type-checked; a key is judged against the same `(left, right)` pair, so

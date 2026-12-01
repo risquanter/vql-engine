@@ -54,6 +54,13 @@ version.
 - **`Combinators.parseGinfix` takes two type parameters**, `[A, B]`: the
   operand and the result, as `formulas.ml`'s `parse_ginfix` does.
   `parseLeftInfix`, `parseRightInfix` and `parseList` are unchanged.
+- **`TypeCheckError.UnparseableConstant` is `(sort, sourceText)`.** Its `name`
+  field always held the same text as `sourceText` and is removed. A consumer's
+  match on the case drops one argument.
+- Under `FOLParser.parse`, a quantified variable named by digits followed by a
+  body that begins with digits, such as `forall 1. 2 = y`, now lexes `1. 2` as
+  the one numeral `1.2` and is refused. `VagueQueryParser.parse` already read it
+  so.
 
 ### Removed (breaking)
 
@@ -89,6 +96,9 @@ version.
   formula. A constant prints between quotes, a function with no arguments
   prints `f()`, subtraction and division print with the parser's precedence,
   and `~` is separated by a space from an operand that begins with a symbol.
+  A quantifier whose last variable is named by digits brackets a body that
+  begins with a digit, so `forall 1. (0.5 = x)` no longer reads back as
+  `forall 1.0. 5 = x`.
 
 ## 0.23.0
 

@@ -240,6 +240,7 @@ No production entry lexes with it alone (§4.18).
 One input changes meaning under `FOLParser`. A quantified variable named with
 digits, followed by a body that begins with digits, such as `forall 1. 2 = y`,
 now lexes `1.2` as one word, as it already does under `VagueQueryParser`.
+The printer never writes that text for a formula the parser returned (§3.6).
 
 ### 3.2 The tree keeps how a literal was written
 
@@ -319,6 +320,14 @@ line.
 Run on the failing case: `Not(Not(Atom(p)))`. The inner negation prints `~p`,
 whose first character `~` is symbolic, so the outer one prints `~ ~p`. That
 lexes as `~`, `~`, `p` and parses back to the same formula.
+
+The decimal join of §3.1 needs the same treatment at a quantifier.
+`printQuantifier` brackets the body when the last variable is named by digits
+and the body's text begins with a digit. Every other quantifier prints as it
+does today. Run on the failing case: `forall 1. (0.5 = x)` printed without the
+bracket is `forall 1. 0.5 = x`, which lexes `1. 0` as the numeral `1.0` and
+parses back as a different formula. With the bracket it prints
+`forall 1. (0.5 = x)` and parses back to the same formula.
 
 ### 3.7 The law
 
@@ -540,9 +549,9 @@ Family for `LiteralKind`: the helper enums of `vql/error/TypeCheckError.scala`,
 whose member `enum SymbolKind: case Predicate; case Function` has the same
 shape. Keep: `TokenKind` classifies a token and carries its text, and no
 existing set names how a literal is written. Family for `LiteralKindMismatch`:
-`TypeCheckError`, nearest `UnparseableConstant(name: LiteralText, sort:
-TypeId, sourceText: LiteralText)`. Keep: that case means the validator ran
-and refused the text, and this one means it never ran. `vql.error` imports
+`TypeCheckError`, nearest `UnparseableConstant(sort: TypeId, sourceText:
+LiteralText)`. Keep: that case means the validator ran and refused the text,
+and this one means it never ran. `vql.error` imports
 nothing new (ADR-023 §4).
 
 ### 4.13 `core/src/main/scala/vql/typed/TypeCatalog.scala`

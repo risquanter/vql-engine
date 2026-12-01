@@ -295,7 +295,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
     assertEquals(e.messages, List("cannot parse '0.5' as Loss"))
 
   test("AC-6: a bind error's message is derived from its fields"):
-    val d: TypeCheckError = TypeCheckError.UnparseableConstant(LiteralText("n"), TypeId("Loss"), LiteralText("n"))
+    val d: TypeCheckError = TypeCheckError.UnparseableConstant(TypeId("Loss"), LiteralText("n"))
     assertEquals(d.message, "cannot parse 'n' as Loss")
 
   // ==================== Binder error accumulation (ADR-020) ====================

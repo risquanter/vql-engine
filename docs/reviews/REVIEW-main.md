@@ -438,3 +438,111 @@ escalated:
   FOLAtomParser.scala:25, VagueQueryParser.scala:224 (code the plan does not
     specify) → complex
 ```
+
+```
+COVERAGE  tier=complex  scope=the routine tier's four complex escalations, plus
+          the files of commit 8d318e2, which holds the post-routine fixes (File
+          scope source 1, named by the user; the working tree holds no diff)
+read-in-full:
+  docs/PLAN-printer-round-trip.md, docs/PLAN-typed-variable-names.md, both
+    inventories, docs/reviews/REVIEW-main.md (the routine entry)
+  docs/ADR-{001,002,003,004,006,007,012,014,015,017,018,020,022,023,024,025,026}.md
+  docs/TODOS.md, docs/TECHNICAL-DEBT.md, CHANGELOG.md (0.24.0 section)
+  core/src/main/scala/util/StringUtil.scala
+  core/src/main/scala/lexer/{Lexer,Token,TokenKind,TokenText}.scala
+  core/src/main/scala/logic/{Term,FOL,Formula,FOLUtil}.scala
+  core/src/main/scala/parser/{Combinators,TermParser,FOLAtomParser,FOLParser,
+    FormulaParser,NestingBound}.scala
+  core/src/main/scala/printer/{FOLPrinter,PrinterUtil}.scala
+  core/src/main/scala/semantics/FOLSemantics.scala
+  core/src/main/scala/vql/error/{QueryError,TypeCheckError,TypeCatalogError,
+    ParseRefusal,RuntimeModelError}.scala
+  core/src/main/scala/vql/id/Identifiers.scala
+  core/src/main/scala/vql/fragment/{Fragment,FragmentCheck}.scala
+  core/src/main/scala/vql/logic/ParsedQuery.scala
+  core/src/main/scala/vql/parser/VagueQueryParser.scala
+  core/src/main/scala/vql/quantifier/{Quantifier,VagueQuantifier}.scala
+  core/src/main/scala/vql/sampling/SampleSizeCalculator.scala
+  core/src/main/scala/vql/semantics/VagueSemantics.scala
+  core/src/main/scala/vql/typed/{BoundQuery,Extract,FolModel,LiteralParser,
+    MapDispatcher,QueryBinder,RuntimeModel,TypeCatalog,TypeDefs,
+    TypedFunctionImpl,TypedSemantics}.scala
+  core/src/main/scala/examples/{FOLDemo,VagueDemo}.scala
+  core/src/test/scala/printer/FOLPrinterSpec.scala; the fix commit's hunks of
+    TypeCatalogSpec, SatisfyingSetSpec, VagueSemanticsTypedSpec,
+    FragmentCheckSpec; the removed assertions of every spec in
+    git diff 9ef0c1e HEAD
+  register: docs/dev/TODO.md §72 and §73; the call sites of every changed
+    symbol under modules/ (QueryRequest.scala:36-60,
+    MitigationScopeResolver.scala:100-140, RiskTreeKnowledgeBase.scala:360-395,
+    QueryServiceLive.scala:110-135,175-190, BindProblem.scala:60-175,
+    QueryProblem.scala:308-320,550-600, TargetingPredicate.scala:60-150,
+    RiskTreeKnowledgeBaseSpec.scala:640-650,857-866)
+  temp/ocaml-logic-examples/OCaml/{fol,formulas,intro}.ml at is_const_name,
+    print_term, parse_ginfix, parse_list, lex
+discharged:
+  1 adversarial line scan — 1 finding reported — FOLPrinter.scala:316-325
+    printQuantifier writes `<digits>. <digits…>`, which Lexer.scala:197 joins
+    into one word on re-parse; every other hunk holds for every token the
+    lexer emits (Lexer.scala:126-160 fixes the alphabet)
+  2 removed-behaviour audit — PASS — the three `require`s on a variable's
+    name → VariableText.of, TokenText.scala:60-62, reached from
+    VagueQueryParser.scala:182,201,203, QueryBinder.scala:84,85,188 and the
+    consumer; VagueQueryParser.mergeDecimalTokens → Lexer.scala:193, reached
+    from FOLParser.scala:31 and VagueQueryParser.scala:55;
+    VagueQueryParser.isNumeric → StringUtil.scala:97; TermParser's
+    mkConst arm → constantOf, TermParser.scala:53; the validator call
+    `v(name)` → LiteralValidator.parse at QueryBinder.scala:262, behind the
+    kind check at :258; the two parseFromString copies → FOLParser.scala:62
+    and TermParser.scala:171; infixPrec's merged levels → FOLPrinter.scala
+    :108-122 against TermParser.scala:148-153 and fol.ml print_term 14..24;
+    FOLSemantics.satisfiable/valid/isLogicallyValid/entails, Combinators
+    .isEmpty/headOption/tokensLabel, SampleSizeCalculator.power — no
+    invariant lost, no caller in core/src/main or register/modules
+  3 cross-module tracing — 1 finding reported (register TODO §72 omits the
+    RiskTreeKnowledgeBaseSpec sites that call a validator as a function) —
+    the literal-kind check is reached on every literal path at
+    QueryBinder.scala:258, from :207 (Term.Const after a constants miss) and
+    :211 (Term.Numeral), both from bindTermExpected:180 ← bindTermsExpected
+    :165 ← bindAtom:158 and the Fn arm :226; bindAtom ← bindFormula:77 ←
+    bind:14,24 and bindSatisfyingFormula:51; a tree name becomes a
+    VariableText only at QueryBinder.scala:84,85,188, ParsedQuery.scala
+    :54,63 and VagueQueryParser.scala:182,201,203; register's TODO §73 names
+    every site the typed name reaches; register's TODO §72 names every site
+    the literal changes reach except the one reported
+  4 state and interleaving — discharged: the library holds no shared mutable
+    state; FOLSemantics.integerModel's local mutable map is frozen at :403
+    before it escapes
+  5 invariant reconstruction — 1 finding reported (the round-trip law) —
+    key stability: VariableText.of is the one constructor in use and is
+    total on every tree name, because Term.scala:40 and Formula.scala:38,43
+    require VariableText.admits, and WordText (TokenText.scala:11) refuses
+    `.`, so no name has two representations; ordering: every text that
+    lists names sorts them (QueryBinder.scala:54,272; QueryError.scala
+    :91,151,212; TypeCatalog.scala:112,117,132,142,151) and no other Env
+    iteration reaches output; term equality: Numeral and Const are distinct
+    cases dispatched at QueryBinder.scala:198,209, FOLPrinter.scala:79-80,
+    FragmentCheck.scala:101,123-126, FOLUtil.scala:79-80,196-197,
+    FOLSemantics.scala:214-220; reproducibility (ADR-025): no new dependence
+    on a Set's order, one pre-existing at RuntimeModel.scala:62-74 (NOTE);
+    round trip: FOLPrinterSpec.scala:421-467 pins the law and the two
+    nesting limits, and the counterexample is at FOLPrinter.scala:324 with
+    Lexer.scala:197
+  6 design altitude — 2 findings reported, both pre-existing (an Either
+    built by hand at TypedSemantics.scala:315-321 and RuntimeModel.scala:75;
+    UnparseableConstant.name always equal to sourceText,
+    QueryBinder.scala:264 the only construction); the five sort sites sit at
+    the right depth, since each set is a public field whose order register
+    ignores and a sorted collection would change the wire shape; the
+    printer's two text-level repairs match the lexer's two joining rules,
+    symbolic runs (FOLPrinter.scala:264) and decimal triples (finding 1);
+    alphanumeric runs are kept apart by the printer's spaces and
+    punctuation; every other if/else in scope is a comparison or a predicate
+  7 terminology freshness (meaning level) — discharged: no glossary
+  8 inline verification — finding 1 CONFIRMED by execution in the sbt
+    console (nine sources, output quoted in the report); `0.1 * 100 == 10.0`
+    checked for VagueQuantifier.scala:165; suite: sbt -batch test pass, JVM
+    and Node, at HEAD 8d318e2; no code changed by this review
+escalated:
+  none beyond the security escalation the routine tier already recorded
+```

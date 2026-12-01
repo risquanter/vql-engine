@@ -287,7 +287,7 @@ class QueryBinderSpec extends FunSuite:
         assert(probArg.value.isInstanceOf[Double])
       case Left(errs) => fail(s"expected Right, got Left($errs)")
 
-  test("validator returns None -> UnparseableConstant(name, sort, sourceText)"):
+  test("validator returns None -> UnparseableConstant(sort, sourceText)"):
     val query = ParsedQuery(
       quantifier = Quantifier.mkAtLeast(1, 2),
       variable = VariableText.of("x"),
@@ -300,9 +300,9 @@ class QueryBinderSpec extends FunSuite:
     QueryBinder.bind(query, catalog) match
       case Left(errs) =>
         val matched = errs.collect {
-          case e @ TypeCheckError.UnparseableConstant(name, sort, src) => (name, sort, src)
+          case TypeCheckError.UnparseableConstant(sort, src) => (sort, src)
         }
-        assertEquals(matched, List((LiteralText("0.05"), loss, LiteralText("0.05"))))
+        assertEquals(matched, List((loss, LiteralText("0.05"))))
       case Right(_)   => fail("expected Left(UnparseableConstant)")
 
   test("sort with no validator falls through to UnknownConstantOrLiteral"):
@@ -465,7 +465,7 @@ class QueryBinderSpec extends FunSuite:
       UnboundAnswerVar(VariableText.of("z"))                                  -> "unbound answer variable: z",
       UnconstrainedVar(VariableText.of("x"))                                  -> "unconstrained quantifier variable: x",
       ConflictingTypes(VariableText.of("y"), loss, prob)                      -> "conflicting inferred types for 'y': Loss vs Probability",
-      UnparseableConstant(LiteralText("abc"), loss, LiteralText("abc"))       -> "cannot parse 'abc' as Loss",
+      UnparseableConstant(loss, LiteralText("abc"))                           -> "cannot parse 'abc' as Loss",
       LiteralKindMismatch(loss, LiteralKind.Numeral, LiteralText("5"))       -> "Loss takes a number written without quotes: '5'",
       LiteralKindMismatch(assetId, LiteralKind.Text, LiteralText("42"))      -> "AssetId takes text written between quotes: '42'",
       TypeNotQuantifiable(loss)                                               -> "type 'Loss' is not a domain type and cannot be quantified over",

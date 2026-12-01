@@ -3,7 +3,7 @@ package printer
 import lexer.SymbolText
 import logic.{FOL, Formula, Term}
 import printer.PrinterUtil.*
-import util.StringUtil.symbolic
+import util.StringUtil.{numeric, symbolic}
 
 /**
  * Pretty printer for FOL formulas and terms
@@ -18,10 +18,11 @@ import util.StringUtil.symbolic
  *   - A function with no arguments prints `f()`, where `print_fargs` prints `f`.
  *   - A numeral prints bare and a constant between quotes (ADR-026). The OCaml has neither case.
  *   - `~` is followed by a space before an operand that begins with a symbolic character.
+ *   - A quantifier whose last variable is named by digits brackets a body that begins with a digit.
  *   - The precedence numbers of terms are 1 to 7, where the OCaml uses 14 to 24 in the same order.
  *
- * The second, third and fourth make the round trip hold: `FOLParser.parse(print(f)) == Right(f)`
- * for every `f` that `FOLParser.parse` returns.
+ * The second to fifth make the round trip hold: `FOLParser.parse(print(f)) == Right(f)` for every
+ * `f` that `FOLParser.parse` returns.
  */
 object FOLPrinter:
 
@@ -321,8 +322,12 @@ object FOLPrinter:
   ): String =
     // Collect consecutive quantifiers of same type
     val (vars, innerBody) = collectQuantifiers(quant, x, body)
-    val result            = s"$quant ${vars.mkString(" ")}. ${printFormula(innerBody, 0)}"
-    parenthesize(0, prec, result)
+    val bodyText          = printFormula(innerBody, 0)
+    // The lexer joins `digits`, `.`, `digits` into one numeral, so a body that begins with a digit
+    // after a variable named by digits is bracketed, which the parser reads back as the same body.
+    val separatedBody     =
+      if vars.last.forall(numeric) && bodyText.headOption.exists(numeric) then s"($bodyText)" else bodyText
+    parenthesize(0, prec, s"$quant ${vars.mkString(" ")}. $separatedBody")
 
   /**
    * Collect consecutive quantifiers of the same type

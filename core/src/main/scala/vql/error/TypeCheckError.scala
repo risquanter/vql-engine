@@ -40,11 +40,16 @@ enum TypeCheckError:
   case ConflictingTypes(name: VariableText, left: TypeId, right: TypeId)
 
   /**
-   * A constant token had a registered literal validator for its expected sort, but the validator
-   * returned `None` for the source text. Distinct from [[UnknownConstantOrLiteral]], which signals
-   * the absence of *any* mapping (no constant, no validator). See ADR-015 §4.
+   * A literal reached a sort whose validator takes its kind, and the validator returned `None` for
+   * its text. Distinct from [[UnknownConstantOrLiteral]], where the sort has no validator, and from
+   * [[LiteralKindMismatch]], where the validator was not called (ADR-015 §4).
+   * {{{
+   * // Loss takes numerals and reads whole numbers only
+   * UnparseableConstant(TypeId("Loss"), LiteralText("0.05")).message
+   * // cannot parse '0.05' as Loss
+   * }}}
    */
-  case UnparseableConstant(name: LiteralText, sort: TypeId, sourceText: LiteralText)
+  case UnparseableConstant(sort: TypeId, sourceText: LiteralText)
 
   /**
    * A literal reached a sort whose validator takes the other kind of literal. The validator was not
@@ -83,7 +88,7 @@ enum TypeCheckError:
     case UnconstrainedVar(name)                     => s"unconstrained quantifier variable: ${name.value}"
     case ConflictingTypes(name, left, right)        =>
       s"conflicting inferred types for '${name.value}': ${left.value} vs ${right.value}"
-    case UnparseableConstant(_, sort, sourceText)   =>
+    case UnparseableConstant(sort, sourceText)      =>
       s"cannot parse '${sourceText.value}' as ${sort.value}"
     case LiteralKindMismatch(sort, expected, sourceText) =>
       s"${sort.value} takes ${expected.label}: '${sourceText.value}'"

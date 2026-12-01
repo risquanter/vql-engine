@@ -312,13 +312,11 @@ object TypedSemantics:
             QueryError.UnboundVariableError(v.name, env.keySet)
           )
           .flatMap { value =>
-            if value.sort == v.sort then Right(value)
-            else
-              Left(
-                QueryError.EvaluationError(
-                  EvaluationFailure.VariableSortMismatch(v.name, v.sort, value.sort)
-                )
-              )
+            Either.cond(
+              value.sort == v.sort,
+              value,
+              QueryError.EvaluationError(EvaluationFailure.VariableSortMismatch(v.name, v.sort, value.sort)),
+            )
           }
 
       case BoundTerm.ConstRef(name, sort) =>
