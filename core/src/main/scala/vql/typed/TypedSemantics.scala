@@ -77,13 +77,25 @@ object TypedSemantics:
             availableTypes = model.domains.keySet,
           )
         )
-      case Some(domain) =>
-        domain.foldLeft[Either[QueryError, Set[Value]]](Right(Set.empty)) { (acc, candidate) =>
-          for
-            sat <- acc
-            ok  <- holds(formula, Map(variable.name -> candidate), model)
-          yield if ok then sat + candidate else sat
-        }
+      case Some(domain) => elementsWhere(formula, variable.name, Map.empty, domain, model).map(_.toSet)
+
+  /**
+   * The elements, in their order, for which `formula` holds with `variable` bound to each. The
+   * first refusal met ends the walk, so it is the first in the elements' order (ADR-025).
+   */
+  private def elementsWhere(
+    formula: BoundFormula,
+    variable: VariableText,
+    env: Env,
+    elements: Vector[Value],
+    model: RuntimeModel,
+  ): Either[QueryError, Vector[Value]] =
+    elements.foldLeft[Either[QueryError, Vector[Value]]](Right(Vector.empty)) { (acc, candidate) =>
+      for
+        kept <- acc
+        ok   <- holds(formula, env + (variable -> candidate), model)
+      yield if ok then kept :+ candidate else kept
+    }
 
   private def validateAnswerTuple(
     query: BoundQuery,
@@ -116,12 +128,7 @@ object TypedSemantics:
     baseEnv: Env,
     rootDomain: Vector[Value],
   ): Either[QueryError, Vector[Value]] =
-    rootDomain.foldLeft[Either[QueryError, Vector[Value]]](Right(Vector.empty)) { (acc, candidate) =>
-      for
-        accepted <- acc
-        inRange  <- holds(query.range, baseEnv + (query.variable.name -> candidate), model)
-      yield if inRange then accepted :+ candidate else accepted
-    }
+    elementsWhere(query.range, query.variable.name, baseEnv, rootDomain, model)
 
   private def evaluateOverRange(
     query: BoundQuery,
@@ -168,12 +175,7 @@ object TypedSemantics:
     baseEnv: Env,
     sample: Vector[Value],
   ): Either[QueryError, Set[Value]] =
-    sample.foldLeft[Either[QueryError, Set[Value]]](Right(Set.empty)) { (acc, candidate) =>
-      for
-        sat <- acc
-        ok  <- holds(query.scope, baseEnv + (query.variable.name -> candidate), model)
-      yield if ok then sat + candidate else sat
-    }
+    elementsWhere(query.scope, query.variable.name, baseEnv, sample, model).map(_.toSet)
 
   /** The formula's truth value, failing with the refusal that left it unknown. */
   private def holds(formula: BoundFormula, env: Env, model: RuntimeModel): Either[QueryError, Boolean] =

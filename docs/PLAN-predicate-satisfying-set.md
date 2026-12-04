@@ -6,8 +6,7 @@ Approval of this document rules them. Each one is reversible.
 **Target version:** 0.22.0. Under early-semver a pre-1.0 breaking change bumps
 the minor version. `MapDispatcher` is a case class, and it gains a field. Its
 constructor and its `unapply` change, so a consumer compiled against 0.21.0
-must recompile. Every result is unchanged, except one: the refusal reported
-for a sampled scope, which §2 settled point 8 fixes.
+must recompile. Every result is unchanged.
 **Plan code:** `PSS`, the initials of the filename slug
 `predicate-satisfying-set`. Decisions are `PSS-D-<n>`.
 **Origin:** `docs/TODOS.md` T-016.
@@ -158,14 +157,14 @@ from the code and the records.
    makes the atom unknown at every candidate, with that refusal, as
    per-element evaluation gives.
 
-8. **The sampled scope's refusal follows domain order.** This defect is in
-   0.21.0 and was found while elevating this plan. `collectSatisfyingSample`
-   folds the sample, a `Set[Value]`, in its iteration order. When several
-   sampled elements refuse, the one reported follows the `Set`'s hash order.
-   ADR-025 §3 states "When several refusals are met, the first in evaluation
-   order is returned", and §5 that scope evaluation walks the domain "in its
-   declared order". The set evaluation settles every site by domain position
-   (§5.3, `settle`), which fixes it.
+8. **The sampled scope's refusal keeps following domain order.** Since 0.24.0
+   `collectSatisfyingSample` receives the sample as a `Vector[Value]` in the
+   range's order and walks it in that order. When several sampled elements
+   refuse, the one reported is the first in domain order. ADR-025 §3 states
+   "When several refusals are met, the first in evaluation order is returned",
+   and §5 that scope evaluation walks the domain "in its declared order". The
+   set evaluation settles every site by domain position (§5.3, `settle`),
+   which keeps that rule.
 
 9. **A new record, ADR-027, holds the law and the evaluation rules.** The law
    binds every consumer that overrides `satisfyingCarriers`. The rules bind
@@ -199,7 +198,7 @@ from the code and the records.
 |---|---|---|
 | ADR-001 (many-sorted binding) | Relevant, compliant | `RuntimeModel.validateAgainst` and `FolModel` keep every check. No entry point changes. The set evaluation reads only bound formulas. |
 | ADR-002 (parser-combinator style) | Not relevant | No parser is touched. |
-| ADR-003 (HDR sampling) | Relevant, compliant | The sample is drawn as today, from the range in domain order. Scope evaluation over it returns the same elements. Only the refusal choice changes, to domain order (§2, settled point 8). |
+| ADR-003 (HDR sampling) | Relevant, compliant | The sample is drawn as today, from the range in domain order. Scope evaluation over it returns the same elements, and the refusal reported stays the first in domain order (§2, settled point 8). |
 | ADR-004 (layering) | Relevant, compliant | `ElementSet` and `SatisfyingCarriersCheck` live in `vql.typed` and import `vql.error` and `vql.id` only. `ElementSet`'s operations live in its companion object, beside data with no methods (§1). |
 | ADR-006 (enum vs sealed trait) | Relevant, compliant | `ElementSet` and `SatisfyingCarriersViolation` are pure-data `enum`s. `Partition` and `DomainView` are case classes. New files follow §4 and §5. |
 | ADR-007 (OCaml-ported core) | Not relevant | No file in its scope tables is touched. |
@@ -280,20 +279,29 @@ because the engine keeps only domain elements (§5.3, `answered`).
 
 ### 4.2 What today's code does
 
-`core/src/main/scala/vql/typed/TypedSemantics.scala`, `satisfyingSet`:
+`core/src/main/scala/vql/typed/TypedSemantics.scala`, as of 0.24.0. One
+private function walks a list of elements, and three callers use it:
 
 ```scala
-case Some(domain) =>
-  domain.foldLeft[Either[QueryError, Set[Value]]](Right(Set.empty)) { (acc, candidate) =>
+private def elementsWhere(
+  formula: BoundFormula,
+  variable: VariableText,
+  env: Env,
+  elements: Vector[Value],
+  model: RuntimeModel,
+): Either[QueryError, Vector[Value]] =
+  elements.foldLeft[Either[QueryError, Vector[Value]]](Right(Vector.empty)) { (acc, candidate) =>
     for
-      sat <- acc
-      ok  <- holds(formula, Map(variable.name -> candidate), model)
-    yield if ok then sat + candidate else sat
+      kept <- acc
+      ok   <- holds(formula, env + (variable -> candidate), model)
+    yield if ok then kept :+ candidate else kept
   }
 ```
 
-`collectRangeElements` folds the domain the same way with the range formula.
-`collectSatisfyingSample` folds the sample, a `Set[Value]`, with the scope.
+`satisfyingSet` calls it with the formula over the whole domain.
+`collectRangeElements` calls it with the range formula over the domain.
+`collectSatisfyingSample` calls it with the scope over the sample, a
+`Vector[Value]` in the range's order.
 
 `core/src/main/scala/vql/typed/RuntimeModel.scala`:
 
@@ -557,9 +565,9 @@ private def collectSatisfyingSample(
   model: RuntimeModel,
   baseEnv: Env,
   view: DomainView,
-  sample: Set[Value],
+  sample: Vector[Value],
 ): Either[QueryError, Set[Value]] =
-  partition(query.scope, query.variable, ElementSet.Listed(sample), baseEnv, model, view)
+  partition(query.scope, query.variable, ElementSet.Listed(sample.toSet), baseEnv, model, view)
     .flatMap(settle(_, view))
     .map(ElementSet.ordered(_, view).toSet)
 ```
@@ -930,8 +938,6 @@ starts. The plan ships whole, as one release.
     - "Changed (breaking)": `MapDispatcher` gains `satisfyingSets`.
     - "Added": `RuntimeDispatcher.satisfyingCarriers`,
       `SatisfyingCarriersCheck` and `SatisfyingCarriersViolation`.
-    - "Fixed": a sampled scope reports the refusal at the element first in
-      domain order.
 11. `docs/TODOS.md`: T-016's status becomes "RESOLVED by
     `PLAN-predicate-satisfying-set` (ADR-027)".
 12. The register task-list entry of §10, in the repository `register`.
