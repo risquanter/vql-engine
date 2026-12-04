@@ -674,3 +674,47 @@ base may answer it.
 
 **Context:** register PLAN-TARGETING-SET-EVALUATION, which consumes the release
 carrying this item.
+
+---
+
+## T-017 — A dispatcher refusal from `Extract` quotes the carrier's class and value
+
+**Status:** OPEN.
+
+When a sort is wired to the wrong carrier, `Extract` refuses with a sentence
+built by `describe` in `vql/typed/Extract.scala`:
+
+```scala
+private def describe(a: Any): String =
+  if a == null then "null" else s"${a.getClass.getSimpleName}($a)"
+```
+
+The sentence holds the carrier's JVM class name and its `toString`. A consumer
+that forwards the dispatcher's refusal text then shows an internal class name
+and whatever the carrier's `toString` prints. Register does not forward
+backend text (register ADR-035 §3), so register is not exposed.
+
+What to decide: whether the refusal names the expected and the found carrier
+by a bounded type in place of free text, or whether the text stays, with the
+engine's documentation stating that it is for the consumer's log only.
+
+**Context:** the security review of 0.24.0, observation on `Extract.describe`.
+
+---
+
+## T-018 — The supply-chain policy says nothing on packages installed on the runner
+
+**Status:** OPEN.
+
+Two workflows install distribution packages on the GitHub runner:
+`ci-build.yml` runs `apt-get install -y jq gpg zip`, and `release.yml` runs
+`apt-get install -y jq unzip`. `vql-supply-chain` governs sbt libraries, sbt
+plugins and GitHub Actions. It has no rule for these packages: no pin, no
+cooldown, no trust statement. `ci-build.yml` holds the signing key while those
+packages are installed.
+
+What to decide: whether the policy trusts the runner image's distribution
+archive as part of the runner, pins the packages, or replaces them with tools
+the runner image already carries.
+
+**Context:** the security review of 0.24.0, the supply-chain pass.

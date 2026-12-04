@@ -546,3 +546,105 @@ discharged:
 escalated:
   none beyond the security escalation the routine tier already recorded
 ```
+
+```
+COVERAGE  tier=security  scope=the 0.24.0 release content, the eight commits
+          8780384..11b827a that main carries beyond origin/main (File scope
+          source 2), widened to the full surface by the release gate: every
+          file under core/src/main/scala, build.sbt, project/plugins.sbt,
+          project/build.properties and .github/**. The working tree held one
+          uncommitted edit, docs/RELEASE.md (reported). The routine tier's
+          escalation (lexWithDecimals at both boundaries, LiteralText holding a
+          numeral) is inside this scope.
+read-in-full:
+  docs/PLAN-printer-round-trip.md, docs/PLAN-typed-variable-names.md, both
+    inventories, docs/reviews/REVIEW-main.md (every earlier entry)
+  docs/ADR-{002,007,012,014,015,022,023,024,025,026}.md, docs/TODOS.md,
+    docs/TECHNICAL-DEBT.md, docs/RELEASE.md, CHANGELOG.md (0.24.0)
+  .claude/skills/{vql-code-quality-review,vql-supply-chain,vql-adr-constraints}/SKILL.md
+  core/src/main/scala/**: all 57 files (Main, examples/*, lexer/*, logic/*,
+    parser/*, printer/*, semantics/*, util/*, vql/error/*, vql/fragment/*,
+    vql/id/*, vql/logic/*, vql/parser/*, vql/quantifier/*, vql/result/*,
+    vql/sampling/*, vql/semantics/*, vql/typed/*)
+  core/src/test/scala/printer/FOLPrinterSpec.scala:393-474
+  build.sbt, project/plugins.sbt, project/build.properties, project/metals.sbt
+    (untracked, gitignored), .github/workflows/{ci-build,pr-build,release,
+    scala-steward}.yml, .github/.scala-steward.conf, .github/allowed_signers,
+    .github/dependabot.yml
+  register: docs/dev/decision-records/ADR-035-error-leakage-prevention.md,
+    ADR-029-input-injection-defence.md; modules/common/.../http/errors/
+    BindProblem.scala:13-41,62-87,148-151,231-232; docs/dev/TODO.md:3087-3172
+discharged:
+  1 project checklist (criteria §6) — PASS, 1 pre-existing NOTE reported under
+    point 6 — point 1: Lexer.scala:126-160 and :193-203 iterative,
+    NestingBound.check at FOLParser.scala:68 and VagueQueryParser.scala:56,
+    every VariableText.of on a tree name total by Term.scala:40 and
+    Formula.scala:38,43, LiteralText(…) in QueryBinder.scala:199,211 total by
+    Term.scala:56 and Lexer.scala:95, the law at both limits pinned at
+    FOLPrinterSpec.scala:467-472; point 2: FOLParser.scala:76-79,
+    VagueQueryParser.scala:64-72 catch LexerError, ParseFailure, SyntaxError
+    and QueryException only; point 3: the changed fields are
+    TypeCheckError.scala:52 (sort, sourceText: LiteralText), :63
+    LiteralKindMismatch(sort, expected, sourceText: LiteralText),
+    ParseRefusal.scala:25 IntegerOutOfRange(digits: WordText), all bounded
+    types; a stray or control character reaches a refusal only as
+    TokenKind.StrayCharacter (TokenKind.scala:84-85), confirmed by execution
+    (ESC1-4 in the report); point 4: no core/src/main code re-parses text it
+    built (grep for FOLParser.parse / VagueQueryParser.parse outside the two
+    boundaries and examples/ prints nothing); point 5: isDecimalLiteral
+    (StringUtil.scala:94) anchored, 200 000 digits in 4 ms; mergeDecimalTokens
+    linear; point 6: sorts at QueryBinder.scala:54,272, QueryError.scala:91,
+    151,212, TypeCatalog.scala:112,117,132,142,151, RuntimeModel.scala:67-81;
+    the fold over a Set at TypedSemantics.scala:167 is the pre-existing NOTE;
+    further checks: no println, cast, reflection or exec in library main
+    (grep), Extract.scala:56 describe reads getClass.getSimpleName (observation)
+  2 input boundaries and injection — PASS — the two boundaries FOLParser.scala
+    :30-31,62-79 and VagueQueryParser.scala:53-72 both lex through
+    Lexer.lexWithDecimals (Lexer.scala:178-203); the literal path
+    QueryBinder.scala:198-211 → bindLiteral :248-264 routes every literal
+    through literalValidators by kind and never by text substitution; the
+    printer's quoting FOLPrinter.scala:81 relies on literalChars
+    (Lexer.scala:73-74) holding no `"`, enforced at Term.scala:56 with the
+    Const constructor private[logic] (Term.scala:28); the round-trip law
+    checked by execution on 21 sources beyond the spec's table, all SAME;
+    numeral size: toLongOption → None, toDoubleOption → Infinity (observation);
+    no new parser boundary
+  3 authentication, authorization, tenancy — discharged: the library
+    authenticates and authorizes nobody
+  4 web API surface — discharged: the library has no HTTP surface
+  5 single-page application — discharged: no page output
+  6 distributed and async computation — discharged: no effects and no
+    concurrency
+  7 secrets, errors, logging — PASS, 1 pre-existing NOTE reported — every
+    message in vql/error/* and parser/* derives from bounded fields; no path,
+    class name or stack trace in a refusal; ParseError.Trailing
+    (ParseError.scala:22,36) and ParseRefusal.TrailingTokens
+    (ParseRefusal.scala:36,61-62) carry every leftover token, so `.message`
+    grows with the caller's text (4 015 characters for a 2 000-word tail,
+    confirmed by execution); register renders its own sentence and keeps eight
+    tokens (register ADR-035 §5), so register is not exposed
+  8 containers and pipeline — PASS — no workflow changed in the release;
+    pr-build.yml references no secret; ci-build.yml imports the GPG key into
+    an ephemeral GNUPGHOME and shreds the plaintext (:50-84); release.yml
+    verifies the TOTP with hmac.compare_digest (:78), the tag against
+    .github/allowed_signers at the run's commit (:137-170), and every artifact's
+    Sigstore identity against ci-build.yml@refs/heads/main (:220-223); the
+    bearer token stays in a header (:244-247)
+  9 supply chain — PASS, 1 pre-existing NOTE reported — build.sbt changes the
+    version line only (0.23.0 → 0.24.0); no library, plugin, sbt or action pin
+    changed, so the 14-day cooldown has nothing to check; every pin exact,
+    every action a full SHA with a tag comment; project/metals.sbt is
+    gitignored; crazy-max/ghaction-import-gpg (scala-steward.yml:42) is an
+    individual publisher's action with no approval comment at the pin site
+    (policy rule 4); the policy is silent on apt packages installed on the
+    runner (ci-build.yml:30, release.yml:101)
+  10 inline verification — 21 round-trip sources, the refusal-content probes
+    and the numeral-size probes run in the sbt console (initialCommands); the
+    TrailingTokens NOTE CONFIRMED by execution; the Set-order NOTE CONFIRMED by
+    reading HDRSampler.scala:63-68 and TypedSemantics.scala:161-172; previously
+    accepted: T-015 (argument lists), untouched by the release; suite:
+    sbt -batch test pass, JVM and Node, at HEAD 11b827a; no code changed by
+    this review
+escalated:
+  none
+```
