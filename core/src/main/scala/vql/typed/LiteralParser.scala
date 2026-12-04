@@ -9,9 +9,8 @@ import vql.error.LiteralKind
  * The library provides instances for primitive carriers; consumers provide instances for their own
  * carriers and register them in `TypeCatalog.literalValidators` (ADR-015 §1).
  *
- * The library-internal adapter that widens `LiteralParser[A].parse: String => Either[String, A]` to
- * the `String => Option[Any]` of the catalog's `LiteralValidator` is the **only** sanctioned cast site
- * on the injection side (ADR-015 § Code Smells).
+ * [[LiteralParser.asValidator]] is the one place the parser's `Either[String, A]` widens to the
+ * `String => Option[Any]` of the catalog's `LiteralValidator` (ADR-015).
  */
 trait LiteralParser[A]:
   /** The kind of literal this parser reads (ADR-026). */
@@ -52,10 +51,8 @@ object LiteralParser:
    * Lift a `LiteralParser[A]` into the `LiteralValidator` that `TypeCatalog.literalValidators`
    * holds, keeping the parser's kind.
    *
-   * This is the **only** sanctioned location for the widening from the consumer's carrier `A` to
-   * the catalog's `Any` (ADR-015 § Code Smells "❌ String => Option[Any] + asInstanceOf at the
-   * dispatcher" — here the widening is safe because the parser's result type is `A` and the catalog
-   * re-tightens via `Extract[A]` at the extraction boundary).
+   * The consumer's carrier `A` widens to the catalog's `Any` here and nowhere else. A dispatcher
+   * reads it back with `Extract[A]`, so no call site casts (ADR-015).
    */
   def asValidator[A](using p: LiteralParser[A]): LiteralValidator =
     LiteralValidator(p.kind, s => p.parse(s).toOption)

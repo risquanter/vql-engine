@@ -5,7 +5,6 @@ import logic.{FOL, Formula}
 import logic.Formula.*
 import logic.Term.*
 import munit.FunSuite
-import parser.FOLParser
 import parser.NestingFailure.{ParenthesesTooDeep, TooManyOperators}
 
 class FOLParserSpec extends FunSuite:

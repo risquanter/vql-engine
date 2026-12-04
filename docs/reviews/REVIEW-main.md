@@ -648,3 +648,78 @@ discharged:
 escalated:
   none
 ```
+
+```
+COVERAGE  tier=routine  scope=the recent changes the user named (File scope
+          source 1): commits af7f02b and d6a1418 and the uncommitted edits to
+          docs/Architecture.md and docs/TODOS.md, all of `git diff 54a17df`.
+          The oracle is the five echoes the user approved inside
+          PLAN-printer-round-trip. The ParseError.scala signatures of echo 1
+          landed in 54a17df and were checked as the file now stands.
+read-in-full:
+  docs/PLAN-printer-round-trip.md, docs/PLAN-printer-round-trip-INVENTORY.md,
+    CLAUDE.md, docs/WORKING-INSTRUCTIONS.md, docs/reviews/REVIEW-main.md:551-650
+  .claude/skills/{vql-code-quality-review,vql-adr-constraints,vql-supply-chain}/SKILL.md
+  docs/ADR-{002,004,006,007,012,015,017,022,023,025}.md
+  .github/workflows/{ci-build,pr-build,scala-steward}.yml, CHANGELOG.md:1-130
+  core/src/main/scala/parser/{ParseError,FOLParser}.scala,
+    core/src/main/scala/vql/error/ParseRefusal.scala,
+    core/src/main/scala/vql/parser/VagueQueryParser.scala,
+    core/src/main/scala/vql/typed/{LiteralParser,TypedSemantics}.scala
+  core/src/test/scala/parser/{FOLAtomParserSpec,FOLParserSpec}.scala,
+    core/src/test/scala/vql/parser/VagueQueryParserSpec.scala,
+    core/src/test/scala/vql/typed/{KleeneEvaluationSpec,LiteralParserSpec}.scala
+  docs/Architecture.md, docs/TODOS.md:255-334 and 590-731
+  register: docs/dev/TODO.md:3070-3146,
+    docs/dev/decision-records/ADR-035-error-leakage-prevention.md:170-209
+discharged:
+  1 plan conformance — PASS — echo 1: ParseError.scala:26,53,61-63,66-68,
+    ParseRefusal.scala:41, call sites FOLParser.scala:76-77 and
+    VagueQueryParser.scala:64-65; docs ADR-022.md:35,45-48, ADR-002.md:62-64,
+    ADR-017.md:195-197, CHANGELOG.md:64-69, register docs/dev/TODO.md:3093-3096;
+    echo 2: TypedSemantics.scala:147,161-169; echo 3: LiteralParser.scala:36,43,
+    CHANGELOG.md:70-72; echo 4: ci-build.yml:27, pr-build.yml:34, tag v1.5.8
+    peels to c7d2d62 (git ls-remote); echo 5: scala-steward.yml:34-62 equals the
+    echo, checkout and ghaction-import-gpg removed, outputs keyid/name/email
+    read at :76-79; every gated file is on the inventory, and
+    KleeneEvaluationSpec.scala is admitted by the test-tree rule
+  2 family search — PASS — Trailing.omitted and TrailingTokens.omitted: keep,
+    no count type (`grep -rn "opaque type" core/src/main/scala` gives five
+    text and identifier types); TrailingKept: keep, NestingBound.scala:29,32
+    bound depth and VagueQueryParser.scala:80 is the quantifier header's
+    length; keepTrailing: keep, the only other cut, VagueQueryParser.scala:162,
+    keeps no count; trailingLabels: keep, the only other label join is inline
+    at ParseRefusal.scala:48 (`grep -rn "splitAt\|\.take(\|mkString(\" \")"
+    core/src/main/scala`); `grep -rn "enum .*\(Error\|Failure\|Refusal\|Problem\)"
+    core/src/main/scala` places the members in ParseError's companion
+  3 mechanical bug scan — PASS — keepTrailing splitAt and size, the
+    `omitted > 0` suffix, `rangeElements.filter(sample.contains)` over a
+    distinct range, `filter(_.isFinite)`; the shell step's pipelines run under
+    `set -euo pipefail`
+  4 convention conformance — PASS — no new if/else on a value's cases; the
+    raw Int carries its reason in echo 1; ADR pointers trail their rule
+  5 test presence — PASS — FOLParserSpec.scala:150-155,
+    VagueQueryParserSpec.scala:596-607, KleeneEvaluationSpec.scala:105-117,
+    LiteralParserSpec.scala:39-40; the reframed trailing-tokens test was
+    authorised; sbt -batch test pass, JVM and Node
+  6 drive-by changes — 1 finding reported — docs/Architecture.md:114-124 and
+    docs/TODOS.md:697-702 belong to T-017
+  7 boyscout pass — 2 findings reported (TypedSemantics.scala:67-86, 113-124,
+    165-176 three folds of one job; ADR-015.md:33 sketch), 2 edits made
+    (FOLParserSpec.scala redundant import; LiteralParser.scala two scaladoc
+    passages to comment style)
+  8 terminology freshness (name level) — discharged: no glossary
+escalated:
+  core/src/main/scala/parser/ParseError.scala:26,
+    core/src/main/scala/vql/error/ParseRefusal.scala:41 — public refusal case
+    gains a field and keeps fewer tokens (wire contract; changed error-path
+    semantics) → complex; the refusal's fields report on a caller's text →
+    security
+  core/src/main/scala/vql/typed/LiteralParser.scala:43 — a numeral that gave
+    Right(Infinity) gives Left (changed error-path semantics) → complex
+  core/src/main/scala/vql/typed/TypedSemantics.scala:147 — which scope refusal
+    is reported changes (changed error-path semantics) → complex
+  .github/workflows/scala-steward.yml:34-62 — a shell step imports a GPG
+    private key and presets its passphrase (crypto and credential handling;
+    CI workflow) → security
+```
