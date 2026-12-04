@@ -52,3 +52,8 @@ Only the user writes this file, through `.claude/bin/approve-inventory`.
 - core/src/main/scala/vql/quantifier/VagueQuantifier.scala
 - core/src/main/scala/vql/sampling/SampleSizeCalculator.scala
 - core/src/main/scala/vql/typed/RuntimeModel.scala
+- core/src/main/scala/parser/ParseError.scala
+- core/src/main/scala/vql/error/ParseRefusal.scala
+- .github/workflows/ci-build.yml
+- .github/workflows/pr-build.yml
+- .github/workflows/scala-steward.yml

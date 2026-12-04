@@ -713,8 +713,16 @@ plugins and GitHub Actions. It has no rule for these packages: no pin, no
 cooldown, no trust statement. `ci-build.yml` holds the signing key while those
 packages are installed.
 
-What to decide: whether the policy trusts the runner image's distribution
-archive as part of the runner, pins the packages, or replaces them with tools
-the runner image already carries.
+Ruled: a package installed on the runner is pinned by hash where that is
+technically possible, and by exact version where it is not.
+
+What remains to settle is the mechanism. Both workflows run on
+`ubuntu-latest`, a label that moves from one Ubuntu release to the next, so a
+package version can only be pinned once the runner is pinned to one release.
+`apt-get install` has no hash argument. A hash pin means downloading each
+`.deb` at an exact version, checking its SHA-256 against a value held in the
+workflow, and installing the checked file. If the runner image already carries
+`jq`, `gpg`, `zip` and `unzip`, the install steps can go, and nothing is left
+to pin.
 
 **Context:** the security review of 0.24.0, the supply-chain pass.

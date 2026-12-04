@@ -14,7 +14,7 @@ for a sampled scope, which §2 settled point 8 fixes.
 **Consumer plan:** in the repository `register`,
 `docs/dev/plans/PLAN-TARGETING-SET-EVALUATION.md`. That plan waits for the
 release carrying this one, and quotes §5.1's signature.
-**Records this plan creates and amends:** it creates `docs/ADR-026.md`. It
+**Records this plan creates and amends:** it creates `docs/ADR-027.md`. It
 amends `docs/ADR-017.md` §6, `docs/ADR-025.md` §5 and the implementation table
 of `docs/ADR-015.md`. Why a new record is needed is §2, settled point 9.
 
@@ -167,7 +167,7 @@ from the code and the records.
    declared order". The set evaluation settles every site by domain position
    (§5.3, `settle`), which fixes it.
 
-9. **A new record, ADR-026, holds the law and the evaluation rules.** The law
+9. **A new record, ADR-027, holds the law and the evaluation rules.** The law
    binds every consumer that overrides `satisfyingCarriers`. The rules bind
    future evaluation code: a new connective needs its rule over a three-way
    split, and the result must equal per-element Kleene evaluation. ADR-025
@@ -207,14 +207,14 @@ from the code and the records.
 | ADR-014 (quantifiability) | Relevant, compliant | The set evaluation runs on the root variable's domain, which the binder and `satisfyingSet`'s replicated check already made a domain type. Inner quantifiers are evaluated per element through `quantify`, unchanged. |
 | ADR-015 (value boundaries) | Relevant, **amended** | `satisfyingCarriers` returns carriers, and the engine wraps them, as with `evalFunction` (§2, settled point 3). Dispatchers keep reading `args(i).extract[A]`. No cast is added. The implementation table's `RuntimeModel.scala` row gains `satisfyingCarriers`. |
 | ADR-016 (carrier witness) | Not relevant, Proposed | `LiteralRef.value` is not touched. |
-| ADR-017 (formula ranges) | Relevant, **amended** | §1's definition of `D_R` and §2's exhaustive extraction hold. An answered set is the whole answer over the domain, and nothing is sampled. §6's bullet "Enumerates `model.domains(sort(v))` and filters with the existing `evalFormula`" describes the mechanism that changes. Phase 3 brings it to ADR-026 and updates the implementation table. |
+| ADR-017 (formula ranges) | Relevant, **amended** | §1's definition of `D_R` and §2's exhaustive extraction hold. An answered set is the whole answer over the domain, and nothing is sampled. §6's bullet "Enumerates `model.domains(sort(v))` and filters with the existing `evalFormula`" describes the mechanism that changes. Phase 3 brings it to ADR-027 and updates the implementation table. |
 | ADR-018 (fragment membership) | Not relevant | `FragmentCheck` reads the parse tree, not a model. |
 | ADR-020 (binder error accumulation) | Not relevant | The binder is not touched. |
 | ADR-022 (typed refusals) | Relevant, compliant | No refusal case is added or reshaped. `PredicateRefused` and `FunctionRefused` reach the caller as today. `SatisfyingCarriersViolation.Refused` holds the dispatcher's own text, as `PredicateRefused.dispatcherMessage` does, and is a check result, never a refusal of the caller's query. |
 | ADR-023 (identifiers in `vql.id`) | Relevant, compliant | No error type is added. `SatisfyingCarriersViolation` is a check result that holds `Value`s, so it cannot sit in `vql.error`, which does not import `vql.typed`. It sits beside the check, as `FragmentViolation` sits in `vql.fragment`. |
 | ADR-024 (parse depth bound) | Relevant, compliant | §5 asks that a new recursive walk of the tree be measured against both limits. `partition` is one. Phase 3 item 2 measures it on a 1 MiB interpreted JVM thread and on Node. |
 | ADR-025 (order-independent evaluation) | Relevant, **amended** | §1 to §3 hold. The set evaluation gives Kleene's value at every element (§4.3), and refusals are chosen by domain order. §5's sentence "Range extraction, scope evaluation, `satisfyingSet` and every quantifier walk a domain in its declared order" describes per-element walking. Phase 3 brings it to the set evaluation. |
-| ADR-00X (record template) | Relevant, compliant | Phase 3 item 3 writes ADR-026 to its structure: Context, Decision, Code Smells, Cross-ADR Relationship, Implementation and Alternatives Rejected. The amendments to ADR-015, ADR-017 and ADR-025 keep each record's structure. |
+| ADR-00X (record template) | Relevant, compliant | Phase 3 item 3 writes ADR-027 to its structure: Context, Decision, Code Smells, Cross-ADR Relationship, Implementation and Alternatives Rejected. The amendments to ADR-015, ADR-017 and ADR-025 keep each record's structure. |
 
 **Deviations detected:** none.
 
@@ -239,14 +239,14 @@ falls under:
 Three new rows are owed. Phase 3 writes each into both records' cross-ADR
 sections and into Layer 3:
 
-- **ADR-026 × ADR-025.** A set answer reads as two-valued, and ADR-025 makes
+- **ADR-027 × ADR-025.** A set answer reads as two-valued, and ADR-025 makes
   evaluation three-valued. The answer is two-valued because the law forbids a
   refusal at any element. The engine's own sets are three-way splits, so
   `p ∧ q` with `p` unknown and `q` false is false, as ADR-025 §1 states.
-- **ADR-026 × ADR-017.** `~p` reads as needing every element of the domain.
+- **ADR-027 × ADR-017.** `~p` reads as needing every element of the domain.
   It is the candidates minus `p`'s true and unknown elements. At the root the
   candidates are the domain, so ADR-017 §1's closed-world complement holds.
-- **ADR-026 × ADR-024.** `partition` is a new recursion over the formula
+- **ADR-027 × ADR-024.** `partition` is a new recursion over the formula
   tree, and ADR-024 §5 asks for a measurement against both limits.
 
 **Layer 4.** No register record becomes wrong.
@@ -364,7 +364,7 @@ erased as `evalFunction`'s result is (ADR-015).
 /**
  * Computes the functions and predicates of a catalog over a model's values. A dispatcher may also
  * answer a predicate as a whole set (`satisfyingCarriers`), which lets evaluation skip calling
- * `evalPredicate` at each element (ADR-026).
+ * `evalPredicate` at each element (ADR-027).
  */
 trait RuntimeDispatcher:
   def evalFunction(name: SymbolName, args: List[Value]): Either[String, Any]
@@ -376,7 +376,7 @@ trait RuntimeDispatcher:
    * The carriers of every element `e` for which `name` holds with arguments `before ++ (e :: after)`,
    * or `None` to decline. An answer must keep the law: at every element of the open position's
    * domain, `evalPredicate` refuses nothing and agrees with the answer, and every method answers the
-   * same arguments the same way each time (ADR-026). `SatisfyingCarriersCheck.check` tests it.
+   * same arguments the same way each time (ADR-027). `SatisfyingCarriersCheck.check` tests it.
    *
    * {{{
    * // leaf is true for "a1" and "a3"
@@ -573,7 +573,7 @@ private def settle(p: Partition, view: DomainView): Either[QueryError, ElementSe
     case Some((_, refusal)) => Left(refusal)
     case None               => Right(p.holding)
 
-/** `formula`'s value at every candidate, split three ways (ADR-026). */
+/** `formula`'s value at every candidate, split three ways (ADR-027). */
 private def partition(
   formula: BoundFormula,
   variable: BoundVar,
@@ -855,7 +855,7 @@ starts. The plan ships whole, as one release.
    `p` for two formulas: `"~ " * 256 + "p(x)"`, and 256 copies of `p(x)`
    joined by `\/`. Both are within ADR-024's limits. The same two formulas
    run in `VagueSemanticsTypedSpec`, which covers Node.
-3. `docs/ADR-026.md`, new, "Set Evaluation of Satisfying Sets", following
+3. `docs/ADR-027.md`, new, "Set Evaluation of Satisfying Sets", following
    `docs/ADR-00X.md`:
    - **Context:**
      - per-element evaluation costs the domain size times the atom count;
@@ -892,28 +892,28 @@ starts. The plan ships whole, as one release.
      `model.domains(sort(v))` and filters with the existing `evalFormula`"
      becomes "**Exact and deterministic.** The result is the domain filtered
      by `evalFormula`. The engine computes it by set evaluation where the
-     dispatcher answers an atom (ADR-026)."
+     dispatcher answers an atom (ADR-027)."
    - The implementation table's `TypedSemantics.scala` row becomes
      "`collectRangeElements` and `satisfyingSet` via `partition` over the
-     whole domain (ADR-026)".
-   - The cross-ADR section gains ADR-026.
+     whole domain (ADR-027)".
+   - The cross-ADR section gains ADR-027.
 5. `docs/ADR-025.md`:
    - §5's first sentence becomes: "Range extraction, scope evaluation,
      `satisfyingSet` and every quantifier visit a domain's elements in its
      declared order, and a set result is settled by declared order
-     (ADR-026)."
-   - The cross-ADR section gains ADR-026.
+     (ADR-027)."
+   - The cross-ADR section gains ADR-027.
    - The implementation table's `TypedSemantics.scala` row gains `partition`
      and `settle`.
 6. `docs/ADR-015.md`: the implementation table's `RuntimeModel.scala` row
    gains "`satisfyingCarriers` returns carriers, wrapped by the engine".
 7. `.claude/skills/vql-adr-constraints/SKILL.md`:
-   - Layer 2 gains the ADR-026 row.
+   - Layer 2 gains the ADR-027 row.
    - Layer 1, "Changing evaluation, the runtime model or the dispatcher",
-     gains ADR-026 in its always column.
-   - Layer 1, "Changing the public API", gains "ADR-026 for
+     gains ADR-027 in its always column.
+   - Layer 1, "Changing the public API", gains "ADR-027 for
      `satisfyingCarriers`" in its also column.
-   - Layer 3 gains ADR-026 × ADR-025, ADR-026 × ADR-017 and ADR-026 ×
+   - Layer 3 gains ADR-027 × ADR-025, ADR-027 × ADR-017 and ADR-027 ×
      ADR-024.
    - Layer 4 gains no row (§3).
 8. `docs/Architecture.md`:
@@ -922,7 +922,7 @@ starts. The plan ships whole, as one release.
    - The "Range extraction" paragraph becomes: range extraction evaluates the
      range over the domain by set evaluation and keeps the true elements in
      domain order.
-   - The record table gains ADR-026.
+   - The record table gains ADR-027.
 9. `docs/VagueQuantifiers.md`: the rows "Extract D_R" and "Evaluate scope"
    name `collectRangeElements(query, model, env, view)` and
    `collectSatisfyingSample(query, model, env, view, sample)`.
@@ -933,7 +933,7 @@ starts. The plan ships whole, as one release.
     - "Fixed": a sampled scope reports the refusal at the element first in
       domain order.
 11. `docs/TODOS.md`: T-016's status becomes "RESOLVED by
-    `PLAN-predicate-satisfying-set` (ADR-026)".
+    `PLAN-predicate-satisfying-set` (ADR-027)".
 12. The register task-list entry of §10, in the repository `register`.
 13. `build.sbt`: the user runs
     `sed -i 's/^ThisBuild \/ version      := .*/ThisBuild \/ version      := "0.22.0"/' build.sbt`.
@@ -980,7 +980,7 @@ for f in docs/ADR-*.md; do grep -q "\`$(basename "$f")\`" .claude/skills/vql-adr
 - `core/src/test/scala/vql/typed/MapDispatcherSpec.scala`
 - `core/src/test/scala/vql/semantics/VagueSemanticsTypedSpec.scala`
 - `core/.jvm/src/test/scala/parser/NestingBoundStackSpec.scala`
-- `docs/ADR-026.md` (new)
+- `docs/ADR-027.md` (new)
 - `docs/ADR-017.md`
 - `docs/ADR-025.md`
 - `docs/ADR-015.md`

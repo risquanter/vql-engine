@@ -7,7 +7,7 @@ context found so far. It is not an implementation plan and authorizes no code.
 `docs/dev/plans/PLAN-UES-UNIFIED-ERROR-SHAPE.md`, decision `UES-D-20`.
 **Independence:** this analysis is the engine's own. Register does not wait on
 it and its design does not depend on the outcome.
-**Companion stub:** [DONE_PLAN-typed-refusals.md](DONE_PLAN-typed-refusals.md), which
+**Companion plan:** [DONE_PLAN-typed-refusals.md](archive/plans/DONE_PLAN-typed-refusals.md), which
 introduces the position field this analysis would fill.
 
 ---

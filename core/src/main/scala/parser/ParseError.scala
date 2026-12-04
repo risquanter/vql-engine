@@ -18,8 +18,12 @@ enum ParseError:
   /** Malformed input: no formula could be built from a prefix of the tokens. */
   case Syntax(failure: SyntaxFailure, position: SourcePosition)
 
-  /** A formula parsed, but tokens remained. `first` is held apart, so at least one remains. */
-  case Trailing(first: TokenKind, rest: List[TokenKind], position: SourcePosition)
+  /**
+   * A formula parsed, but tokens remained. `first` is held apart, so at least one remains. `rest`
+   * holds at most [[ParseError.TrailingKept]] of the tokens after it, and `omitted` counts those cut,
+   * so the refusal's size does not grow with the input.
+   */
+  case Trailing(first: TokenKind, rest: List[TokenKind], omitted: Int, position: SourcePosition)
 
   /** Lexing failed before parsing. */
   case Lex(failure: LexFailure, position: SourcePosition)
@@ -33,8 +37,34 @@ enum ParseError:
   /** A human-readable message, uniform across variants (for logging). */
   def message: String = this match
     case Syntax(failure, _)       => failure.message
-    case Trailing(first, rest, _) => s"Unparsed input: ${(first :: rest).map(_.label).mkString(" ")}"
+    case Trailing(first, rest, omitted, _) =>
+      s"Unparsed input: ${ParseError.trailingLabels(first, rest, omitted)}"
     case Lex(failure, _)          => failure.message
     case Nesting(failure, _)      => failure.message
+
+end ParseError
+
+object ParseError:
+
+  /**
+   * The leftover tokens a trailing refusal keeps after the first. Chosen by this library: enough to
+   * show where parsing stopped, and a fixed size whatever the input's length.
+   */
+  val TrailingKept: Int = 7
+
+  /**
+   * `rest` cut to [[TrailingKept]], with the count of the tokens cut.
+   * {{{
+   * keepTrailing(List.fill(9)(TokenKind.Comma)) == (List.fill(7)(TokenKind.Comma), 2)
+   * }}}
+   */
+  def keepTrailing(rest: List[TokenKind]): (List[TokenKind], Int) =
+    val (kept, cut) = rest.splitAt(TrailingKept)
+    (kept, cut.size)
+
+  /** The labels of `first` and `rest` joined by spaces, then ` and <omitted> more` when tokens were cut. */
+  def trailingLabels(first: TokenKind, rest: List[TokenKind], omitted: Int): String =
+    val labels = (first :: rest).map(_.label).mkString(" ")
+    if omitted > 0 then s"$labels and $omitted more" else labels
 
 end ParseError
