@@ -61,6 +61,15 @@ version.
   body that begins with digits, such as `forall 1. 2 = y`, now lexes `1. 2` as
   the one numeral `1.2` and is refused. `VagueQueryParser.parse` already read it
   so.
+- **A trailing-tokens refusal has a fixed size.**
+  `ParseRefusal.TrailingTokens` is `(first, rest, omitted)` and
+  `ParseError.Trailing` is `(first, rest, omitted, position)`. `rest` holds at
+  most `ParseError.TrailingKept` tokens, which is 7, and `omitted` counts the
+  tokens cut. The message ends with ` and <omitted> more` when tokens were cut.
+  A consumer's match on either case gains one argument.
+- **`LiteralParser[Double]` refuses a numeral beyond the range of `Double`.**
+  Such a numeral read as an infinity. It now gives
+  `TypeCheckError.UnparseableConstant`.
 
 ### Removed (breaking)
 
@@ -99,6 +108,9 @@ version.
   A quantifier whose last variable is named by digits brackets a body that
   begins with a digit, so `forall 1. (0.5 = x)` no longer reads back as
   `forall 1.0. 5 = x`.
+- When a dispatcher refuses the scope for more than one sampled element,
+  `TypedSemantics.evaluate` reports the refusal of the first element in the
+  domain's order. It followed a set's iteration order.
 
 ## 0.23.0
 

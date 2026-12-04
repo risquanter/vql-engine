@@ -9,7 +9,8 @@ import vql.error.LiteralKind
  * Coverage:
  *   - Long parser: positive/negative integers; rejects non-numeric, rejects decimal text (no
  *     implicit float→long).
- *   - Double parser: decimals; integer literals widen to Double; rejects non-numeric.
+ *   - Double parser: decimals; integer literals widen to Double; rejects non-numeric and a numeral
+ *     beyond the range of Double.
  *   - Both read numerals, and `asValidator` keeps the kind.
  */
 class LiteralParserSpec extends FunSuite:
@@ -34,6 +35,9 @@ class LiteralParserSpec extends FunSuite:
 
   test("LiteralParser[Double] rejects non-numeric input"):
     assert(summon[LiteralParser[Double]].parse("abc").isLeft)
+
+  test("LiteralParser[Double] rejects a numeral beyond the range of Double"):
+    assert(summon[LiteralParser[Double]].parse("1" + "0" * 400).isLeft)
 
   test("LiteralParser[Long] and LiteralParser[Double] read numerals"):
     assertEquals(summon[LiteralParser[Long]].kind, LiteralKind.Numeral)

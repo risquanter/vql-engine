@@ -55,7 +55,7 @@ object ParseError:
   /**
    * `rest` cut to [[TrailingKept]], with the count of the tokens cut.
    * {{{
-   * keepTrailing(List.fill(9)(TokenKind.Comma)) == (List.fill(7)(TokenKind.Comma), 2)
+   * keepTrailing(List.fill(9)(TokenKind.UnknownOperator)) == (List.fill(7)(TokenKind.UnknownOperator), 2)
    * }}}
    */
   def keepTrailing(rest: List[TokenKind]): (List[TokenKind], Int) =

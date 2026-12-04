@@ -33,13 +33,14 @@ object LiteralParser:
 
   /**
    * Parse a `Double` literal, written as a numeral. Accepts integer text (widens to `Double`).
+   * Refuses a numeral beyond the range of `Double`, which would otherwise read as an infinity.
    */
   given LiteralParser[Double] with
 
     def kind: LiteralKind = LiteralKind.Numeral
 
     def parse(s: String): Either[String, Double] =
-      s.toDoubleOption.toRight(s"LiteralParser[Double]: cannot parse '$s' as Double")
+      s.toDoubleOption.filter(_.isFinite).toRight(s"LiteralParser[Double]: cannot parse '$s' as a finite Double")
 
   /**
    * A `String` parser is intentionally not provided as a library given. Consumers opt in per-sort

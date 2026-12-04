@@ -2,7 +2,7 @@ package vql.parser
 
 import lexer.{Found, GrammarSymbol, LexFailure, SymbolText, TokenKind, VariableText, WordText}
 import logic.{FOL, FOLUtil, Formula, Term}
-import parser.{SourcePosition, SyntaxFailure}
+import parser.{ParseError, SourcePosition, SyntaxFailure}
 import parser.NestingFailure.TooManyOperators
 import vql.error.{ParseContext, ParseRefusal, QueryError, QuantifierPart, TypeCheckError}
 import vql.logic.ParsedQuery
@@ -593,11 +593,16 @@ class VagueQueryParserSpec extends munit.FunSuite:
     )
   }
 
-  test("TrailingTokens holds every remaining token") {
+  test("TrailingTokens holds the first token, at most seven more and the count of the rest") {
     assertRefused(
       "Q[~]^{1/2} x (country(x), large(x)) extra tokens",
-      ParseRefusal.TrailingTokens(word("extra"), List(word("tokens"))),
+      ParseRefusal.TrailingTokens(word("extra"), List(word("tokens")), 0),
       "Unexpected tokens after query: extra tokens",
+    )
+    assertRefused(
+      "Q[~]^{1/2} x (country(x), large(x)) " + List.fill(2000)("z").mkString(" "),
+      ParseRefusal.TrailingTokens(word("z"), List.fill(ParseError.TrailingKept)(word("z")), 1992),
+      "Unexpected tokens after query: z z z z z z z z and 1992 more",
     )
   }
 

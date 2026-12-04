@@ -144,7 +144,7 @@ object TypedSemantics:
       val n       = SampleSizeCalculator.calculateSampleSize(rangeElements.size, samplingParams)
       val sampler = HDRSampler[Value](hdrConfig)
       val sample  = sampler.sample(rangeElements, n)
-      for satisfying <- collectSatisfyingSample(query, model, baseEnv, sample)
+      for satisfying <- collectSatisfyingSample(query, model, baseEnv, rangeElements.filter(sample.contains))
       yield
         val estimate = ProportionEstimator.estimateFromCount(
           successes = satisfying.size,
@@ -158,11 +158,15 @@ object TypedSemantics:
           satisfyingElements = satisfying,
         )
 
+  /**
+   * The sampled elements the scope holds for. `sample` is walked in the range's order, so the first
+   * refusal met is the first in the domain's order (ADR-025).
+   */
   private def collectSatisfyingSample(
     query: BoundQuery,
     model: RuntimeModel,
     baseEnv: Env,
-    sample: Set[Value],
+    sample: Vector[Value],
   ): Either[QueryError, Set[Value]] =
     sample.foldLeft[Either[QueryError, Set[Value]]](Right(Set.empty)) { (acc, candidate) =>
       for

@@ -1,7 +1,7 @@
 package vql.parser
 
 import lexer.{Found, GrammarSymbol, Lexer, LexerError, Token, TokenKind, VariableText, WordText}
-import parser.{FOLAtomParser, FormulaParser, NestingBound, SourcePosition}
+import parser.{FOLAtomParser, FormulaParser, NestingBound, ParseError, SourcePosition}
 import parser.Combinators.{ParseFailure, SyntaxError, tokenLabel}
 import util.StringUtil
 import vql.error.{ParseContext, ParseRefusal, QueryError, QueryException, QuantifierPart}
@@ -42,8 +42,9 @@ object VagueQueryParser:
    *
    * Three things differ from the OCaml. The lexer joins decimals. [[NestingBound.check]] runs on
    * the tokens before `pfn`. Leftover tokens are `ParseRefusal.TrailingTokens` in a `Left` where
-   * the OCaml writes `failwith "Unparsed input"`, and every failure the lexer or a parser throws is
-   * returned as a `Left`.
+   * the OCaml writes `failwith "Unparsed input"`, holding the first of them, at most
+   * `ParseError.TrailingKept` more and the count of the rest. Every failure the lexer or a parser
+   * throws is returned as a `Left`.
    *
    * `Left(QueryError.ParseError)` when the text is no query, or when its tokens cross a limit of
    * [[NestingBound]] before any parsing. `Left(QueryError.ValidationError)` when a parsed query
@@ -60,7 +61,8 @@ object VagueQueryParser:
           remaining match
             case Nil           => Right(query)
             case first :: more =>
-              Left(refused(ParseRefusal.TrailingTokens(TokenKind.of(first), more.map(TokenKind.of))))
+              val (kept, omitted) = ParseError.keepTrailing(more.map(TokenKind.of))
+              Left(refused(ParseRefusal.TrailingTokens(TokenKind.of(first), kept, omitted)))
     catch
       case e: QueryException =>
         Left(e.error)

@@ -102,6 +102,20 @@ class KleeneEvaluationSpec extends FunSuite:
     assertEquals(satisfying(BoundFormula.And(sOfF, atom(r, x))), Right(Set("a1")))
   }
 
+  test("a scope refused for every element reports the first element in the domain's order") {
+    val names    = (19 to 0 by -1).map(i => s"e$i").toList
+    val refusing = MapDispatcher(
+      predicates = Map(q -> (args => args.head.extract[String].flatMap(name => Left[String, Boolean](s"q is unknown for $name")))),
+      functions = Map.empty,
+    )
+    val ordered  = RuntimeModel(domains = Map(asset -> OrderedDomain.of(names)), dispatcher = refusing)
+    val query    = BoundQuery(Quantifier.mkAbout(1, 2, 0.01), x, BoundFormula.True, atom(q, x))
+    assertEquals(
+      TypedSemantics.evaluate(query, ordered, samplingParams = SamplingParams.exact).map(_.satisfyingElements),
+      Left(QueryError.EvaluationError(EvaluationFailure.PredicateRefused(q, "q is unknown for e0"))),
+    )
+  }
+
   test("a failure that is not a dispatcher refusal fails at once, even where another operand decides") {
     val mismatched = atom(t, BoundVar(VariableText.of("x"), other))
     assertEquals(

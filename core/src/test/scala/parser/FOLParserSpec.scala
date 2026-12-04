@@ -143,8 +143,15 @@ class FOLParserSpec extends FunSuite:
   test("parse returns Left (Trailing) on unparsed trailing input") {
     assertEquals(
       FOLParser.parse("P(x) )"),
-      Left(ParseError.Trailing(TokenKind.Symbol(GrammarSymbol.RParen), Nil, SourcePosition.Unknown)),
+      Left(ParseError.Trailing(TokenKind.Symbol(GrammarSymbol.RParen), Nil, 0, SourcePosition.Unknown)),
     )
+  }
+
+  test("Trailing keeps the first token and seven more, and counts the rest") {
+    val z      = TokenKind.Word(WordText("z"))
+    val result = FOLParser.parse("P(x) " + List.fill(2000)("z").mkString(" "))
+    assertEquals(result, Left(ParseError.Trailing(z, List.fill(ParseError.TrailingKept)(z), 1992, SourcePosition.Unknown)))
+    assertEquals(result.left.map(_.message), Left("Unparsed input: z z z z z z z z and 1992 more"))
   }
 
   test("parse returns Left (Syntax) on empty input") {
@@ -209,7 +216,7 @@ class FOLParserSpec extends FunSuite:
   test("parseWithLexer returns Left (Trailing) with remaining on trailing input") {
     assertEquals(
       FOLParser.parseWithLexer("P(x) extra", lexer.Lexer.lex),
-      Left(ParseError.Trailing(TokenKind.Word(WordText("extra")), Nil, SourcePosition.Unknown)),
+      Left(ParseError.Trailing(TokenKind.Word(WordText("extra")), Nil, 0, SourcePosition.Unknown)),
     )
   }
 

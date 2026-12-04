@@ -1,7 +1,7 @@
 package vql.error
 
 import lexer.{Found, GrammarSymbol, LexFailure, TokenKind, WordText}
-import parser.{NestingFailure, SyntaxFailure}
+import parser.{NestingFailure, ParseError, SyntaxFailure}
 
 /** What the parser was about to read when it needed a symbol. */
 enum ParseContext(val label: String):
@@ -33,7 +33,12 @@ enum ParseRefusal:
   case VariableExpected(found: Found)
   case AnswerVariableExpected(found: Found)
   case SymbolExpected(expected: GrammarSymbol, before: ParseContext, found: Found)
-  case TrailingTokens(first: TokenKind, rest: List[TokenKind])
+
+  /**
+   * Tokens remained after the query: the first, at most `ParseError.TrailingKept` after it, and
+   * the count of those cut.
+   */
+  case TrailingTokens(first: TokenKind, rest: List[TokenKind], omitted: Int)
   case Formula(failure: SyntaxFailure)
   case Lexical(failure: LexFailure)
   case Nesting(failure: NestingFailure)
@@ -58,8 +63,8 @@ enum ParseRefusal:
       s"Expected '${expected.text}' before ${before.label}, got '${k.label}'"
     case SymbolExpected(expected, before, Found.EndOfInput) =>
       s"Expected '${expected.text}' before ${before.label}, got end of input"
-    case TrailingTokens(first, rest)                      =>
-      s"Unexpected tokens after query: ${(first :: rest).map(_.label).mkString(" ")}"
+    case TrailingTokens(first, rest, omitted)             =>
+      s"Unexpected tokens after query: ${ParseError.trailingLabels(first, rest, omitted)}"
     case Formula(failure)                                 => failure.message
     case Lexical(failure)                                 => s"Lexer error: ${failure.message}"
     case Nesting(failure)                                 => failure.message

@@ -372,7 +372,7 @@ class FOLAtomParserSpec extends FunSuite:
   test("fail on unparsed input") {
     assertEquals(
       FOLParser.parse("P(x) )"),
-      Left(ParseError.Trailing(TokenKind.of(Token.RParen), Nil, SourcePosition.Unknown)),
+      Left(ParseError.Trailing(TokenKind.of(Token.RParen), Nil, 0, SourcePosition.Unknown)),
     )
   }
 

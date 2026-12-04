@@ -54,7 +54,8 @@ object FOLParser:
    * failure the lexer or a parser throws is returned as a `Left`.
    *
    * `Left(ParseError.Lex)` on a lexer error, with the offset of the refused character.
-   * `Left(ParseError.Trailing)` when a formula parses but tokens remain. `Left(ParseError.Syntax)`
+   * `Left(ParseError.Trailing)` when a formula parses but tokens remain, holding the first of them,
+   * at most [[ParseError.TrailingKept]] more and the count of the rest. `Left(ParseError.Syntax)`
    * when a parser throws its own failure. `Left(ParseError.Nesting)` when the tokens cross a limit
    * of [[NestingBound]], before any parsing. Any other exception, including one the custom `lexer`
    * throws, propagates.
@@ -72,7 +73,8 @@ object FOLParser:
           rest match
             case Nil           => Right(result)
             case first :: more =>
-              Left(ParseError.Trailing(TokenKind.of(first), more.map(TokenKind.of), SourcePosition.Unknown))
+              val (kept, omitted) = ParseError.keepTrailing(more.map(TokenKind.of))
+              Left(ParseError.Trailing(TokenKind.of(first), kept, omitted, SourcePosition.Unknown))
     catch
       case e: LexerError   => Left(ParseError.Lex(e.failure, SourcePosition.At(s.length - e.remaining)))
       case e: ParseFailure => Left(ParseError.Syntax(e.failure, SourcePosition.Unknown))
