@@ -728,3 +728,40 @@ workflow, and installing the checked file. If the runner image already carries
 to pin.
 
 **Context:** the security review of 0.24.0, the supply-chain pass.
+
+---
+
+## T-019 — `adaptiveEstimate` reports a fixed-size interval after choosing its own size
+
+**Status:** OPEN.
+
+`ProportionEstimator.adaptiveEstimate` in
+`core/src/main/scala/vql/sampling/ProportionEstimator.scala` draws a sample,
+computes its interval, and stops when the interval's half-width is at most ε.
+Otherwise it grows the sample by half and looks again, up to `maxIterations`
+times. It returns the last interval, computed as if that sample size had been
+fixed before any element was read.
+
+A Wilson interval at level α covers the true share with probability 1 − α when
+the sample size does not depend on the data. Here it does: the half-width is
+`z × sqrt(p̂(1 − p̂)/n)` to first order, so a sample whose share happens to lie
+far from 1/2 stops earlier. The returned interval then covers the true share
+less often than 1 − α. The size of the shortfall is not measured.
+
+No code in `core/src/main` calls the function. The typed pipeline computes one
+sample size before it reads an element. One test in `SamplingSpec` calls it.
+Register does not call it.
+
+**What a plan has to decide:**
+
+- **Keep it and correct the level.** Each look uses the level
+  `α / (maxIterations + 1)`, so the looks together stay within α. The intervals
+  get wider and the function keeps its signature.
+- **Keep it and fix the size first.** A first sample estimates the share, the
+  final size is computed from that estimate, and only the final sample's
+  interval is reported. This is two-stage sampling, and it changes which
+  elements are read.
+- **Remove it.** No caller exists, and the pipeline's sample size already
+  meets ε for every share, because it is computed for the share 1/2.
+
+**Context:** the complex review of 0.24.0, the pass over the sampled path.

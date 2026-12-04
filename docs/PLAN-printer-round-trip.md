@@ -1,8 +1,9 @@
 # Implementation Plan: Printer Round Trip
 
 **Status:** Written 2026-11-26, rewritten the same day on the user's ruling for
-literal kinds. `PRT-D-1` is ruled (§5). No decision is open. Presented for
-approval.
+literal kinds. `PRT-D-1` is ruled (§5). §11, added 2026-12-04, holds the fixes
+that the reviews of this release brought: `PRT-D-2` to `PRT-D-5` are ruled, and
+`PRT-D-6` is open.
 **Version this was read at:** 0.23.0.
 **Target version:** 0.24.0. `Term` gains a case, `TypeCatalog.literalValidators`
 changes type, `TypeCheckError` gains a case, and a number written between
@@ -1042,3 +1043,544 @@ signature: `printBinaryInfix` already takes the associativity as a parameter.
 
 Register adopts the release in `PLAN-MITIGATION-DESIGN-VIEW.md` §12, in the
 repository `register`.
+
+---
+
+## 11. Continuation: fixes from the reviews of this release
+
+Three reviews ran on 0.24.0 before its release: a security review, a routine
+review and a complex review. Their coverage entries are in
+`docs/reviews/REVIEW-main.md`. This section records what they changed. §11.1
+lists what has landed. §11.2 to §11.4 specify what is still to build. All of
+it ships in 0.24.0, which is not yet released.
+
+### 11.1 Landed
+
+- **`PRT-D-2`, ruled 2026-12-04: a trailing-tokens refusal keeps a fixed
+  number of tokens.** `ParseError.Trailing` is
+  `(first, rest, omitted, position)` and `ParseRefusal.TrailingTokens` is
+  `(first, rest, omitted)`. `rest` holds at most `ParseError.TrailingKept`
+  tokens. The number 7 is chosen by this library and equals the limit register
+  already applied.
+- `LiteralParser[Double]` refuses a numeral that is not finite.
+- `TypedSemantics.evaluateOverRange` passes the sample to scope evaluation in
+  the range's order, so the refusal reported is the first in domain order
+  (ADR-025 §3, §5).
+- `TypedSemantics.elementsWhere` is the one walk behind range extraction,
+  scope evaluation and `satisfyingSet`.
+- `.github/workflows/scala-steward.yml` imports its signing key with a shell
+  step and uses no third-party action for it.
+
+### 11.2 `PRT-D-3`, ruled 2026-12-04: exact evaluation is a case of its own
+
+**The symbols this section uses.** Each is the name `docs/VagueQuantifiers.md`
+and ADR-003 give it.
+
+- **N** is the number of elements in the query's range. The range is the set
+  of elements the query is about, and the sample is drawn from it. The code
+  calls N `populationSize`.
+- **n** is the number of those N elements the scope is evaluated on. The code
+  calls it `sampleSize`. It is never above N.
+- **p** is the share of the n evaluated elements that satisfy the scope.
+- **ε** is the margin of error a caller asks for, `SamplingParams.epsilon`.
+- **z** is the critical value of the caller's confidence level,
+  `SamplingParams.zScore`. It is 1.96 at 95%.
+- **n₀** is the sample size the margin ε needs when the range is unlimited,
+  `z² / (4ε²)`.
+
+**The defect.** `SamplingParams.exact` is ε = 1e-6, and the sample-size
+formula is `n = ceil(n₀ / (1 + n₀/N))`. The formula equals
+`ceil(N − N²/(N + n₀))`, which is N only while `N² < N + n₀`. With ε = 1e-6
+that holds for a range of up to 1 287 914 elements. Above it, the setting
+named exact leaves elements unevaluated. The formula's value is below N for
+every ε above zero, so exactness came from rounding.
+
+**The ruling.** The user ruled option B: exactness is stated, not computed.
+
+**Signatures.** `core/src/main/scala/vql/sampling/SamplingParams.scala`:
+
+```scala
+/** How many of a range's elements the scope is evaluated on. */
+enum EvaluationMode:
+  /** Every element. The proportion is the true one, and its interval is that one value. */
+  case Exact
+
+  /** A sample whose size `params` sets. */
+  case Sampled(params: SamplingParams)
+```
+
+`SamplingParams.exact` is removed. Family: the sampling settings of
+`SamplingParams.scala`, where `case class SamplingParams(epsilon: Double,
+alpha: Double)` is the existing member. No existing type denotes the choice
+between a full count and a sample. The type is pure data, so it is an `enum`
+(ADR-006). Its name and its case names are the rows "Exact" and "Sampled" of
+"Evaluation Modes" in `docs/VagueQuantifiers.md`.
+
+`core/src/main/scala/vql/sampling/SampleSizeCalculator.scala`:
+
+```scala
+/**
+ * The number of the `populationSize` elements the scope is evaluated on: all of them under
+ * `Exact`, and `calculateSampleSize(populationSize, params)` under `Sampled(params)`.
+ */
+def sampleSize(populationSize: Int, mode: EvaluationMode): Int
+
+/**
+ * The Wilson interval of a sample of `sampleSize` elements drawn without repeats from
+ * `populationSize` elements. A sample that is the whole population gives `(proportion, proportion)`.
+ */
+def confidenceInterval(
+  proportion: Double,
+  sampleSize: Int,
+  populationSize: Int,
+  params: SamplingParams,
+): (Double, Double)
+```
+
+The existing `confidenceInterval(proportion, sampleSize, params)` stays, for a
+sample whose population size is not known. An `Int` here is a count and a
+`Double` a share or a bound. The engine has no type for either, as the
+existing signatures of this object show.
+
+`core/src/main/scala/vql/sampling/ProportionEstimator.scala`:
+
+```scala
+case class ProportionEstimate(
+  proportion: Double,
+  sampleSize: Int,
+  successes: Int,
+  confidenceInterval: (Double, Double),
+  marginOfError: Double,
+  mode: EvaluationMode)
+
+object ProportionEstimate:
+  def empty(mode: EvaluationMode): ProportionEstimate
+
+object ProportionEstimator:
+  /** Requires `sampleSize <= populationSize`, and `sampleSize == populationSize` under `Exact`. */
+  def estimateFromCount(
+    successes: Int,
+    sampleSize: Int,
+    populationSize: Int,
+    mode: EvaluationMode,
+  ): ProportionEstimate
+```
+
+`ProportionEstimate.params` becomes `mode`, because an exact result has no
+sampling settings. `estimate`, `estimateWithSampling`, `adaptiveEstimate` and
+`batchEstimate` keep their `params: SamplingParams` and record
+`EvaluationMode.Sampled(params)`. Their intervals are unchanged.
+`ProportionEstimate.toString` prints the confidence level its mode holds, and
+no level under `Exact`. It prints "95%" for every estimate today.
+
+`core/src/main/scala/vql/typed/TypedSemantics.scala` and
+`core/src/main/scala/vql/semantics/VagueSemantics.scala`:
+
+```scala
+def evaluate(
+  query: BoundQuery,
+  model: RuntimeModel,
+  answerTuple: Map[VariableText, Value],
+  mode: EvaluationMode,
+  hdrConfig: HDRConfig,
+): Either[QueryError, EvaluationOutput[Value]]
+
+def evaluateTyped(
+  query: ParsedQuery,
+  folModel: FolModel,
+  answerTuple: Map[VariableText, Value],
+  mode: EvaluationMode,
+  hdrConfig: HDRConfig,
+): Either[QueryError, EvaluationOutput[Value]]
+```
+
+The parameter `samplingParams: SamplingParams = SamplingParams.exact` becomes
+`mode`. No parameter of either function has a default (ruled 2026-12-04).
+Today `answerTuple` defaults to `Map.empty`, `samplingParams` to
+`SamplingParams.exact` and `hdrConfig` to `HDRConfig.default`. A default lets
+a caller choose the mode and the seed of the sample without writing either, so
+the choice is visible nowhere. Every caller now writes all three: `Map.empty`
+for a query with no answer variable, the mode, and `HDRConfig.default` or its
+own seed. The private `evaluateOverRange` and `emptyResult` take the mode.
+`core/src/main/scala/examples/VagueDemo.scala` passes `Map.empty`,
+`EvaluationMode.Exact` and `HDRConfig.default`.
+
+**Behaviour.**
+
+- Under `Exact` every element of the range is evaluated, so n = N whatever the
+  size of the range. No formula computes it. One evaluation path remains: the
+  mode sets n, and everything after it is shared.
+- The interval of the typed pipeline applies the finite population correction.
+  The variance of a share measured on n of N elements drawn without repeats is
+  `p(1−p)/n × (N−n)/(N−1)`. That is the variance of a sample of
+  `m = n(N−1)/(N−n)` elements drawn with repeats, so the Wilson interval is
+  computed at `m`. At n = N the variance is zero and the interval is the share
+  itself. The method is chosen here. ADR-003 §4 states that the interval
+  carries this correction, and the code applied none.
+- A result under `Exact` has the interval `(p, p)` and the margin 0. A sampled
+  result's interval is narrower than before whenever n is a large part of N.
+  `satisfied` is decided from the share alone, as before.
+
+**The verdict uses the threshold the query states (ruled 2026-12-04).**
+
+The defect: `TypedSemantics.evaluate` turns the parsed `Quantifier` into a
+`VagueQuantifier` with `VagueQuantifier.fromQuantifier`, which holds the
+threshold as the `Double` `k.toDouble / n.toDouble`. `VagueQuantifier.evaluate`
+then calls `toQuantifier`, which writes that `Double` as `round(t × 1000) / 1000`,
+and judges against the rounded ratio. `VagueQueryResult.isSignificant` reads
+the same rounded ratio. A threshold of `1/3` is judged as `0.333`. With "at
+most 1/3", tolerance 0 and a share of exactly 1/3, the verdict is "not
+satisfied".
+
+`core/src/main/scala/vql/quantifier/VagueQuantifier.scala`:
+
+```scala
+sealed trait VagueQuantifier:
+  def toQuantifier: Quantifier
+
+  /** The shares this quantifier accepts, as `(lower, upper)` within `[0, 1]`, from its own target and tolerance. */
+  def acceptanceRange: (Double, Double)
+
+  /** Whether `proportion` is accepted, by the comparison of `Quantifier.accepts` on this quantifier's own target. */
+  def evaluate(proportion: Double): Boolean
+```
+
+`evaluate` is abstract, and each case states its comparison on its own
+`Double`: `Approximately` as `math.abs(proportion - target) <= tolerance`,
+`AtLeast` as `proportion >= threshold - tolerance`, `AtMost` as
+`proportion <= threshold + tolerance`. These are the three expressions of
+`Quantifier.accepts`, on the same `Double` that `fromQuantifier` computes. So
+for a parsed query the verdict equals
+`Quantifier.accepts(query.quantifier, share, Quantifier.tolerance(query.quantifier))`.
+`Approximately.lowerBound` and `upperBound` already hold its range.
+`toQuantifier` keeps its three decimals and is no longer on the path to a
+verdict.
+
+`core/src/main/scala/vql/result/VagueQueryResult.scala`: `isSignificant` reads
+`quantifier.acceptanceRange`. No signature changes.
+
+A `Double` here is a share, as in the existing signatures of both files.
+
+**`significantDifference` uses the critical value of its level (ruled
+2026-12-04).** `ProportionEstimator.significantDifference` holds the critical
+values of the levels 0.05 and 0.01 and uses the first for every other level.
+A call at level 0.10 is judged at 0.05.
+
+`core/src/main/scala/vql/sampling/NormalApprox.scala`:
+
+```scala
+/** The z with `P(|Z| > z) = alpha` for a standard normal Z. Requires `alpha` in (0, 1). */
+def twoTailedCritical(alpha: Double): Double
+```
+
+It is `inverseCDF(1.0 - alpha / 2.0)`, the expression `SamplingParams.zScore`
+holds today. `zScore` calls it, and so does `significantDifference`, whose
+signature is unchanged. The constants `Alpha99`, `AlphaTolerance`,
+`ZCritical95` and `ZCritical99` go. Family: the functions of `NormalApprox`,
+where `def inverseCDF(p: Double): Double` is an existing member.
+
+`ProportionEstimator.adaptiveEstimate` is not changed here. Its stopping rule
+is T-019 in `docs/TODOS.md`.
+
+### 11.3 `PRT-D-4`, ruled 2026-12-04: a token's text is at most 256 characters
+
+**The defect.** A trailing-tokens refusal keeps eight tokens, and each token
+keeps its whole text. `WordText` checks which characters a word holds and not
+how many. A caller that sends one word of a million letters receives a refusal
+of a million characters. ADR-022 §1 says "A refusal's size does not grow with
+the input".
+
+**The rulings.** The user ruled option B: the engine bounds a token's text.
+The user then ruled where the check runs: in the lexer, as a `LexFailure`, so
+the refusal carries the offset of the token.
+
+**Signatures.** `core/src/main/scala/lexer/TokenText.scala`:
+
+```scala
+object TokenText:
+  /** The most characters a word or a quoted literal's content holds. */
+  val MaxLength: Int = 256
+
+  /** The most characters a joined decimal holds: two words and the dot between them. */
+  val MaxDecimalLength: Int = 2 * MaxLength + 1
+```
+
+`WordText.apply` adds `value.length <= TokenText.MaxLength` to its `require`.
+`DecimalText.apply` and `LiteralText.apply` add
+`value.length <= TokenText.MaxDecimalLength`, because a `LiteralText` also
+holds a numeral. `LiteralText.admits` and `VariableText.admits` add the
+condition of the type they test for, so `admits` and `apply` agree.
+`SymbolText.admitsPredicate` and `admitsFunction` follow through
+`VariableText.admits`.
+
+The number 256 is chosen by this library. Register's longest name is 64
+characters and its whole query is at most 2 048 (`OpaqueTypes.scala` in the
+repository `register`). The number 513 follows from it: `Lexer` joins a
+decimal from two words after lexing, when no offset is left to report, so the
+decimal's limit is the most two words within the limit can make.
+
+`core/src/main/scala/lexer/LexFailure.scala`:
+
+```scala
+enum LexFailure:
+  case UnterminatedLiteral
+  case NewlineInLiteral
+  case RefusedLiteralCharacter
+
+  /** A word or a quoted literal holds more than `limit` characters. */
+  case TokenTooLong(limit: Int)
+```
+
+Its message is `s"A word or a quoted literal holds more than $limit characters"`.
+Family: `LexFailure`, why `Lexer.lex` refused its input, where
+`case RefusedLiteralCharacter` is an existing member. `NestingFailure` holds
+limits too, and it is not joined: its cases are found by counting tokens and
+carry no position, and this one is found while one token is read. The `Int`
+is a count, as `limit: Int` is in `NestingFailure`.
+
+`core/src/main/scala/lexer/Lexer.scala`, no signature changes:
+
+- `lex`, in the branch that reads an alphanumeric run, throws
+  `LexerError(LexFailure.TokenTooLong(TokenText.MaxLength), afterSpace.length)`
+  when the run is longer than the limit. `remaining` counts from the word's
+  first character.
+- `lexStringLit` throws the same failure when the content passes the limit
+  before the closing quote. `remaining` counts from the opening quote, so both
+  refusals point at the start of the token.
+
+**Behaviour.**
+
+- `FOLParser.parse` and `VagueQueryParser.parse` refuse a text holding a longer
+  word or literal with `ParseError.Lex` or `ParseRefusal.Lexical`, and
+  `SourcePosition.At` the token's first character. Both boundaries already
+  convert a `LexerError` so.
+- `NestingBound` and `NestingFailure` are unchanged.
+- A `Token.OpSym` is not bounded. A refusal carries an unknown operator as
+  `TokenKind.UnknownOperator`, which holds no text.
+- A lexer passed to `FOLParser.parseWithLexer` keeps the limit as it keeps the
+  alphabet. A `Token.Word` it returns outside either makes `WordText` throw
+  an `IllegalArgumentException`, which propagates as today.
+- A caller that builds a `VariableText`, a `SymbolText` or a `LiteralText`
+  from a longer string gets an `IllegalArgumentException`, as for any other
+  text no query can produce (ADR-012).
+- A trailing-tokens refusal then holds at most eight tokens of at most 513
+  characters each.
+
+### 11.4 `PRT-D-5`, ruled 2026-12-04: `Extract[Double]` accepts every numeric carrier that is exactly a `Double`
+
+**The defect.** `Extract[Double]` tests `case d: Double`, then `case n: Long`.
+On Scala.js every number other than a `Long` is one JavaScript number, so an
+`Int` carrier passes the first test. On the JVM it passes neither and is
+refused. One model evaluates on one build and is refused on the other.
+
+**The ruling.** The user ruled option B, provided it is correct for the query
+language and the vague semantics. It is. A number written in a query becomes a
+`Long` or a `Double` carrier through the library's parsers, so no query text
+reads differently. The share a query computes counts elements, and extraction
+decides only what a dispatcher receives. Each added conversion is exact.
+
+**The change.** `core/src/main/scala/vql/typed/Extract.scala`:
+
+```scala
+/** Extract a `Double` carrier; widens a `Long`, `Int`, `Short`, `Byte` or `Float` carrier. */
+given Extract[Double] with
+
+  def apply(v: Value): Either[String, Double] =
+    v.raw match
+      case d: Double => Right(d)
+      case n: Long   => Right(n.toDouble)
+      case n: Int    => Right(n.toDouble)
+      case n: Short  => Right(n.toDouble)
+      case n: Byte   => Right(n.toDouble)
+      case f: Float  => Right(f.toDouble)
+      case other     =>
+        Left(s"Extract[Double]: expected a numeric carrier for sort '${v.sort.value}', got ${describe(other)}")
+```
+
+The signature is unchanged. A `Float` keeps its own value, so the `Float`
+nearest to 0.1 reads as 0.100000001490116 and does not equal the numeral 0.1
+of a query. Scala.js already behaves so. The class name `describe` prints
+still differs between the builds, and the scaladoc says so.
+
+### 11.5 Open decision
+
+**`PRT-D-6` — whether a result carries the domain's order.**
+`EvaluationOutput.rangeElements`, `satisfyingElements` and the result of
+`satisfyingSet` are `Set[Value]`. The engine computes each in the domain's
+order and returns a set that lists by hash code. The semantics this plan
+records are set-based (`docs/VagueQuantifiers.md`, "Semantics", and ADR-017
+§6), and no code in register depends on the order. The options:
+
+- **A.** Keep the sets, and state in scaladoc that they carry no order.
+- **B.** Return `Vector[Value]` in the domain's order. Three public signatures
+  change, with register's ADR-028 and two plans that are not yet implemented.
+- **C.** Keep the type `Set[Value]` and fill it in the domain's order with a
+  set that keeps insertion order. The order is then stated in scaladoc and not
+  in the type.
+
+Nothing in §11.2 to §11.4 depends on this decision.
+
+### 11.6 ADR alignment for §11.2 to §11.4
+
+| Record | Relevant | Verdict | Basis |
+|---|---|---|---|
+| ADR-001 | yes | compliant | `evaluateTyped` stays the entry of §5. One parameter is renamed, and its three defaults go. |
+| ADR-002 | yes | compliant | Both boundaries keep one `try/catch`, and its `LexerError` arm converts the new failure unchanged. |
+| ADR-003 | yes | amended | §3 rules that exact is "the degenerate case of 'sampled'" at ε = 1e-6. `PRT-D-3` replaces that. §4's sketch and its statement on the correction are brought to the code. |
+| ADR-004 | yes | compliant | `EvaluationMode` is inert data in `vql.sampling`. The limit and its failure sit in `lexer`, which imports only `util`. |
+| ADR-006 | yes | compliant | `EvaluationMode` is a pure-data `enum`. `TokenTooLong` joins a pure-data `enum` with a derived `message`. |
+| ADR-007 | yes | amended | `Lexer.lex` is a port of `intro.ml`, and its alphanumeric branch gains a length test and a `throw`. The user ruled this on 2026-12-04. The review criterion records it. C2, C10 and every lexer signature hold. `TokenText.scala` and `LexFailure.scala` are not ports. |
+| ADR-012 | yes | compliant | The length is part of what a `WordText` is, so it is a `require`. A too-long token in query text is a `Left` from the boundary. `twoTailedCritical` requires its level in (0, 1). |
+| ADR-014 | no | — | No sort partition and no quantifiability check changes. |
+| ADR-015 | yes | amended | §2 states the `Double` instance as "widens Long -> Double". `PRT-D-5` widens it. The carrier test stays inside the `Extract` instance. |
+| ADR-017 | yes | compliant | Range extraction stays exhaustive. §2 quotes ADR-003 §3's sentence, and that quotation is brought to the new wording. |
+| ADR-018 | no | — | `FragmentCheck` reads a parsed tree, whose texts are within the limit. |
+| ADR-020 | no | — | The binder is not edited. |
+| ADR-022 | yes | amended | §1's sentence on a refusal's size becomes true. §2 states the length of each text type. §3 states `LexFailure.TokenTooLong` and its offset. |
+| ADR-023 | yes | compliant | No error type moves, and `vql.error` gains no import. |
+| ADR-024 | yes | compliant | `NestingBound.check` is unchanged. The lexer stays iterative: the length test reads a run `lexwhile` has already returned. |
+| ADR-025 | yes | compliant | The sample is still drawn from the range in domain order and evaluated in that order. |
+| ADR-026 | yes | compliant | A literal's kind and the printer's round trip are unchanged. Every text `FOLParser.parse` returns is within the limit. |
+| ADR-016 | — | Proposed | Not validated against. |
+
+**What this continuation writes into the corpus.**
+
+- **ADR-003:** §3 is rewritten for `EvaluationMode`. §4 names
+  `estimateFromCount` with its current signature and states the correction.
+  The code sample of "Boolean Toggle for Exact vs Sampled" passes
+  `EvaluationMode`. The record still rules one evaluation path.
+- **ADR-015:** §2's sketch of `Extract[Double]`.
+- **ADR-017:** §2's quotation of ADR-003.
+- **ADR-007:** the review criterion gains a paragraph recording the length
+  test in `Lexer.lex`, as it records the iterative lexer.
+- **ADR-022:** §1 keeps its sentence. §2 states the two length limits. §3
+  states `LexFailure.TokenTooLong` with the offset of the token's first
+  character. The implementation table's row for `lexer/` names
+  `TokenText.MaxLength`.
+- **ADR-024:** no change. Its cross-ADR sentence "No single token is at fault"
+  stays true, because the length refusal is not a nesting refusal.
+- **`vql-adr-constraints`:** the Layer 3 row "ADR-003 × ADR-017" quotes the
+  degenerate-case sentence and is brought to the new wording.
+- **Layer 4.** The row "ADR-022 §2, §3 → register ADR-035 §5" applies. The
+  limit narrows what a text type holds, and `TokenTooLong` holds a number of
+  this library and no caller text. Register's ADR-035 §5 lists the lexer's
+  refusals, so it gains the new one. The row "ADR-001, ADR-015 → register
+  ADR-028" applies to the renamed parameter of `evaluateTyped`: ADR-028 §1–§2
+  names that entry.
+
+### 11.7 Verification
+
+Tests to add or change:
+
+- `SamplingSpec`: `sampleSize(N, Exact) == N` for 2, 1 287 915, 2 000 000 and
+  `Int.MaxValue`. `confidenceInterval` with the population size gives `(p, p)`
+  at n = N, and an interval inside the uncorrected one for 1 < n < N.
+- `VagueSemanticsTypedSpec`, end to end through parse, bind and evaluate: a
+  query under `EvaluationMode.Exact` returns `sampleSize == domainSize` and the
+  interval `(p, p)`. A query under `Sampled` returns a sample smaller than the
+  range.
+- Every call of `evaluate` and `evaluateTyped` in the specs passes
+  `answerTuple`, `mode` and `hdrConfig`. A call that passed
+  `samplingParams = SamplingParams.exact`, or left it out, passes
+  `EvaluationMode.Exact`. No assertion changes.
+- `VagueQuantifierSpec`: for every `k/n` with `n` up to 12, each of the three
+  kinds and the tolerances 0 and 0.1, `fromQuantifier(q).evaluate(p)` equals
+  `Quantifier.accepts(q, p, tolerance)` at `p = k/n` and at the two edges of
+  the range. `AtMost(1.0 / 3.0, 0.0).evaluate(2.0 / 6.0)` is true.
+- `VagueSemanticsTypedSpec`, end to end: "at most 1/3" with tolerance 0 over
+  six elements, two of them matching, is satisfied and significant.
+- `SamplingSpec`: `twoTailedCritical(0.05)` is 1.960 and
+  `twoTailedCritical(0.10)` is 1.645, each within 0.001. Two estimates whose z
+  lies between 1.645 and 1.960 differ significantly at level 0.10 and not at
+  0.05.
+- `LexerSpec`: a word of 256 characters lexes, and one of 257 throws
+  `LexerError(TokenTooLong(256), remaining)` with `remaining` counted from the
+  word's first character. The same holds for a quoted literal, counted from
+  its opening quote. A decimal of two 256-digit words lexes as one word.
+- `FOLParserSpec` and `VagueQueryParserSpec`: the text `p(x) /\ q(` followed
+  by a 257-letter word and `)` gives
+  `ParseError.Lex(TokenTooLong(256), SourcePosition.At(10))` and
+  `ParseRefusal.Lexical(TokenTooLong(256))` at the same position.
+- `TokenTextSpec`, or the spec that holds the text types' tests: `WordText`
+  throws at 257 characters, `DecimalText` and `LiteralText` at 514, and each
+  `admits` is false there.
+- `ExtractSpec`: an `Int`, a `Short`, a `Byte` and a `Float` carrier each
+  extract as a `Double`, on both platforms.
+- An existing assertion that parses a word longer than 256 characters is
+  presented before it is changed.
+
+Commands:
+
+```bash
+sbt "folEngineJVM/testOnly *NestingBoundStackSpec"   # expected: passes
+sbt test                                             # expected: both platforms pass
+```
+
+### 11.8 Consumer-document impact
+
+- `README.md`: every example call of `evaluateTyped` passes `answerTuple`,
+  `mode` and `hdrConfig`.
+- `docs/VagueQuantifiers.md`: the table "Evaluation Modes" names
+  `EvaluationMode.Exact` and `EvaluationMode.Sampled(SamplingParams.default)`.
+  The rows that name `estimateWithSampling` for the pipeline name
+  `estimateFromCount`.
+- `docs/Architecture.md`: the sentence "`SamplingParams.exact` forces n = N".
+- Scaladoc: `SamplingParams`, `SampleSizeCalculator`, `ProportionEstimate`,
+  `TypedSemantics.evaluate`, `VagueSemantics`, `VagueQuantifier`,
+  `VagueQueryResult`, `Lexer`, `LexFailure`, the three text types and
+  `Extract`.
+- `CHANGELOG.md`, under 0.24.0, "Changed (breaking)": `EvaluationMode` and the
+  removal of `SamplingParams.exact`; `evaluate` and `evaluateTyped` take
+  `answerTuple`, `mode` and `hdrConfig` with no default; the interval's
+  correction;
+  `ProportionEstimate.mode`; `LexFailure.TokenTooLong` and the two limits;
+  `Extract[Double]`'s wider acceptance. Under "Fixed": a verdict is judged
+  against the threshold the query states, and `significantDifference` uses the
+  critical value of its level. The entry on a trailing-tokens refusal states
+  the size bound that now holds.
+
+**What register must do.** This is written once into entry 72 of register's
+`docs/dev/TODO.md`:
+
+- `QueryServiceLive.scala` passes `mode = EvaluationMode.Exact` where it passes
+  `samplingParams = SamplingParams.exact`;
+- the four calls `VagueSemantics.evaluateTyped(parsed, folModel)` in
+  `QueryServiceLiveSpec.scala`, `BinderIntegrationSpec.scala` and
+  `RiskTreeKnowledgeBaseSpec.scala` pass `Map.empty`, `EvaluationMode.Exact`
+  and `HDRConfig.default`, because the three parameters have no default;
+- `QueryProblem.scala`'s match over `LexFailure` gains `TokenTooLong`, and
+  `LexProblem` gains the case it maps to, holding the limit as
+  `NestingProblem`'s cases do;
+- ADR-035 §5 lists the new lexer refusal;
+- `QueryResponseBuilder.scala` reports `sampleSize` from the result and not
+  from the range's size;
+- ADR-028 §1–§2 names the `evaluateTyped` parameter.
+
+### 11.9 File inventory for §11
+
+The gated files this continuation adds are proposed through
+`.claude/protocol/pending`:
+`core/src/main/scala/lexer/LexFailure.scala`,
+`core/src/main/scala/vql/sampling/SamplingParams.scala`,
+`core/src/main/scala/vql/sampling/ProportionEstimator.scala`,
+`core/src/main/scala/vql/sampling/NormalApprox.scala`,
+`core/src/main/scala/vql/result/VagueQueryResult.scala`,
+`core/src/main/scala/vql/semantics/VagueSemantics.scala` and
+`core/src/main/scala/examples/VagueDemo.scala`. `Lexer.scala`,
+`VagueQuantifier.scala`, `SampleSizeCalculator.scala`, `TypedSemantics.scala`
+and `TokenText.scala` are already listed. `Extract.scala` is on the inventory
+of `docs/PLAN-typed-variable-names.md`.
+
+Outside the gated region: `README.md`, `CHANGELOG.md`,
+`docs/VagueQuantifiers.md`, `docs/Architecture.md`, `docs/ADR-003.md`,
+`docs/ADR-007.md`, `docs/ADR-015.md`, `docs/ADR-017.md`, `docs/ADR-022.md`,
+`.claude/skills/vql-adr-constraints/SKILL.md`, and `docs/dev/TODO.md` in the
+repository `register`.
+
+### 11.10 Phases of §11
+
+1. **The corpus.** The records of §11.6 are written, and the coverage check of
+   `vql-adr-constraints` prints nothing.
+2. **The code.** §11.3, then §11.4, then §11.2, each with its tests. Then the
+   documents of §11.8 and the commands of §11.7.
+3. **Release.** As §10 states. The version stays 0.24.0.
