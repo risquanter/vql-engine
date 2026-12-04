@@ -521,18 +521,18 @@ The public entries keep their signatures:
 def evaluate(
   query: BoundQuery,
   model: RuntimeModel,
-  answerTuple: Map[String, Value] = Map.empty,
-  samplingParams: SamplingParams = SamplingParams.exact,
-  hdrConfig: HDRConfig = HDRConfig.default,
+  answerTuple: Map[VariableText, Value],
+  mode: EvaluationMode,
+  hdrConfig: HDRConfig,
 ): Either[QueryError, EvaluationOutput[Value]]
 
-def satisfyingSet(formula: BoundFormula, variable: BoundVar, model: RuntimeModel): Either[QueryError, Set[Value]] =
+def satisfyingSet(formula: BoundFormula, variable: BoundVar, model: RuntimeModel): Either[QueryError, Vector[Value]] =
   model.views.get(variable.sort) match
     case None       => Left(QueryError.DomainNotFoundError(typeName = variable.sort, availableTypes = model.domains.keySet))
     case Some(view) =>
       partition(formula, variable, ElementSet.all, Map.empty, model, view)
         .flatMap(settle(_, view))
-        .map(ElementSet.ordered(_, view).toSet)
+        .map(ElementSet.ordered(_, view))
 ```
 
 The private functions that change. `evaluate` looks up `model.views` where it
@@ -555,8 +555,8 @@ private def evaluateOverRange(
   baseEnv: Env,
   view: DomainView,
   rangeElements: Vector[Value],
-  quantifier: VagueQuantifier,
-  samplingParams: SamplingParams,
+  quantifier: Quantifier,
+  mode: EvaluationMode,
   hdrConfig: HDRConfig,
 ): Either[QueryError, EvaluationOutput[Value]]
 
@@ -566,10 +566,10 @@ private def collectSatisfyingSample(
   baseEnv: Env,
   view: DomainView,
   sample: Vector[Value],
-): Either[QueryError, Set[Value]] =
+): Either[QueryError, Vector[Value]] =
   partition(query.scope, query.variable, ElementSet.Listed(sample.toSet), baseEnv, model, view)
     .flatMap(settle(_, view))
-    .map(ElementSet.ordered(_, view).toSet)
+    .map(ElementSet.ordered(_, view))
 ```
 
 The new private functions:

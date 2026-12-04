@@ -1210,6 +1210,17 @@ own seed. The private `evaluateOverRange` and `emptyResult` take the mode.
 - Under `Exact` every element of the range is evaluated, so n = N whatever the
   size of the range. No formula computes it. One evaluation path remains: the
   mode sets n, and everything after it is shared.
+- Under `Sampled(params)` the sample size is
+  `n = ceil(n₀ × N / (n₀ + N − 1))`, kept within 1 and N (ruled 2026-12-04).
+  `SampleSizeCalculator.calculateSampleSize` computes `n₀ × N / (n₀ + N)`
+  today, which drops the `− 1`. The exact form follows from the variance in
+  the next point: setting `p(1−p)/n × (N−n)/(N−1)` equal to `p(1−p)/n₀` and
+  solving for n gives it. The sample size and the interval then rest on one
+  expression. The result is at most one element larger than today's. For
+  N = 100, ε = 0.1 and 95% confidence, n₀ is 96.04, today's size is 49 and
+  the exact size is 50. The paper's formula (2) gives n₀ alone, for a sample
+  drawn with repeats. The correction for a draw without repeats is this
+  library's, under ADR-003. The signature is unchanged.
 - The interval of the typed pipeline applies the finite population correction.
   The variance of a share measured on n of N elements drawn without repeats is
   `p(1−p)/n × (N−n)/(N−1)`. That is the variance of a sample of
@@ -1221,45 +1232,82 @@ own seed. The private `evaluateOverRange` and `emptyResult` take the mode.
   result's interval is narrower than before whenever n is a large part of N.
   `satisfied` is decided from the share alone, as before.
 
-**The verdict uses the threshold the query states (ruled 2026-12-04).**
+**The verdict is judged on the parsed quantifier (ruled 2026-12-04).**
+
+Two types hold a query's quantifier. `Quantifier` is what the parser produces.
+It holds the threshold as the two whole numbers the query states, `k` and `n`
+of the paper's `k/n`, and `Quantifier.accepts` holds the paper's verdict rule
+(Definition 2). `VagueQuantifier` holds the same threshold as one `Double`.
 
 The defect: `TypedSemantics.evaluate` turns the parsed `Quantifier` into a
-`VagueQuantifier` with `VagueQuantifier.fromQuantifier`, which holds the
-threshold as the `Double` `k.toDouble / n.toDouble`. `VagueQuantifier.evaluate`
-then calls `toQuantifier`, which writes that `Double` as `round(t × 1000) / 1000`,
-and judges against the rounded ratio. `VagueQueryResult.isSignificant` reads
-the same rounded ratio. A threshold of `1/3` is judged as `0.333`. With "at
-most 1/3", tolerance 0 and a share of exactly 1/3, the verdict is "not
-satisfied".
+`VagueQuantifier` with `VagueQuantifier.fromQuantifier`. `VagueQuantifier.evaluate`
+then calls `toQuantifier`, which writes the `Double` back as
+`round(t × 1000) / 1000`, and judges against the rounded ratio.
+`VagueQueryResult.isSignificant` reads the same rounded ratio. A threshold of
+`1/3` is judged as `0.333`. With "at most 1/3", tolerance 0 and a share of
+exactly 1/3, the verdict is "not satisfied".
 
-`core/src/main/scala/vql/quantifier/VagueQuantifier.scala`:
+The ruling: the pipeline keeps the parsed `Quantifier` from the query to the
+result and judges with `Quantifier.accepts`. Nothing is converted.
+`VagueQuantifier` is removed.
+
+`core/src/main/scala/vql/result/VagueQueryResult.scala`:
 
 ```scala
-sealed trait VagueQuantifier:
-  def toQuantifier: Quantifier
+case class VagueQueryResult(
+  satisfied: Boolean,
+  proportion: Double,
+  confidenceInterval: (Double, Double),
+  quantifier: Quantifier,
+  domainSize: Int,
+  sampleSize: Int,
+  satisfyingCount: Int,
+  estimate: ProportionEstimate)
 
-  /** The shares this quantifier accepts, as `(lower, upper)` within `[0, 1]`, from its own target and tolerance. */
-  def acceptanceRange: (Double, Double)
-
-  /** Whether `proportion` is accepted, by the comparison of `Quantifier.accepts` on this quantifier's own target. */
-  def evaluate(proportion: Double): Boolean
+object VagueQueryResult:
+  def fromEstimate(quantifier: Quantifier, estimate: ProportionEstimate, domainSize: Int): VagueQueryResult
 ```
 
-`evaluate` is abstract, and each case states its comparison on its own
-`Double`: `Approximately` as `math.abs(proportion - target) <= tolerance`,
-`AtLeast` as `proportion >= threshold - tolerance`, `AtMost` as
-`proportion <= threshold + tolerance`. These are the three expressions of
-`Quantifier.accepts`, on the same `Double` that `fromQuantifier` computes. So
-for a parsed query the verdict equals
-`Quantifier.accepts(query.quantifier, share, Quantifier.tolerance(query.quantifier))`.
-`Approximately.lowerBound` and `upperBound` already hold its range.
-`toQuantifier` keeps its three decimals and is no longer on the path to a
-verdict.
+- `fromEstimate` sets `satisfied` to
+  `Quantifier.accepts(quantifier, estimate.proportion, Quantifier.tolerance(quantifier))`.
+- `isSignificant` reads `Quantifier.acceptanceRange(quantifier)`.
+- `summary` prints `Quantifier.prettyPrint(quantifier)` where it printed
+  `quantifier.describe`. A summary line then names the quantifier in the
+  paper's notation, `Q[≤]^{1/3}[tol=0.0]`.
+- `TypedSemantics.evaluate` passes `query.quantifier` on. The private
+  `evaluateOverRange` and `emptyResult` take a `Quantifier`.
 
-`core/src/main/scala/vql/result/VagueQueryResult.scala`: `isSignificant` reads
-`quantifier.acceptanceRange`. No signature changes.
+No new type: `Quantifier` is the existing type for the concept, in
+`core/src/main/scala/vql/quantifier/Quantifier.scala`.
 
-A `Double` here is a share, as in the existing signatures of both files.
+`core/src/main/scala/vql/quantifier/VagueQuantifier.scala` is deleted. The
+user runs the `git rm`, because the hook refuses a shell write in the gated
+region.
+
+- No entry point of the library accepts a `VagueQuantifier`. Its two uses in
+  main code are the conversion and the result field above. Register builds one
+  in one test.
+- It holds named values `most`, `many`, `several`, `few` and others as fixed
+  shares. The paper excludes these: "A particular challenge arises for
+  modeling the often used expressions *many* and *few*, since their meaning
+  does not just depend on the proportion of elements satisfying the scope
+  predicate" (section 7). They go with the type.
+- `VagueQuantifierSpec` is deleted with it, and its tests are sorted into
+  three groups first. The typed DSL was removed the same way: its tests that
+  pinned surviving behaviour were translated, and the rest went with the code.
+  - **Translated to `Quantifier` and kept.** The tests on what survives: which
+    shares a quantifier accepts, the estimate over a population under
+    sampling and under `Exact`, the empty population, the three tests of
+    `isSignificant`, and the format of `summary`. They move to
+    `QuantifierSpec`, `SamplingSpec` and a spec of `VagueQueryResult`. A
+    threshold written as a `Double` is written as the equal ratio, so `0.7`
+    becomes `7/10`.
+  - **Deleted with the code they pin.** The tests of `describe`, of the named
+    values `aboutHalf`, `most` and `few`, of the three percentage factories,
+    and of the `require` on a `Double` threshold.
+  - **Changed expectation.** The `summary` test expects the paper's notation.
+    It is presented before it is changed.
+- `CompoundRangeSpec` passes its `Quantifier` to `fromEstimate` unconverted.
 
 **`significantDifference` uses the critical value of its level (ruled
 2026-12-04).** `ProportionEstimator.significantDifference` holds the critical
@@ -1282,7 +1330,7 @@ where `def inverseCDF(p: Double): Double` is an existing member.
 `ProportionEstimator.adaptiveEstimate` is not changed here. Its stopping rule
 is T-019 in `docs/TODOS.md`.
 
-### 11.3 `PRT-D-4`, ruled 2026-12-04: a token's text is at most 256 characters
+### 11.3 `PRT-D-4`, ruled 2026-12-04: a token's text is at most 64 characters
 
 **The defect.** A trailing-tokens refusal keeps eight tokens, and each token
 keeps its whole text. `WordText` checks which characters a word holds and not
@@ -1299,7 +1347,7 @@ the refusal carries the offset of the token.
 ```scala
 object TokenText:
   /** The most characters a word or a quoted literal's content holds. */
-  val MaxLength: Int = 256
+  val MaxLength: Int = 64
 
   /** The most characters a joined decimal holds: two words and the dot between them. */
   val MaxDecimalLength: Int = 2 * MaxLength + 1
@@ -1313,9 +1361,10 @@ condition of the type they test for, so `admits` and `apply` agree.
 `SymbolText.admitsPredicate` and `admitsFunction` follow through
 `VariableText.admits`.
 
-The number 256 is chosen by this library. Register's longest name is 64
-characters and its whole query is at most 2 048 (`OpaqueTypes.scala` in the
-repository `register`). The number 513 follows from it: `Lexer` joins a
+The user ruled the number 64 on 2026-12-04. It is the longest name register
+allows: a node name is at most 50 characters and a scenario name at most 64
+(`SafeNameConstraint` and `ScenarioNameInputConstraint` in `OpaqueTypes.scala`
+in the repository `register`). The number 129 follows from it: `Lexer` joins a
 decimal from two words after lexing, when no offset is left to report, so the
 decimal's limit is the most two words within the limit can make.
 
@@ -1363,7 +1412,7 @@ is a count, as `limit: Int` is in `NestingFailure`.
 - A caller that builds a `VariableText`, a `SymbolText` or a `LiteralText`
   from a longer string gets an `IllegalArgumentException`, as for any other
   text no query can produce (ADR-012).
-- A trailing-tokens refusal then holds at most eight tokens of at most 513
+- A trailing-tokens refusal then holds at most eight tokens of at most 129
   characters each.
 
 ### 11.4 `PRT-D-5`, ruled 2026-12-04: `Extract[Double]` accepts every numeric carrier that is exactly a `Double`
@@ -1402,23 +1451,109 @@ nearest to 0.1 reads as 0.100000001490116 and does not equal the numeral 0.1
 of a query. Scala.js already behaves so. The class name `describe` prints
 still differs between the builds, and the scaladoc says so.
 
-### 11.5 Open decision
+### 11.5 `PRT-D-6`, ruled 2026-12-04: a result lists its elements in the domain's order
 
-**`PRT-D-6` — whether a result carries the domain's order.**
-`EvaluationOutput.rangeElements`, `satisfyingElements` and the result of
-`satisfyingSet` are `Set[Value]`. The engine computes each in the domain's
-order and returns a set that lists by hash code. The semantics this plan
-records are set-based (`docs/VagueQuantifiers.md`, "Semantics", and ADR-017
-§6), and no code in register depends on the order. The options:
+**The defect.** `EvaluationOutput.rangeElements`, `satisfyingElements` and the
+result of `satisfyingSet` are `Set[Value]`. The engine computes each in the
+domain's order and then puts it into a set, which lists more than four
+elements by hash code. The order the engine computed is lost.
 
-- **A.** Keep the sets, and state in scaladoc that they carry no order.
-- **B.** Return `Vector[Value]` in the domain's order. Three public signatures
-  change, with register's ADR-028 and two plans that are not yet implemented.
-- **C.** Keep the type `Set[Value]` and fill it in the domain's order with a
-  set that keeps insertion order. The order is then stated in scaladoc and not
-  in the type.
+**The ruling.** The user ruled option B: each result is a `Vector[Value]` in
+the domain's order. The domain's order is the one `OrderedDomain.of` gives a
+domain when the model is built (ADR-025 §5). Each result holds every element
+once, so `.toSet` gives the set of the paper's Definition 2.
 
-Nothing in §11.2 to §11.4 depends on this decision.
+**Signatures.** `core/src/main/scala/vql/result/EvaluationOutput.scala`:
+
+```scala
+case class EvaluationOutput[D](
+  result: VagueQueryResult,
+  rangeElements: Vector[D],
+  satisfyingElements: Vector[D])
+```
+
+`core/src/main/scala/vql/typed/TypedSemantics.scala` and
+`core/src/main/scala/vql/semantics/VagueSemantics.scala`:
+
+```scala
+def satisfyingSet(
+  formula: BoundFormula,
+  variable: BoundVar,
+  model: RuntimeModel,
+): Either[QueryError, Vector[Value]]
+
+def satisfyingSet(
+  formula: Formula[FOL],
+  variable: VariableText,
+  folModel: FolModel,
+): Either[QueryError, Vector[Value]]
+```
+
+**The invariant, stated in scaladoc.** The scaladoc of
+`EvaluationOutput.rangeElements`, of `EvaluationOutput.satisfyingElements`
+and of both `satisfyingSet` functions states these three sentences: the
+`Vector` holds each element once; its elements are in the order of the
+domain they come from; `.toSet` is the set of the paper's Definition 2. The
+scaladoc of `Sampler.sample` states the first two for the population. Each
+holds by construction, because every such `Vector` is a filter of an
+`OrderedDomain`, which holds distinct elements in sorted order.
+
+The name `satisfyingSet` stays. ADR-017 names the entry, and its result is
+still a set of distinct elements, now listed in order. The private
+`collectSatisfyingSample` returns `Vector[Value]`. The three `.toSet` calls in
+`TypedSemantics` go.
+
+**The sampler returns its sample in the population's order.** This follows
+from the ruling: the sample is the one collection left that the engine
+computes in order and returns as a set. `TypedSemantics.evaluateOverRange`
+repairs it today with `rangeElements.filter(sample.contains)`.
+
+`core/src/main/scala/vql/sampling/Sampler.scala`:
+
+```scala
+trait Sampler[A]:
+  /** `n` of the population's elements, in the population's order. All of them when `n` is at least its size. */
+  def sample(population: IndexedSeq[A], n: Int): Vector[A]
+
+  def sampleWithPredicate(population: IndexedSeq[A], n: Int, predicate: A => Boolean): (Vector[A], Int)
+
+object Sampler:
+  def apply[A](config: HDRConfig = HDRConfig.default): HDRSampler[A]
+  def autoSample[A](
+    population: IndexedSeq[A],
+    params: SamplingParams = SamplingParams(),
+    config: HDRConfig = HDRConfig.default,
+  ): (Vector[A], Int)
+```
+
+`core/src/main/scala/vql/sampling/HDRSampler.scala`:
+
+```scala
+class HDRSampler[A](config: HDRConfig) extends Sampler[A]:
+  def sample(population: IndexedSeq[A], n: Int): Vector[A]
+
+object HDRSampler:
+  def apply[A](config: HDRConfig = HDRConfig.default): HDRSampler[A]
+  def forEntityVar[A](entityId: Long, varId: Long, seed3: Long = 0L, seed4: Long = 0L): HDRSampler[A]
+```
+
+- `HDRSampler` runs the same partial Fisher-Yates swaps on an array of
+  positions, `0` until the population's size. It sorts the first `n`
+  positions and returns the elements at them. The elements selected are the
+  ones selected today, for the same population and the same `HDRConfig`.
+- The `ClassTag[A]` requirement goes from `HDRSampler`, `Sampler.apply`,
+  `Sampler.autoSample` and from `estimateWithSampling`, `adaptiveEstimate` and
+  `batchEstimate` in `ProportionEstimator.scala`. It existed to build the
+  array of elements. A caller never writes it, so no call changes.
+- The defaults in the signatures above are the ones the code holds today.
+  The ruling of §11.2 on defaults names `evaluate` and `evaluateTyped`, and
+  these signatures are outside it.
+- `evaluateOverRange` passes the sample on as it receives it.
+
+An `Int` here is a count and a `Long` a seed of `HDRConfig`, as in the
+existing signatures.
+
+Nothing in §11.2 to §11.4 depends on this section.
 
 ### 11.6 ADR alignment for §11.2 to §11.4
 
@@ -1426,20 +1561,20 @@ Nothing in §11.2 to §11.4 depends on this decision.
 |---|---|---|---|
 | ADR-001 | yes | compliant | `evaluateTyped` stays the entry of §5. One parameter is renamed, and its three defaults go. |
 | ADR-002 | yes | compliant | Both boundaries keep one `try/catch`, and its `LexerError` arm converts the new failure unchanged. |
-| ADR-003 | yes | amended | §3 rules that exact is "the degenerate case of 'sampled'" at ε = 1e-6. `PRT-D-3` replaces that. §4's sketch and its statement on the correction are brought to the code. |
-| ADR-004 | yes | compliant | `EvaluationMode` is inert data in `vql.sampling`. The limit and its failure sit in `lexer`, which imports only `util`. |
-| ADR-006 | yes | compliant | `EvaluationMode` is a pure-data `enum`. `TokenTooLong` joins a pure-data `enum` with a derived `message`. |
+| ADR-003 | yes | amended | §3 rules that exact is "the degenerate case of 'sampled'" at ε = 1e-6. `PRT-D-3` replaces that. §4's sketch and its statement on the correction are brought to the code. §2's sketch of `sample` returns `Set[A]`, and `PRT-D-6` makes it a `Vector[A]` in the population's order. |
+| ADR-004 | yes | amended | `EvaluationMode` is inert data in `vql.sampling`. The limit and its failure sit in `lexer`, which imports only `util`. No rule changes. The package diagram names `VagueQuantifier`, which is removed. |
+| ADR-006 | yes | amended | `EvaluationMode` is a pure-data `enum`. `TokenTooLong` joins a pure-data `enum` with a derived `message`. The rule of §2 is unchanged. Its two code samples and one row of its implementation table show `VagueQuantifier`, which is removed. |
 | ADR-007 | yes | amended | `Lexer.lex` is a port of `intro.ml`, and its alphanumeric branch gains a length test and a `throw`. The user ruled this on 2026-12-04. The review criterion records it. C2, C10 and every lexer signature hold. `TokenText.scala` and `LexFailure.scala` are not ports. |
-| ADR-012 | yes | compliant | The length is part of what a `WordText` is, so it is a `require`. A too-long token in query text is a `Left` from the boundary. `twoTailedCritical` requires its level in (0, 1). |
+| ADR-012 | yes | amended | The length is part of what a `WordText` is, so it is a `require`. A too-long token in query text is a `Left` from the boundary. `twoTailedCritical` requires its level in (0, 1). The rule is unchanged. One row of its table names the `VagueQuantifier` case classes. |
 | ADR-014 | no | — | No sort partition and no quantifiability check changes. |
 | ADR-015 | yes | amended | §2 states the `Double` instance as "widens Long -> Double". `PRT-D-5` widens it. The carrier test stays inside the `Extract` instance. |
-| ADR-017 | yes | compliant | Range extraction stays exhaustive. §2 quotes ADR-003 §3's sentence, and that quotation is brought to the new wording. |
+| ADR-017 | yes | amended | Range extraction stays exhaustive. §2 quotes ADR-003 §3's sentence, and that quotation is brought to the new wording. §6 states that `satisfyingSet` "returns a set". `PRT-D-6` makes it the set's elements in the domain's order. The user approved the amendment on 2026-12-04. |
 | ADR-018 | no | — | `FragmentCheck` reads a parsed tree, whose texts are within the limit. |
 | ADR-020 | no | — | The binder is not edited. |
 | ADR-022 | yes | amended | §1's sentence on a refusal's size becomes true. §2 states the length of each text type. §3 states `LexFailure.TokenTooLong` and its offset. |
 | ADR-023 | yes | compliant | No error type moves, and `vql.error` gains no import. |
 | ADR-024 | yes | compliant | `NestingBound.check` is unchanged. The lexer stays iterative: the length test reads a run `lexwhile` has already returned. |
-| ADR-025 | yes | compliant | The sample is still drawn from the range in domain order and evaluated in that order. |
+| ADR-025 | yes | amended | The sample is still drawn from the range in domain order and evaluated in that order. §5 rules the order of what evaluation reads. `PRT-D-6` extends it to what evaluation returns, and the record gains that statement. |
 | ADR-026 | yes | compliant | A literal's kind and the printer's round trip are unchanged. Every text `FOLParser.parse` returns is within the limit. |
 | ADR-016 | — | Proposed | Not validated against. |
 
@@ -1449,8 +1584,21 @@ Nothing in §11.2 to §11.4 depends on this decision.
   `estimateFromCount` with its current signature and states the correction.
   The code sample of "Boolean Toggle for Exact vs Sampled" passes
   `EvaluationMode`. The record still rules one evaluation path.
+- **ADR-003, for `PRT-D-6`:** §2's sketch of `sample` and `sampleInternal`
+  returns a `Vector[A]` in the population's order.
+- **ADR-004:** the package diagram's line `quantifier/ VagueQuantifier,
+  Quantifier` names `Quantifier` alone.
+- **ADR-006:** §2's sample and the anti-pattern sample show `QueryError`, the
+  one `sealed trait` left in main code. The implementation table's row for
+  `vql/quantifier/VagueQuantifier.scala` goes.
+- **ADR-012:** the table row "`VagueQuantifier` case classes" goes.
 - **ADR-015:** §2's sketch of `Extract[Double]`.
-- **ADR-017:** §2's quotation of ADR-003.
+- **ADR-017:** §2's quotation of ADR-003. §6 and the implementation table
+  state that `satisfyingSet` returns the satisfying elements as a
+  `Vector[Value]` in the domain's order.
+- **ADR-025:** §5 states that every collection of elements evaluation returns
+  is in the domain's order. Its cross-ADR sections with ADR-003 and ADR-017
+  say the same.
 - **ADR-007:** the review criterion gains a paragraph recording the length
   test in `Lexer.lex`, as it records the iterative lexer.
 - **ADR-022:** §1 keeps its sentence. §2 states the two length limits. §3
@@ -1466,12 +1614,19 @@ Nothing in §11.2 to §11.4 depends on this decision.
   this library and no caller text. Register's ADR-035 §5 lists the lexer's
   refusals, so it gains the new one. The row "ADR-001, ADR-015 → register
   ADR-028" applies to the renamed parameter of `evaluateTyped`: ADR-028 §1–§2
-  names that entry.
+  names that entry. The same row applies to the result's `Vector` type.
+- **`docs/PLAN-predicate-satisfying-set.md`**, a plan not yet implemented:
+  its §5.1 quotes `satisfyingSet`, `evaluate`, `evaluateOverRange` and
+  `collectSatisfyingSample` with the types of 0.23.0. The user ruled on
+  2026-12-04 that it is brought to the types of this section.
 
 ### 11.7 Verification
 
 Tests to add or change:
 
+- `SamplingSpec`: `calculateSampleSize(100, SamplingParams(0.1, 0.05))` is 50,
+  and `calculateSampleSize(1, …)` is 1. An existing assertion that pins a
+  sample size one below the exact one is presented before it is changed.
 - `SamplingSpec`: `sampleSize(N, Exact) == N` for 2, 1 287 915, 2 000 000 and
   `Int.MaxValue`. `confidenceInterval` with the population size gives `(p, p)`
   at n = N, and an interval inside the uncorrected one for 1 < n < N.
@@ -1483,30 +1638,40 @@ Tests to add or change:
   `answerTuple`, `mode` and `hdrConfig`. A call that passed
   `samplingParams = SamplingParams.exact`, or left it out, passes
   `EvaluationMode.Exact`. No assertion changes.
-- `VagueQuantifierSpec`: for every `k/n` with `n` up to 12, each of the three
-  kinds and the tolerances 0 and 0.1, `fromQuantifier(q).evaluate(p)` equals
-  `Quantifier.accepts(q, p, tolerance)` at `p = k/n` and at the two edges of
-  the range. `AtMost(1.0 / 3.0, 0.0).evaluate(2.0 / 6.0)` is true.
+- `VagueQuantifierSpec` is deleted, as §11.2 states. Each assertion moved to
+  `QuantifierSpec` is presented before the deletion.
+- `QuantifierSpec`: `Quantifier.accepts(Quantifier.mkAtMost(1, 3, 0.0), 2.0 / 6.0, 0.0)`
+  is true.
 - `VagueSemanticsTypedSpec`, end to end: "at most 1/3" with tolerance 0 over
-  six elements, two of them matching, is satisfied and significant.
+  six elements, two of them matching, is satisfied and significant, and
+  `result.quantifier` equals `Quantifier.mkAtMost(1, 3, 0.0)`.
+- `VagueSemanticsTypedSpec`, end to end: over a domain of eight elements
+  declared out of order, `rangeElements`, `satisfyingElements` and the result
+  of `satisfyingSet` each equal the expected `Vector` in the domain's order.
+- `SamplingSpec`: `sample` returns its elements in the population's order,
+  and returns the population itself when `n` is at least its size. For a
+  pinned `HDRConfig` the elements selected equal the set selected at 0.23.0.
+- Every assertion that compares a result with a `Set` compares it with the
+  `Vector` in the domain's order, or with `.toSet` where the test is about
+  membership alone. Each such change is presented before it is made.
 - `SamplingSpec`: `twoTailedCritical(0.05)` is 1.960 and
   `twoTailedCritical(0.10)` is 1.645, each within 0.001. Two estimates whose z
   lies between 1.645 and 1.960 differ significantly at level 0.10 and not at
   0.05.
-- `LexerSpec`: a word of 256 characters lexes, and one of 257 throws
-  `LexerError(TokenTooLong(256), remaining)` with `remaining` counted from the
+- `LexerSpec`: a word of 64 characters lexes, and one of 65 throws
+  `LexerError(TokenTooLong(64), remaining)` with `remaining` counted from the
   word's first character. The same holds for a quoted literal, counted from
-  its opening quote. A decimal of two 256-digit words lexes as one word.
+  its opening quote. A decimal of two 64-digit words lexes as one word.
 - `FOLParserSpec` and `VagueQueryParserSpec`: the text `p(x) /\ q(` followed
-  by a 257-letter word and `)` gives
-  `ParseError.Lex(TokenTooLong(256), SourcePosition.At(10))` and
-  `ParseRefusal.Lexical(TokenTooLong(256))` at the same position.
+  by a 65-letter word and `)` gives
+  `ParseError.Lex(TokenTooLong(64), SourcePosition.At(10))` and
+  `ParseRefusal.Lexical(TokenTooLong(64))` at the same position.
 - `TokenTextSpec`, or the spec that holds the text types' tests: `WordText`
-  throws at 257 characters, `DecimalText` and `LiteralText` at 514, and each
+  throws at 65 characters, `DecimalText` and `LiteralText` at 130, and each
   `admits` is false there.
 - `ExtractSpec`: an `Int`, a `Short`, a `Byte` and a `Float` carrier each
   extract as a `Double`, on both platforms.
-- An existing assertion that parses a word longer than 256 characters is
+- An existing assertion that parses a word longer than 64 characters is
   presented before it is changed.
 
 Commands:
@@ -1523,18 +1688,28 @@ sbt test                                             # expected: both platforms 
 - `docs/VagueQuantifiers.md`: the table "Evaluation Modes" names
   `EvaluationMode.Exact` and `EvaluationMode.Sampled(SamplingParams.default)`.
   The rows that name `estimateWithSampling` for the pipeline name
-  `estimateFromCount`.
-- `docs/Architecture.md`: the sentence "`SamplingParams.exact` forces n = N".
+  `estimateFromCount`. The row "VagueQuantifier threshold" goes. The row
+  "Sample S ⊆ D_R" and the sample of `satisfyingSet` state `Vector`. The row
+  "Check quantifier" names `fromEstimate(quantifier, estimate, N)`.
+- `docs/Architecture.md`: the sentence "`SamplingParams.exact` forces n = N",
+  and the package map's line for `quantifier/`.
+- `docs/TECHNICAL-DEBT.md`: the row of `require()` sites names
+  `VagueQuantifier`.
 - Scaladoc: `SamplingParams`, `SampleSizeCalculator`, `ProportionEstimate`,
   `TypedSemantics.evaluate`, `VagueSemantics`, `VagueQuantifier`,
   `VagueQueryResult`, `Lexer`, `LexFailure`, the three text types and
   `Extract`.
 - `CHANGELOG.md`, under 0.24.0, "Changed (breaking)": `EvaluationMode` and the
-  removal of `SamplingParams.exact`; `evaluate` and `evaluateTyped` take
+  removal of `SamplingParams.exact`; a sampled query evaluates at most one
+  element more, by the exact sample-size formula; `evaluate` and
+  `evaluateTyped` take
   `answerTuple`, `mode` and `hdrConfig` with no default; the interval's
   correction;
   `ProportionEstimate.mode`; `LexFailure.TokenTooLong` and the two limits;
-  `Extract[Double]`'s wider acceptance. Under "Fixed": a verdict is judged
+  `Extract[Double]`'s wider acceptance; `VagueQueryResult.quantifier` is a
+  `Quantifier` and `VagueQuantifier` is removed; `rangeElements`,
+  `satisfyingElements`, the result of `satisfyingSet` and of `Sampler.sample`
+  are a `Vector` in the domain's order. Under "Fixed": a verdict is judged
   against the threshold the query states, and `significantDifference` uses the
   critical value of its level. The entry on a trailing-tokens refusal states
   the size bound that now holds.
@@ -1554,7 +1729,16 @@ sbt test                                             # expected: both platforms 
 - ADR-035 §5 lists the new lexer refusal;
 - `QueryResponseBuilder.scala` reports `sampleSize` from the result and not
   from the range's size;
-- ADR-028 §1–§2 names the `evaluateTyped` parameter.
+- ADR-028 §1–§2 names the `evaluateTyped` parameter;
+- `MitigationScopeResolver.scala` receives a `Vector[Value]` from
+  `satisfyingSet`, and adds `.toSet` where it needs a set of node identifiers;
+- `QueryResponseBuilderSpec.scala` builds `rangeElements` and
+  `satisfyingElements` as a `Vector`, and builds the result's quantifier with
+  `Quantifier.mkAtLeast` where it writes `AtLeast(0.5)`;
+- the four specs that compare `satisfyingElements.flatMap(…)` with a `Set`
+  add `.toSet`;
+- `PLAN-TARGETING-SET-EVALUATION.md` quotes `satisfyingSet` with a `Set`
+  result, and ADR-028's appendix states the result types.
 
 ### 11.9 File inventory for §11
 
@@ -1565,6 +1749,9 @@ The gated files this continuation adds are proposed through
 `core/src/main/scala/vql/sampling/ProportionEstimator.scala`,
 `core/src/main/scala/vql/sampling/NormalApprox.scala`,
 `core/src/main/scala/vql/result/VagueQueryResult.scala`,
+`core/src/main/scala/vql/result/EvaluationOutput.scala`,
+`core/src/main/scala/vql/sampling/Sampler.scala`,
+`core/src/main/scala/vql/sampling/HDRSampler.scala`,
 `core/src/main/scala/vql/semantics/VagueSemantics.scala` and
 `core/src/main/scala/examples/VagueDemo.scala`. `Lexer.scala`,
 `VagueQuantifier.scala`, `SampleSizeCalculator.scala`, `TypedSemantics.scala`
@@ -1572,8 +1759,10 @@ and `TokenText.scala` are already listed. `Extract.scala` is on the inventory
 of `docs/PLAN-typed-variable-names.md`.
 
 Outside the gated region: `README.md`, `CHANGELOG.md`,
-`docs/VagueQuantifiers.md`, `docs/Architecture.md`, `docs/ADR-003.md`,
-`docs/ADR-007.md`, `docs/ADR-015.md`, `docs/ADR-017.md`, `docs/ADR-022.md`,
+`docs/VagueQuantifiers.md`, `docs/Architecture.md`, `docs/TECHNICAL-DEBT.md`,
+`docs/ADR-003.md`, `docs/ADR-004.md`, `docs/ADR-006.md`, `docs/ADR-007.md`,
+`docs/ADR-012.md`, `docs/ADR-015.md`, `docs/ADR-017.md`, `docs/ADR-022.md`,
+`docs/ADR-025.md`, `docs/PLAN-predicate-satisfying-set.md`,
 `.claude/skills/vql-adr-constraints/SKILL.md`, and `docs/dev/TODO.md` in the
 repository `register`.
 
@@ -1581,6 +1770,6 @@ repository `register`.
 
 1. **The corpus.** The records of §11.6 are written, and the coverage check of
    `vql-adr-constraints` prints nothing.
-2. **The code.** §11.3, then §11.4, then §11.2, each with its tests. Then the
+2. **The code.** §11.3, then §11.4, then §11.2, then §11.5, each with its tests. Then the
    documents of §11.8 and the commands of §11.7.
 3. **Release.** As §10 states. The version stays 0.24.0.
