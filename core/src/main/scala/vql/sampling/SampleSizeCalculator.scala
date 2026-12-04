@@ -3,27 +3,40 @@ package vql.sampling
 import scala.math.*
 
 /**
- * Calculator for determining sample sizes in vague quantifier evaluation.
+ * Sample sizes and confidence intervals for a proportion measured on `n` of a population's `N`
+ * elements, drawn without repeats.
  *
- * Implements sample size calculation for proportion estimation:
- *
- * For sampling without replacement from finite population: n = n₀ / (1 + n₀/N)
- *
- * where n₀ is the initial sample size from infinite population formula: n₀ = (z²/4ε²)
- *
- * and z is the z-score for significance level α.
+ * The variance of such a proportion is `p(1−p)/n × (N−n)/(N−1)`. The sample size and the interval
+ * both follow from it.
  */
 object SampleSizeCalculator:
 
   /**
-   * Calculate required sample size for proportion estimation.
+   * The number of the `populationSize` elements the scope is evaluated on: all of them under
+   * `Exact`, and `calculateSampleSize(populationSize, params)` under `Sampled(params)`.
+   */
+  def sampleSize(populationSize: Int, mode: EvaluationMode): Int =
+    mode match
+      case EvaluationMode.Exact           => populationSize
+      case EvaluationMode.Sampled(params) => calculateSampleSize(populationSize, params)
+
+  /**
+   * The sample size whose margin of error is `params.epsilon` at the confidence level of
+   * `params.alpha`, for the worst case p = 0.5.
+   *
+   * An unlimited population needs `n₀ = z² / (4ε²)` elements, from `ε = z × √(p(1−p)/n)`. Setting
+   * the variance without repeats equal to `p(1−p)/n₀` and solving for n gives
+   * `n = n₀ × N / (n₀ + N − 1)`.
+   * {{{
+   * calculateSampleSize(100, SamplingParams(0.1, 0.05))  // n₀ = 96.04, n = ceil(49.24…) = 50
+   * }}}
    *
    * @param populationSize
    *   Size of the finite population (N)
    * @param params
    *   Sampling parameters (ε, α)
    * @return
-   *   Required sample size (n), clamped to [1, N]
+   *   Required sample size (n), rounded up and kept within [1, N]
    */
   def calculateSampleSize(
     populationSize: Int,
@@ -31,46 +44,20 @@ object SampleSizeCalculator:
   ): Int =
     require(populationSize > 0, s"Population size must be positive, got $populationSize")
 
-    if populationSize == 1 then
-      // Special case: population of 1 requires full enumeration
-      1
-    else calculateSampleSizeInternal(populationSize, params)
-
-  private def calculateSampleSizeInternal(
-    populationSize: Int,
-    params: SamplingParams,
-  ): Int =
-    // Get z-score for confidence level
     val z       = params.zScore
     val epsilon = params.epsilon
+    val n0      = (z * z) / (4.0 * epsilon * epsilon)
+    val size    = populationSize.toDouble
+    val n       = n0 * size / (n0 + size - 1.0)
 
-    // Calculate initial sample size for infinite population
-    // n₀ = z² / (4ε²)
-    // This comes from the margin of error formula for proportions:
-    // ε = z * √(p(1-p)/n)
-    // Worst case: p = 0.5 (maximum variance)
-    // Solving for n: n = z² / (4ε²)
-    val n0 = (z * z) / (4.0 * epsilon * epsilon)
+    max(1, min(ceil(n).toInt, populationSize))
 
-    // Apply finite population correction (FPC)
-    // Adjusts sample size downward when sampling significant fraction of population
-    // n = n₀ / (1 + n₀/N)
-    val n = n0 / (1.0 + n0 / populationSize.toDouble)
-
-    // Round up to ensure we meet error bounds
-    val sampleSize = ceil(n).toInt
-
-    // Clamp to valid range [1, N]
-    // If calculated sample size exceeds population, use full enumeration
-    max(1, min(sampleSize, populationSize))
-
-  end calculateSampleSizeInternal
+  end calculateSampleSize
 
   /**
-   * Calculate confidence interval for a proportion estimate.
-   *
-   * Uses Wilson score interval, which is more accurate than normal approximation for extreme
-   * proportions and small samples.
+   * The Wilson interval of a sample of `sampleSize` elements whose population size is not known.
+   * The Wilson interval stays inside [0, 1] and holds for a small sample and an extreme
+   * proportion, where the normal approximation does not.
    *
    * @param proportion
    *   Observed proportion (p̂) in [0, 1]
@@ -79,7 +66,7 @@ object SampleSizeCalculator:
    * @param params
    *   Sampling parameters (α for z-score)
    * @return
-   *   (lower bound, upper bound) of confidence interval
+   *   (lower bound, upper bound) of confidence interval; `(proportion, proportion)` for one sample
    */
   def confidenceInterval(
     proportion: Double,
@@ -89,18 +76,41 @@ object SampleSizeCalculator:
     require(proportion >= 0 && proportion <= 1, s"Proportion must be in [0,1], got $proportion")
     require(sampleSize > 0, s"Sample size must be positive, got $sampleSize")
 
-    if sampleSize == 1 then
-      // With single sample, CI is just the observed value
-      (proportion, proportion)
-    else wilsonScoreInterval(proportion, sampleSize, params)
+    if sampleSize == 1 then (proportion, proportion)
+    else wilsonScoreInterval(proportion, sampleSize.toDouble, params)
+
+  /**
+   * The Wilson interval of a sample of `sampleSize` elements drawn without repeats from
+   * `populationSize` elements. A sample that is the whole population gives `(proportion, proportion)`.
+   *
+   * A proportion measured on n of N elements without repeats has the variance of one measured on
+   * `m = n(N−1)/(N−n)` elements with repeats, so the interval is computed at `m`.
+   */
+  def confidenceInterval(
+    proportion: Double,
+    sampleSize: Int,
+    populationSize: Int,
+    params: SamplingParams,
+  ): (Double, Double) =
+    require(proportion >= 0 && proportion <= 1, s"Proportion must be in [0,1], got $proportion")
+    require(sampleSize > 0, s"Sample size must be positive, got $sampleSize")
+    require(
+      sampleSize <= populationSize,
+      s"Sample size $sampleSize exceeds population size $populationSize",
+    )
+
+    if sampleSize == populationSize || sampleSize == 1 then (proportion, proportion)
+    else
+      val n = sampleSize.toDouble
+      val N = populationSize.toDouble
+      wilsonScoreInterval(proportion, n * (N - 1.0) / (N - n), params)
 
   private def wilsonScoreInterval(
     proportion: Double,
-    sampleSize: Int,
+    n: Double,
     params: SamplingParams,
   ): (Double, Double) =
     val z = params.zScore
-    val n = sampleSize.toDouble
     val p = proportion
 
     // Wilson score interval (more robust than normal approximation)

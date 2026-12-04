@@ -60,8 +60,8 @@ class HDRSamplerSpec extends FunSuite:
     val population = (1 to 100).toVector
     val sample     = sampler.sample(population, 10)
 
-    assertEquals(sample.size, 10, "Should sample exactly 10 elements")
-    assert(sample.subsetOf(population.toSet), "Sample should be subset of population")
+    assertEquals(sample.distinct.size, 10, "Should sample exactly 10 elements")
+    assert(sample.toSet.subsetOf(population.toSet), "Sample should be subset of population")
   }
 
   test("HDR sampling more than population returns entire population") {
@@ -71,7 +71,7 @@ class HDRSamplerSpec extends FunSuite:
     val population = (1 to 10).toVector
     val sample     = sampler.sample(population, 100)
 
-    assertEquals(sample, population.toSet, "Should return entire population")
+    assertEquals(sample, population, "Should return entire population")
   }
 
   test("HDR sampling empty population") {
@@ -150,7 +150,7 @@ class HDRSamplerSpec extends FunSuite:
     given Ordering[Handle] = Ordering.by(_.key)
 
     def handles: List[Handle]                   = List.tabulate(200)(i => Handle(f"h$i%03d"))
-    def sampledKeys(input: List[Handle]): Set[String] =
+    def sampledKeys(input: List[Handle]): Vector[String] =
       HDRSampler[Any](HDRConfig(seed3 = 42))
         .sample(OrderedDomain.of(input).carriers, 50)
         .collect { case h: Handle => h.key }

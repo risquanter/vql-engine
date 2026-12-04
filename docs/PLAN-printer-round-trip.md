@@ -1169,7 +1169,9 @@ object ProportionEstimator:
 `ProportionEstimate.params` becomes `mode`, because an exact result has no
 sampling settings. `estimate`, `estimateWithSampling`, `adaptiveEstimate` and
 `batchEstimate` keep their `params: SamplingParams` and record
-`EvaluationMode.Sampled(params)`. Their intervals are unchanged.
+`EvaluationMode.Sampled(params)`. `estimate` takes `sample: IndexedSeq[A]`
+where it took a `Set[A]`, because the sampler of §11.5 returns a `Vector`
+(echoed and approved 2026-12-04). Their intervals are unchanged.
 `ProportionEstimate.toString` prints the confidence level its mode holds, and
 no level under `Exact`. It prints "95%" for every estimate today.
 
@@ -1306,7 +1308,10 @@ region.
     values `aboutHalf`, `most` and `few`, of the three percentage factories,
     and of the `require` on a `Double` threshold.
   - **Changed expectation.** The `summary` test expects the paper's notation.
-    It is presented before it is changed.
+    It is presented before it is changed. It compares with
+    `Quantifier.prettyPrint` of its quantifier and not with a literal, because
+    a tolerance of 0 prints as `0.0` on the JVM and as `0` on Scala.js
+    (approved 2026-12-05; the difference is T-020 in `docs/TODOS.md`).
 - `CompoundRangeSpec` passes its `Quantifier` to `fromEstimate` unconverted.
 
 **`significantDifference` uses the critical value of its level (ruled

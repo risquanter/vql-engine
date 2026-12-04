@@ -5,10 +5,12 @@ import util.StringUtil.*
 import scala.annotation.tailrec
 
 /**
- * Signals an unrecoverable lexer error in a `"…"`-delimited string literal.
+ * Signals an unrecoverable lexer error: a refused `"…"`-delimited string literal, or a token that
+ * is too long.
  *
- * `remaining` counts the characters from the refused one to the end of the input, and is 0 when
- * the input ended inside the literal. A boundary turns it into an offset as `s.length - remaining`.
+ * `remaining` counts the characters from the refused one to the end of the input. For a token that
+ * is too long it counts from the token's first character, and it is 0 when the input ended inside
+ * a literal. A boundary turns it into an offset as `s.length - remaining`.
  * Mirrors the exception-based error idiom of the OCaml-ported parser combinators (ADR-002, ADR-007
  * C2, ADR-012 §"Relationship to ADR-007"). Distinct from `Combinators.ParseFailure` so a boundary
  * maps it without conflating it with parser-level backtracking.
@@ -75,8 +77,9 @@ object Lexer:
 
   /**
    * Consume a `"…"`-delimited string literal up to (but not including) the closing quote. No
-   * backslash escaping. A missing closing quote, an embedded newline and a character outside
-   * [[literalChars]] each raise [[LexerError]].
+   * backslash escaping. A missing closing quote, an embedded newline, a character outside
+   * [[literalChars]] and content longer than `TokenText.MaxLength` each raise [[LexerError]]. The
+   * length refusal counts `remaining` from the opening quote.
    *
    * Caller has already consumed the opening `"`. Returns `(content, rest)` where `rest` begins
    * immediately after the closing `"`. The body is iterative, so the stack use is constant in the
@@ -84,7 +87,7 @@ object Lexer:
    */
   private def lexStringLit(inp: List[Char]): (String, List[Char]) =
     @tailrec
-    def loop(rest: List[Char], acc: List[Char]): (String, List[Char]) =
+    def loop(rest: List[Char], acc: List[Char], length: Int): (String, List[Char]) =
       rest match
         case Nil                                 =>
           throw new LexerError(LexFailure.UnterminatedLiteral, 0)
@@ -94,9 +97,11 @@ object Lexer:
           (acc.reverse.mkString, after)
         case c :: _ if !literalChars.contains(c) =>
           throw new LexerError(LexFailure.RefusedLiteralCharacter, rest.length)
+        case _ :: _ if length == TokenText.MaxLength =>
+          throw new LexerError(LexFailure.TokenTooLong(TokenText.MaxLength), inp.length + 1)
         case c :: cs                             =>
-          loop(cs, c :: acc)
-    loop(inp, Nil)
+          loop(cs, c :: acc, length + 1)
+    loop(inp, Nil, 0)
 
   /**
    * Main lexer function (OCaml: lex)
@@ -119,7 +124,10 @@ object Lexer:
    *    `"p"`. Here `.` is always the single token [[Token.Dot]];
    *  - `"` opens a [[Token.StringLit]] branch consuming until the matching `"`
    *    (no escapes; a newline or a character outside the literal alphabet ⇒
-   *    [[LexerError]]).
+   *    [[LexerError]]);
+   *  - an alphanumeric run longer than `TokenText.MaxLength` ⇒ [[LexerError]],
+   *    with `remaining` counted from the run's first character. intro.ml reads
+   *    a run of any length.
    *
    * The Scala body is iterative, so the stack use is constant in the input's length (ADR-024).
    */
@@ -145,7 +153,10 @@ object Lexer:
           // OCaml original: alphanumeric run, symbolic run, or single-char fallthrough.
           if alphanumeric(c) then
             val (toktl, rest) = lexwhile(alphanumeric, cs)
-            loop(rest, Token.Word(c.toString + toktl) :: acc)
+            val word          = c.toString + toktl
+            if word.length > TokenText.MaxLength then
+              throw new LexerError(LexFailure.TokenTooLong(TokenText.MaxLength), afterSpace.length)
+            loop(rest, Token.Word(word) :: acc)
           else if symbolic(c) then
             val (toktl, rest) = lexwhile(symbolic, cs)
             loop(rest, Token.OpSym(c.toString + toktl) :: acc)

@@ -63,7 +63,7 @@ class SatisfyingSetSpec extends FunSuite:
   private def atom(name: String, terms: Term*): Formula[FOL] =
     Formula.Atom(FOL(name, terms.toList))
 
-  private def satisfyingSet(f: Formula[FOL], v: VariableText = VariableText.of("x")): Set[Value] =
+  private def satisfyingSet(f: Formula[FOL], v: VariableText = VariableText.of("x")): Vector[Value] =
     VagueSemantics
       .satisfyingSet(f, v, folModel)
       .fold(e => fail(s"satisfyingSet failed: $e"), identity)
@@ -72,35 +72,35 @@ class SatisfyingSetSpec extends FunSuite:
 
   test("negation is the closed-world complement over the active domain (AC-5)"):
     // ~p(x) with p = {a,b} → {c,d}
-    assertEquals(satisfyingSet(Formula.Not(atom("p", Term.mkVar("x")))), Set(c, d))
+    assertEquals(satisfyingSet(Formula.Not(atom("p", Term.mkVar("x")))), Vector(c, d))
 
   test("conjunction is the intersection (AC-5)"):
     // p(x) /\ q(x) with p = {a,b}, q = {b,c} → {b}
     assertEquals(
       satisfyingSet(Formula.And(atom("p", Term.mkVar("x")), atom("q", Term.mkVar("x")))),
-      Set(b),
+      Vector(b),
     )
 
   test("existential quantifies over an inner variable (AC-5)"):
     // { x | ∃a. r(x, a) } with r = {(a,b),(c,d)} → {a, c}
     val f = Formula.mkExists("a", atom("r", Term.mkVar("x"), Term.mkVar("a")))
-    assertEquals(satisfyingSet(f), Set(a, c))
+    assertEquals(satisfyingSet(f), Vector(a, c))
 
   test("an unsatisfiable formula yields the empty set (AC-5)"):
     val f = Formula.And(atom("p", Term.mkVar("x")), Formula.Not(atom("p", Term.mkVar("x"))))
-    assertEquals(satisfyingSet(f), Set.empty[Value])
+    assertEquals(satisfyingSet(f), Vector.empty[Value])
 
   // ==================== Exactness and determinism ====================
 
   test("exactness: result equals the brute-force domain filter"):
     val f     = atom("p", Term.mkVar("x"))
-    val brute = Set(a, b, c, d).filter(v => v == a || v == b)
+    val brute = Vector(a, b, c, d).filter(v => v == a || v == b)
     assertEquals(satisfyingSet(f), brute)
 
   test("determinism: two evaluations produce equal sets"):
     val f = Formula.Or(atom("p", Term.mkVar("x")), atom("q", Term.mkVar("x")))
     assertEquals(satisfyingSet(f), satisfyingSet(f))
-    assertEquals(satisfyingSet(f), Set(a, b, c))
+    assertEquals(satisfyingSet(f), Vector(a, b, c))
 
   // ==================== Free-variable validation (ADR-017 §6) ====================
 

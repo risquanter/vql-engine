@@ -1,7 +1,5 @@
 package vql.sampling
 
-import scala.reflect.ClassTag
-
 import com.risquanter.hdr.HDR
 
 /**
@@ -29,10 +27,8 @@ import com.risquanter.hdr.HDR
  *
  * @param config
  *   HDR PRNG configuration (4-layer seed hierarchy per ADR-003)
- * @param ct
- *   ClassTag for creating Array[A] in Fisher-Yates shuffle
  */
-class HDRSampler[A](config: HDRConfig)(using ct: ClassTag[A]) extends Sampler[A]:
+class HDRSampler[A](config: HDRConfig) extends Sampler[A]:
 
   // HDR generator configured with the 4-layer seed hierarchy
   private val hdr = HDR(
@@ -43,12 +39,14 @@ class HDRSampler[A](config: HDRConfig)(using ct: ClassTag[A]) extends Sampler[A]
   )
 
   /**
-   * Sample n elements using Fisher-Yates shuffle powered by HDR.
+   * Sample n elements using Fisher-Yates shuffle powered by HDR, and return them in the
+   * population's order.
    *
-   * Algorithm: partial Fisher-Yates — only shuffle first n positions. For each position i in [0,
-   * n), swap with random position j in [i, N), where j is determined by HDR trial(i).
+   * Algorithm: partial Fisher-Yates over the population's positions — only the first n are
+   * shuffled. For each i in [0, n), position i is swapped with a random position j in [i, N),
+   * where j is determined by HDR trial(i). The first n positions are then sorted.
    *
-   * Time complexity: O(min(n, |population|)) Random values consumed: exactly n
+   * Random values consumed: exactly n.
    *
    * The selection is a function of the population's order: the HDR trials fix the positions, and
    * the population's order fixes the elements at them (ADR-025).
@@ -58,32 +56,29 @@ class HDRSampler[A](config: HDRConfig)(using ct: ClassTag[A]) extends Sampler[A]
    * @param n
    *   Number of elements to sample
    * @return
-   *   Sampled elements (size = min(n, |population|))
+   *   The elements at the selected positions, each position once, in the population's order. The
+   *   whole population when `n` is at least its size.
    */
-  def sample(population: IndexedSeq[A], n: Int): Set[A] =
+  def sample(population: IndexedSeq[A], n: Int): Vector[A] =
     require(n >= 0, s"Sample size must be non-negative, got $n")
 
-    if n == 0 || population.isEmpty then Set.empty
-    else if n >= population.size then population.toSet
+    if n == 0 || population.isEmpty then Vector.empty
+    else if n >= population.size then population.toVector
     else sampleInternal(population, n)
 
-  private def sampleInternal(population: IndexedSeq[A], n: Int): Set[A] =
+  private def sampleInternal(population: IndexedSeq[A], n: Int): Vector[A] =
     val populationSize = population.size
-    // Convert to mutable array for in-place Fisher-Yates
-    val elements       = population.toArray
+    val positions      = Array.range(0, populationSize)
 
-    // Partial Fisher-Yates: shuffle first n positions
     // Each HDR trial(i) produces a reproducible random double in [0, 1)
     for i <- 0 until n do
       val remaining = populationSize - i
       val j         = i + (hdr.trial(i.toLong) * remaining).toInt
-      // Swap elements(i) and elements(j)
-      val temp      = elements(i)
-      elements(i) = elements(j)
-      elements(j) = temp
+      val temp      = positions(i)
+      positions(i) = positions(j)
+      positions(j) = temp
 
-    // Return first n elements as immutable Set
-    elements.take(n).toSet
+    positions.take(n).sorted.iterator.map(population).toVector
 
   end sampleInternal
 
@@ -101,7 +96,7 @@ end HDRSampler
 object HDRSampler:
 
   /** Create HDR sampler with given configuration. */
-  def apply[A](config: HDRConfig = HDRConfig.default)(using ClassTag[A]): HDRSampler[A] =
+  def apply[A](config: HDRConfig = HDRConfig.default): HDRSampler[A] =
     new HDRSampler[A](config)
 
   /**
@@ -114,7 +109,6 @@ object HDRSampler:
     varId: Long,
     seed3: Long = 0L,
     seed4: Long = 0L,
-  )(using ClassTag[A]
   ): HDRSampler[A] =
     new HDRSampler[A](HDRConfig(entityId, varId, seed3, seed4))
 

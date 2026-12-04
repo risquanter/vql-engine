@@ -4,15 +4,15 @@ import lexer.VariableText
 import parser.SourcePosition
 import vql.error.QueryError
 import vql.error.QueryError.{EvaluationFailure, ValidationProblem}
-import vql.quantifier.VagueQuantifier
+import vql.quantifier.Quantifier
 import vql.result.{EvaluationOutput, VagueQueryResult}
 import vql.sampling.{
+  EvaluationMode,
   HDRConfig,
   HDRSampler,
   ProportionEstimate,
   ProportionEstimator,
   SampleSizeCalculator,
-  SamplingParams,
 }
 
 object TypedSemantics:
@@ -24,14 +24,22 @@ object TypedSemantics:
     case Known(value: Boolean)
     case Unknown(refusal: QueryError.EvaluationError)
 
+  /**
+   * Evaluate a bound query: extract its range from the root domain, evaluate the scope on the
+   * range's elements `mode` selects, and judge the proportion with the query's quantifier.
+   *
+   * The range is always extracted in full. Under `EvaluationMode.Exact` the scope is evaluated on
+   * every range element. Under `EvaluationMode.Sampled` it is evaluated on a sample drawn with
+   * `hdrConfig`. `answerTuple` holds a value for each answer variable of the query, and is empty
+   * for a query with none.
+   */
   def evaluate(
     query: BoundQuery,
     model: RuntimeModel,
-    answerTuple: Map[VariableText, Value] = Map.empty,
-    samplingParams: SamplingParams = SamplingParams.exact,
-    hdrConfig: HDRConfig = HDRConfig.default,
+    answerTuple: Map[VariableText, Value],
+    mode: EvaluationMode,
+    hdrConfig: HDRConfig,
   ): Either[QueryError, EvaluationOutput[Value]] =
-    val quantifier = VagueQuantifier.fromQuantifier(query.quantifier)
     for
       baseEnv       <- validateAnswerTuple(query, answerTuple)
       rootDomain    <- model.elements
@@ -48,8 +56,8 @@ object TypedSemantics:
         model,
         baseEnv,
         rangeElements,
-        quantifier,
-        samplingParams,
+        query.quantifier,
+        mode,
         hdrConfig,
       )
     yield output
@@ -63,12 +71,15 @@ object TypedSemantics:
    *
    * Enumerates the variable's domain in its declared order and keeps each element for which the
    * formula holds with the variable bound to it. Exhaustive and deterministic; no sampling.
+   *
+   * The `Vector` holds each element once. Its elements are in the order of the domain they come
+   * from. `.toSet` is the set of the paper's Definition 2.
    */
   def satisfyingSet(
     formula: BoundFormula,
     variable: BoundVar,
     model: RuntimeModel,
-  ): Either[QueryError, Set[Value]] =
+  ): Either[QueryError, Vector[Value]] =
     model.elements.get(variable.sort) match
       case None         =>
         Left(
@@ -77,7 +88,7 @@ object TypedSemantics:
             availableTypes = model.domains.keySet,
           )
         )
-      case Some(domain) => elementsWhere(formula, variable.name, Map.empty, domain, model).map(_.toSet)
+      case Some(domain) => elementsWhere(formula, variable.name, Map.empty, domain, model)
 
   /**
    * The elements, in their order, for which `formula` holds with `variable` bound to each. The
@@ -135,38 +146,39 @@ object TypedSemantics:
     model: RuntimeModel,
     baseEnv: Env,
     rangeElements: Vector[Value],
-    quantifier: VagueQuantifier,
-    samplingParams: SamplingParams,
+    quantifier: Quantifier,
+    mode: EvaluationMode,
     hdrConfig: HDRConfig,
   ): Either[QueryError, EvaluationOutput[Value]] =
     if rangeElements.isEmpty then
       Right(
         EvaluationOutput(
-          result = emptyResult(quantifier),
-          rangeElements = Set.empty,
-          satisfyingElements = Set.empty,
+          result = emptyResult(quantifier, mode),
+          rangeElements = Vector.empty,
+          satisfyingElements = Vector.empty,
         )
       )
     else
-      val n       = SampleSizeCalculator.calculateSampleSize(rangeElements.size, samplingParams)
+      val n       = SampleSizeCalculator.sampleSize(rangeElements.size, mode)
       val sampler = HDRSampler[Value](hdrConfig)
       val sample  = sampler.sample(rangeElements, n)
-      for satisfying <- collectSatisfyingSample(query, model, baseEnv, rangeElements.filter(sample.contains))
+      for satisfying <- collectSatisfyingSample(query, model, baseEnv, sample)
       yield
         val estimate = ProportionEstimator.estimateFromCount(
           successes = satisfying.size,
           sampleSize = sample.size,
-          params = samplingParams,
+          populationSize = rangeElements.size,
+          mode = mode,
         )
         val result   = VagueQueryResult.fromEstimate(quantifier, estimate, rangeElements.size)
         EvaluationOutput(
           result = result,
-          rangeElements = rangeElements.toSet,
+          rangeElements = rangeElements,
           satisfyingElements = satisfying,
         )
 
   /**
-   * The sampled elements the scope holds for. `sample` is walked in the range's order, so the first
+   * The sampled elements the scope holds for. `sample` is in the range's order, so the first
    * refusal met is the first in the domain's order (ADR-025).
    */
   private def collectSatisfyingSample(
@@ -174,8 +186,8 @@ object TypedSemantics:
     model: RuntimeModel,
     baseEnv: Env,
     sample: Vector[Value],
-  ): Either[QueryError, Set[Value]] =
-    elementsWhere(query.scope, query.variable.name, baseEnv, sample, model).map(_.toSet)
+  ): Either[QueryError, Vector[Value]] =
+    elementsWhere(query.scope, query.variable.name, baseEnv, sample, model)
 
   /** The formula's truth value, failing with the refusal that left it unknown. */
   private def holds(formula: BoundFormula, env: Env, model: RuntimeModel): Either[QueryError, Boolean] =
@@ -332,8 +344,8 @@ object TypedSemantics:
 
       case BoundTerm.LiteralRef(_, sort, value) =>
         // value is the parsed literal carrier (Any) produced by the sort's
-        // literalValidator (ADR-015 §1, §4 / ADR-016). Dispatcher lambdas
-        // recover the typed view via value.extract[A] (ADR-015 §2).
+        // literalValidator. Dispatcher lambdas recover the typed view via
+        // value.extract[A] (ADR-015).
         Right(Value(sort, value))
 
       case BoundTerm.FnApp(name, args, sort) =>
@@ -345,7 +357,8 @@ object TypedSemantics:
             .map(msg => QueryError.EvaluationError(EvaluationFailure.FunctionRefused(name, msg)))
         yield Value(sort, result)
 
-  private def emptyResult(quantifier: VagueQuantifier): VagueQueryResult =
+  /** The result of a query whose range holds no element: not satisfied, over a domain of size 0. */
+  private def emptyResult(quantifier: Quantifier, mode: EvaluationMode): VagueQueryResult =
     VagueQueryResult(
       satisfied = false,
       proportion = 0.0,
@@ -354,7 +367,7 @@ object TypedSemantics:
       domainSize = 0,
       sampleSize = 0,
       satisfyingCount = 0,
-      estimate = ProportionEstimate.empty(),
+      estimate = ProportionEstimate.empty(mode),
     )
 
 end TypedSemantics

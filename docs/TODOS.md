@@ -765,3 +765,29 @@ Register does not call it.
   meets ε for every share, because it is computed for the share 1/2.
 
 **Context:** the complex review of 0.24.0, the pass over the sampled path.
+
+---
+
+## T-020 — A `Double` in a printed text reads differently on the JVM and on Scala.js
+
+**Status:** OPEN.
+
+`Quantifier.prettyPrint` in `core/src/main/scala/vql/quantifier/Quantifier.scala`
+writes the tolerance with `Double`'s `toString`:
+`s"Q[≥]^{$k/$n}[tol=$tol]"`. On the JVM a tolerance of 0 prints as `0.0`. On
+Scala.js a whole-valued `Double` prints without a fraction, so it prints as
+`0`. `VagueQueryResult.summary` prints the quantifier through `prettyPrint`
+and differs in the same way. The two builds also differ for a very small
+value: the JVM prints `1.0E-7` and Scala.js `1e-7`.
+
+The same holds wherever the engine interpolates a `Double` into a message,
+such as the tolerance of `ParseRefusal.ToleranceOutOfRange`.
+
+Register calls neither `prettyPrint` nor `summary`.
+
+**What a plan has to decide:** whether a printed `Double` must read alike on
+both builds, and by which rule. One function that writes a `Double` for a
+text, used at every such site, would be the place for that rule.
+
+**Context:** the review fixes of 0.24.0. The `summary` test met the
+difference on a quantifier with tolerance 0.

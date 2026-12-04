@@ -163,6 +163,70 @@ class QuantifierSpec extends FunSuite:
     assert(accepts(q, 0.4333, 0.1)) // exactly at threshold + ε
   }
 
+  // ==================== Acceptance at the quantifier's own tolerance ====================
+
+  test("about 1/2 with tolerance 0.1 accepts the shares within its range") {
+    val q                              = mkAbout(1, 2, 0.1) // [0.4, 0.6]
+    def judged(share: Double): Boolean = accepts(q, share, tolerance(q))
+
+    assert(judged(0.5), "exact target should satisfy")
+    assert(judged(0.4), "lower bound should satisfy")
+    assert(judged(0.6), "upper bound should satisfy")
+    assert(judged(0.45), "within range should satisfy")
+    assert(judged(0.55), "within range should satisfy")
+
+    assert(!judged(0.39), "below range should not satisfy")
+    assert(!judged(0.61), "above range should not satisfy")
+    assert(!judged(0.0), "far below should not satisfy")
+    assert(!judged(1.0), "far above should not satisfy")
+  }
+
+  test("at least 7/10 with tolerance 0 accepts the shares at and above its threshold") {
+    val q                              = mkAtLeast(7, 10, 0.0)
+    def judged(share: Double): Boolean = accepts(q, share, tolerance(q))
+
+    assert(judged(0.7), "exact threshold should satisfy")
+    assert(judged(0.8), "above threshold should satisfy")
+    assert(judged(1.0), "maximum should satisfy")
+
+    assert(!judged(0.69), "below threshold should not satisfy")
+    assert(!judged(0.5), "below threshold should not satisfy")
+    assert(!judged(0.0), "minimum should not satisfy")
+  }
+
+  test("at most 3/10 with tolerance 0 accepts the shares at and below its threshold") {
+    val q                              = mkAtMost(3, 10, 0.0)
+    def judged(share: Double): Boolean = accepts(q, share, tolerance(q))
+
+    assert(judged(0.3), "exact threshold should satisfy")
+    assert(judged(0.2), "below threshold should satisfy")
+    assert(judged(0.0), "minimum should satisfy")
+
+    assert(!judged(0.31), "above threshold should not satisfy")
+    assert(!judged(0.5), "above threshold should not satisfy")
+    assert(!judged(1.0), "maximum should not satisfy")
+  }
+
+  test("at most 1/3 with tolerance 0 accepts the share 2/6") {
+    assert(accepts(mkAtMost(1, 3, 0.0), 2.0 / 6.0, 0.0))
+  }
+
+  test("an acceptance range is clamped to [0, 1]") {
+    val (nearZeroLower, nearZeroUpper) = acceptanceRange(mkAbout(1, 20, 0.1)) // [0, 0.15]
+    assertEquals(nearZeroLower, 0.0)
+    assert(
+      math.abs(nearZeroUpper - 0.15) < 0.0001,
+      s"upper bound $nearZeroUpper should be approximately 0.15",
+    )
+
+    val (nearOneLower, nearOneUpper) = acceptanceRange(mkAbout(19, 20, 0.1)) // [0.85, 1.0]
+    assert(
+      math.abs(nearOneLower - 0.85) < 0.0001,
+      s"lower bound $nearOneLower should be approximately 0.85",
+    )
+    assertEquals(nearOneUpper, 1.0)
+  }
+
   // ==================== Common Quantifiers Tests ====================
 
   test("almostAll has target 1.0") {

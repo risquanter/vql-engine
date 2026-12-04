@@ -36,6 +36,20 @@ class TokenKindSpec extends FunSuite:
     assertEquals(LiteralText("").value, "")
     for bad <- List("a<b", "it's", "a,b", "a\tb") do intercept[IllegalArgumentException](LiteralText(bad))
 
+  test("each text type holds text up to its length and refuses one character more"):
+    val decimal = "1" * 64 + "." + "1" * 64
+    assertEquals(WordText("a" * 64).value.length, 64)
+    assertEquals(DecimalText(decimal).value.length, 129)
+    assertEquals(LiteralText("a" * 129).value.length, 129)
+    intercept[IllegalArgumentException](WordText("a" * 65))
+    intercept[IllegalArgumentException](DecimalText(decimal + "1"))
+    intercept[IllegalArgumentException](LiteralText("a" * 130))
+    assert(!LiteralText.admits("a" * 130))
+    assert(!VariableText.admits("a" * 65))
+    assert(!VariableText.admits(decimal + "1"))
+    assert(!SymbolText.admitsPredicate("a" * 65))
+    assert(!SymbolText.admitsFunction("a" * 65))
+
   // ── TokenKind.of ──────────────────────────────────────────────────────
 
   test("TokenKind.of classifies words, merged decimals and literals"):

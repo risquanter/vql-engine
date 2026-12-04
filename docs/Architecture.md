@@ -24,8 +24,9 @@ core/src/main/scala/
     │                RuntimeModel, OrderedDomain, RuntimeDispatcher, FolModel, Value,
     │                TypeDefs, Extract, LiteralParser
     ├── semantics/   VagueSemantics (typed facade)
-    ├── sampling/    HDRSampler, ProportionEstimator, SampleSizeCalculator, NormalApprox, SamplingParams
-    ├── quantifier/  VagueQuantifier, Quantifier
+    ├── sampling/    HDRSampler, ProportionEstimator, SampleSizeCalculator, NormalApprox, SamplingParams,
+    │                EvaluationMode
+    ├── quantifier/  Quantifier
     ├── fragment/    Fragment, FragmentViolation, FragmentCheck
     ├── result/      VagueQueryResult, EvaluationOutput
     ├── error/       QueryError, QueryException, ParseRefusal, TypeCheckError,
@@ -61,10 +62,12 @@ core/src/main/scala/
 ┌────────────────────────────┼────────────────────────────────────┐
 │  EVALUATION PIPELINE       │                                    │
 │                            ▼                                    │
-│  TypedSemantics.evaluate(boundQuery, runtimeModel, params)      │
+│  TypedSemantics.evaluate(boundQuery, runtimeModel, answerTuple, │
+│                          mode, hdrConfig)                       │
 │    ├── collectRangeElements   enumerate sort domain → D_R        │
 │    ├── RuntimeDispatcher       decide predicates / functions     │
-│    ├── ProportionEstimator     sample (or exact) → estimate      │
+│    ├── SampleSizeCalculator    mode → n (all of D_R when Exact)  │
+│    ├── ProportionEstimator     count of n → estimate             │
 │    └── VagueQueryResult.fromEstimate → satisfied: Boolean        │
 └────────────────────────────┬────────────────────────────────────┘
                              │
@@ -129,9 +132,18 @@ sort domain and keeps the elements satisfying the range formula — the
 domain D_R. Extraction is always exact (never sampled).
 
 **Sampling:**
-`HDRSampler` (Fisher-Yates + counter-based PRNG) draws scope samples.
-`SamplingParams.exact` forces n = N for deterministic full-domain
-evaluation. See [ADR-003](ADR-003.md).
+An `EvaluationMode` states how many range elements the scope is evaluated on.
+Under `EvaluationMode.Exact` it is every element, and the result's interval is
+the proportion itself. Under `EvaluationMode.Sampled(params)` `HDRSampler`
+(Fisher-Yates + counter-based PRNG) draws a sample, returned in the range's
+order, and the interval is the Wilson interval of a draw without repeats. See
+[ADR-003](ADR-003.md).
+
+**The verdict and the results:**
+`VagueQueryResult.fromEstimate` judges the proportion with
+`Quantifier.accepts` on the quantifier the query states. `rangeElements`,
+`satisfyingElements` and the result of `satisfyingSet` are each a `Vector` in
+the domain's order (see [ADR-025](ADR-025.md)).
 
 **Fragment membership:**
 `fragment.FragmentCheck.check(formula, fragment)` decides, structurally, whether

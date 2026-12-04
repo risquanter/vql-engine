@@ -622,6 +622,17 @@ class VagueQueryParserSpec extends munit.FunSuite:
     )
   }
 
+  test("a word longer than the limit is Lexical with the offset of its first character") {
+    assertEquals(
+      refusalOf("p(x) /\\ q(" + "a" * 65 + ")"),
+      (ParseRefusal.Lexical(LexFailure.TokenTooLong(64)), SourcePosition.At(10)),
+    )
+    assertEquals(
+      ParseRefusal.Lexical(LexFailure.TokenTooLong(64)).message,
+      "Lexer error: A word or a quoted literal holds more than 64 characters",
+    )
+  }
+
   test("a word with an apostrophe, a decimal-named variable and each operator parse, and their refusals build") {
     val q = parseOk(
       "Q[~]^{1/2} x (country(x), exists y' . (exists 1.5 . r(x, y', 1.5)) /\\ " +

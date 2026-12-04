@@ -33,21 +33,20 @@ class FisherYatesHDRSpec extends FunSuite:
 
     for n <- List(1, 5, 10, 50, 100, 199) do
       val sample = sampler.sample(population, n)
-      assert(sample.subsetOf(population.toSet), s"Sample of size $n is not a subset of population")
+      assert(sample.toSet.subsetOf(population.toSet), s"Sample of size $n is not a subset of population")
   }
 
   // ==================== 2. Without replacement ====================
 
   test("Fisher-Yates guarantees no duplicates") {
-    // The Set representation ensures uniqueness, but let's verify via
-    // array length == set size to catch any Fisher-Yates indexing bug.
+    // A Fisher-Yates indexing defect would select one position twice.
     val config     = HDRConfig(seed3 = 42)
     val sampler    = HDRSampler[Int](config)
     val population = (1 to 500).toVector
 
     for n <- List(1, 10, 50, 100, 250, 499) do
       val sample = sampler.sample(population, n)
-      assertEquals(sample.size, n, s"Expected exactly $n unique elements, got ${sample.size}")
+      assertEquals(sample.distinct.size, n, s"Expected exactly $n unique elements, got ${sample.distinct.size}")
   }
 
   // ==================== 3. Exact size ====================
@@ -263,7 +262,7 @@ class FisherYatesHDRSpec extends FunSuite:
   test("sample 1 from singleton population") {
     val sampler = HDRSampler[Int](HDRConfig.default)
     val sample  = sampler.sample(Vector(42), 1)
-    assertEquals(sample, Set(42))
+    assertEquals(sample, Vector(42))
   }
 
   test("sample 1 from large population") {
@@ -277,8 +276,8 @@ class FisherYatesHDRSpec extends FunSuite:
     val population = (1 to 10).toVector
     val sampler    = HDRSampler[Int](HDRConfig(seed3 = 7))
     val sample     = sampler.sample(population, 9)
-    assertEquals(sample.size, 9)
-    assert(sample.subsetOf(population.toSet))
+    assertEquals(sample.distinct.size, 9)
+    assert(sample.toSet.subsetOf(population.toSet))
     // Exactly one element should be missing
     assertEquals((population.toSet -- sample).size, 1)
   }
@@ -286,13 +285,13 @@ class FisherYatesHDRSpec extends FunSuite:
   test("sample N from population of N returns the full population") {
     val population = (1 to 10).toVector
     val sampler    = HDRSampler[Int](HDRConfig.default)
-    assertEquals(sampler.sample(population, 10), population.toSet)
+    assertEquals(sampler.sample(population, 10), population)
   }
 
   test("sample N+1 from population of N returns the full population") {
     val population = (1 to 10).toVector
     val sampler    = HDRSampler[Int](HDRConfig.default)
-    assertEquals(sampler.sample(population, 11), population.toSet)
+    assertEquals(sampler.sample(population, 11), population)
   }
 
   test("negative sample size throws") {
@@ -328,7 +327,7 @@ class FisherYatesHDRSpec extends FunSuite:
         val config  = HDRConfig(entityId = N.toLong, varId = n.toLong, seed3 = 999)
         val sampler = HDRSampler[Int](config)
         val sample  = sampler.sample(population, n)
-        assert(sample.subsetOf(population.toSet), s"N=$N, n=$n: sample not a subset of population")
+        assert(sample.toSet.subsetOf(population.toSet), s"N=$N, n=$n: sample not a subset of population")
   }
 
   // ==================== 12. Type polymorphism ====================
@@ -349,8 +348,8 @@ class FisherYatesHDRSpec extends FunSuite:
     val sampler    = HDRSampler[String](HDRConfig(seed3 = 42))
     val sample     = sampler.sample(population, 5)
 
-    assertEquals(sample.size, 5)
-    assert(sample.subsetOf(population.toSet))
+    assertEquals(sample.distinct.size, 5)
+    assert(sample.toSet.subsetOf(population.toSet))
   }
 
   test("works with case class elements") {
@@ -359,8 +358,8 @@ class FisherYatesHDRSpec extends FunSuite:
     val sampler    = HDRSampler[Point](HDRConfig(seed3 = 42))
     val sample     = sampler.sample(population, 10)
 
-    assertEquals(sample.size, 10)
-    assert(sample.subsetOf(population.toSet))
+    assertEquals(sample.distinct.size, 10)
+    assert(sample.toSet.subsetOf(population.toSet))
   }
 
   test("works with Long elements") {
@@ -368,8 +367,8 @@ class FisherYatesHDRSpec extends FunSuite:
     val sampler    = HDRSampler[Long](HDRConfig(seed3 = 42))
     val sample     = sampler.sample(population, 20)
 
-    assertEquals(sample.size, 20)
-    assert(sample.subsetOf(population.toSet))
+    assertEquals(sample.distinct.size, 20)
+    assert(sample.toSet.subsetOf(population.toSet))
   }
 
   test("works with Double elements") {
@@ -377,8 +376,8 @@ class FisherYatesHDRSpec extends FunSuite:
     val sampler    = HDRSampler[Double](HDRConfig(seed3 = 42))
     val sample     = sampler.sample(population, 10)
 
-    assertEquals(sample.size, 10)
-    assert(sample.subsetOf(population.toSet))
+    assertEquals(sample.distinct.size, 10)
+    assert(sample.toSet.subsetOf(population.toSet))
   }
 
   // ==================== 13. sampleWithPredicate ====================
@@ -472,8 +471,8 @@ class FisherYatesHDRSpec extends FunSuite:
     val sampler    = HDRSampler[Int](config)
 
     val sample = sampler.sample(population, 500)
-    assertEquals(sample.size, 500)
-    assert(sample.subsetOf(population.toSet))
+    assertEquals(sample.distinct.size, 500)
+    assert(sample.toSet.subsetOf(population.toSet))
   }
 
   test("sampling 1 from large population is fast and correct") {
@@ -532,7 +531,7 @@ class FisherYatesHDRSpec extends FunSuite:
     val config     = HDRConfig(seed3 = 42)
     val sample     = HDRSampler[Int](config).sample(population, 10)
 
-    val firstTen = population.take(10).toSet
+    val firstTen = population.take(10)
     assert(sample != firstTen, "Sample should not be the population's first n elements")
   }
 

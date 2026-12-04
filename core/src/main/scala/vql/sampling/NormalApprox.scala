@@ -76,6 +76,11 @@ object NormalApprox:
     end if
   end inverseCDF
 
+  /** The z with `P(|Z| > z) = alpha` for a standard normal Z. Requires `alpha` in (0, 1). */
+  def twoTailedCritical(alpha: Double): Double =
+    require(alpha > 0.0 && alpha < 1.0, s"alpha must be in (0,1), got $alpha")
+    inverseCDF(1.0 - alpha / 2.0)
+
   /**
    * Standard normal cumulative distribution function Φ(x).
    *

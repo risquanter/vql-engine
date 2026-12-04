@@ -185,6 +185,13 @@ class FOLParserSpec extends FunSuite:
     )
   }
 
+  test("parse returns Left (Lex) at the first character of a word longer than the limit") {
+    assertEquals(
+      FOLParser.parse("p(x) /\\ q(" + "a" * 65 + ")"),
+      Left(ParseError.Lex(LexFailure.TokenTooLong(64), SourcePosition.At(10))),
+    )
+  }
+
   test("parse returns Left (Lex) at the offset of a newline inside a literal") {
     assertEquals(
       FOLParser.parse("P(\"a\nb\")"),

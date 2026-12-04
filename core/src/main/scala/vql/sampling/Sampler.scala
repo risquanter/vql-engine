@@ -1,7 +1,5 @@
 package vql.sampling
 
-import scala.reflect.ClassTag
-
 /**
  * Trait for sampling elements from a population.
  *
@@ -14,17 +12,19 @@ import scala.reflect.ClassTag
  */
 trait Sampler[A]:
   /**
-   * Sample n elements from the given population. The population's order fixes which elements are
-   * selected, so the same population in the same order always gives the same sample (ADR-025).
+   * `n` of the population's elements, in the population's order. All of them when `n` is at least
+   * its size.
+   *
+   * The result holds each selected position of the population once, and its elements are in the
+   * population's order. The population's order fixes which elements are selected, so the same
+   * population in the same order always gives the same sample (ADR-025).
    *
    * @param population
    *   Elements to sample from, in a fixed order
    * @param n
    *   Number of elements to sample
-   * @return
-   *   Sampled elements (size may be less than n if population is small)
    */
-  def sample(population: IndexedSeq[A], n: Int): Set[A]
+  def sample(population: IndexedSeq[A], n: Int): Vector[A]
 
   /**
    * Sample elements and apply a predicate, counting successes.
@@ -42,7 +42,7 @@ trait Sampler[A]:
     population: IndexedSeq[A],
     n: Int,
     predicate: A => Boolean,
-  ): (Set[A], Int) =
+  ): (Vector[A], Int) =
     val sampled   = sample(population, n)
     val successes = sampled.count(predicate)
     (sampled, successes)
@@ -60,7 +60,7 @@ object Sampler:
    * @param config
    *   HDR PRNG configuration (4-layer seed hierarchy)
    */
-  def apply[A](config: HDRConfig = HDRConfig.default)(using ClassTag[A]): HDRSampler[A] =
+  def apply[A](config: HDRConfig = HDRConfig.default): HDRSampler[A] =
     HDRSampler[A](config)
 
   /**
@@ -77,11 +77,11 @@ object Sampler:
    * @return
    *   (sample, sample size)
    */
-  def autoSample[A : ClassTag](
+  def autoSample[A](
     population: IndexedSeq[A],
     params: SamplingParams = SamplingParams(),
     config: HDRConfig = HDRConfig.default,
-  ): (Set[A], Int) =
+  ): (Vector[A], Int) =
     val sampleSize = SampleSizeCalculator.calculateSampleSize(
       population.size,
       params,

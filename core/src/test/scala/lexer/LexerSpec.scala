@@ -266,7 +266,11 @@ class LexerSpec extends FunSuite:
 
   test("L6b — quoted literal keeps every character of the literal alphabet verbatim") {
     val alphabet = "abcdefghijklmnopqrstuvwxyz" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + "0123456789" + " /_.+-"
-    assertEquals(lex(explode("\"" + alphabet + "\"")), List(StringLit(alphabet)))
+    val (first, second) = alphabet.splitAt(34)
+    assertEquals(
+      lex(explode("\"" + first + "\" \"" + second + "\"")),
+      List(StringLit(first), StringLit(second)),
+    )
   }
 
   for refused <- List('<', '>', '&', '\'', ',', '(', '\r', '\t') do
@@ -276,20 +280,45 @@ class LexerSpec extends FunSuite:
       assertEquals(e.remaining, 3)
     }
 
+  // ── a token's length ────────────────────────────────────────────────
+
+  test("L8 — a word of 64 characters lexes, and one of 65 is refused at its first character") {
+    assertEquals(lex(explode("p " + "a" * 64)), List(Word("p"), Word("a" * 64)))
+    val e = intercept[LexerError](lex(explode("p " + "a" * 65 + " q")))
+    assertEquals(e.failure, LexFailure.TokenTooLong(64))
+    assertEquals(e.remaining, 67)
+  }
+
+  test("L9 — a quoted literal of 64 characters lexes, and one of 65 is refused at its opening quote") {
+    assertEquals(lex(explode("\"" + "a" * 64 + "\"")), List(StringLit("a" * 64)))
+    val e = intercept[LexerError](lex(explode("p \"" + "a" * 65 + "\" q")))
+    assertEquals(e.failure, LexFailure.TokenTooLong(64))
+    assertEquals(e.remaining, 69)
+  }
+
+  test("L10 — two 64-digit words around a dot join into one decimal word") {
+    val digits = "1" * 64
+    assertEquals(lexWithDecimals(explode(s"$digits.$digits")), List(Word(s"$digits.$digits")))
+  }
+
   // ── stack use is constant in the input's length ─────────────────────
 
   private val longInput: Int = 100000
 
-  test("a 100 000-character word lexes to one Word") {
-    assertEquals(lex(explode("a" * longInput)), List(Word("a" * longInput)))
+  test("a 100 000-character word is refused without a stack overflow") {
+    val e = intercept[LexerError](lex(explode("a" * longInput)))
+    assertEquals(e.failure, LexFailure.TokenTooLong(64))
+    assertEquals(e.remaining, longInput)
   }
 
   test("100 000 spaces before a word lex to one token") {
     assertEquals(lex(explode(" " * longInput + "p")), List(Word("p")))
   }
 
-  test("a 100 000-character quoted literal lexes to one StringLit") {
-    assertEquals(lex(explode("\"" + "a" * longInput + "\"")), List(StringLit("a" * longInput)))
+  test("a 100 000-character quoted literal is refused at its opening quote") {
+    val e = intercept[LexerError](lex(explode("\"" + "a" * longInput + "\"")))
+    assertEquals(e.failure, LexFailure.TokenTooLong(64))
+    assertEquals(e.remaining, longInput + 2)
   }
 
   test("20 000 repetitions of p \\/ lex to 40 000 tokens") {

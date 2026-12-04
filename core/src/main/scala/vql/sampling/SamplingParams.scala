@@ -24,22 +24,12 @@ case class SamplingParams(
   require(alpha > 0 && alpha < 1, s"Alpha must be in (0,1), got $alpha")
 
   /**
-   * Z-score for the given significance level.
-   *
-   * Pure-Scala Acklam rational approximation of inverse normal CDF. Maximum relative error < 1.15 ×
-   * 10⁻⁹ for p ∈ (0, 1).
-   *
-   * For two-tailed confidence intervals:
+   * The two-tailed critical value of `alpha`, [[NormalApprox.twoTailedCritical]]:
    *   - α = 0.05 → z ≈ 1.960 (95% confidence)
    *   - α = 0.01 → z ≈ 2.576 (99% confidence)
    *   - α = 0.10 → z ≈ 1.645 (90% confidence)
-   *
-   * Reference: Peter J. Acklam, "An algorithm for computing the inverse normal cumulative
-   * distribution function" (2010).
    */
-  def zScore: Double =
-    val p = 1.0 - alpha / 2.0
-    NormalApprox.inverseCDF(p)
+  def zScore: Double = NormalApprox.twoTailedCritical(alpha)
 
 end SamplingParams
 
@@ -59,26 +49,15 @@ object SamplingParams:
     alpha = 0.10,
   )
 
-  /**
-   * Full-population evaluation — the degenerate case of sampling.
-   *
-   * With ε = 1e-6 and α = 0.01 (z ≈ 2.576), the sample size formula computes n₀ = z² / (4ε²) ≈ 1.66
-   * × 10¹². After FPC correction, n = N for any population under ~1.66 trillion elements.
-   *
-   * The HDR sampler short-circuits when n ≥ |population|, returning the full set. No separate
-   * "exact" code path is needed — this IS exact evaluation via the paper's Sampled Answer Semantics
-   * (Definition 2) with n = N.
-   *
-   * '''Service-level usage (register):''' {{{val params = if exactMode then SamplingParams.exact
-   * else SamplingParams.default val output = VagueSemantics.evaluateTyped(query, folModel,
-   * answerTuple, params, config)}}}
-   */
-  val exact: SamplingParams = SamplingParams(
-    epsilon = 1e-6,
-    alpha = 0.01,
-  )
-
 end SamplingParams
+
+/** How many of a range's elements the scope is evaluated on. */
+enum EvaluationMode:
+  /** Every element. The proportion is the true one, and its interval is that one value. */
+  case Exact
+
+  /** A sample whose size `params` sets. */
+  case Sampled(params: SamplingParams)
 
 /**
  * HDR PRNG configuration — the 4-layer seed hierarchy from ADR-003.

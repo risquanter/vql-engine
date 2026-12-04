@@ -1,7 +1,5 @@
 package vql.sampling
 
-import scala.reflect.ClassTag
-
 /**
  * Result of proportion estimation with confidence interval.
  *
@@ -9,12 +7,15 @@ import scala.reflect.ClassTag
  *   Estimated proportion (p̂) in [0, 1]
  * @param sampleSize
  *   Number of samples used (n)
+ * @param successes
+ *   Number of the samples that satisfied the predicate
  * @param confidenceInterval
- *   (lower, upper) bounds at specified confidence level
+ *   (lower, upper) bounds at the confidence level of `mode`; `(proportion, proportion)` under
+ *   `Exact`
  * @param marginOfError
  *   Half-width of confidence interval (ε)
- * @param params
- *   Sampling parameters used
+ * @param mode
+ *   Whether every element was evaluated, or a sample and under which settings
  */
 case class ProportionEstimate(
   proportion: Double,
@@ -22,7 +23,7 @@ case class ProportionEstimate(
   successes: Int,
   confidenceInterval: (Double, Double),
   marginOfError: Double,
-  params: SamplingParams):
+  mode: EvaluationMode):
   require(proportion >= 0 && proportion <= 1, s"Proportion must be in [0,1], got $proportion")
   require(sampleSize >= 0, s"Sample size must be non-negative, got $sampleSize")
 
@@ -78,10 +79,21 @@ case class ProportionEstimate(
   def overlaps(min: Double, max: Double): Boolean =
     !(upper < min || lower > max)
 
-  /** Format estimate as human-readable string. */
+  /**
+   * The estimate as one line. A sampled estimate names the confidence level of its settings, and
+   * an exact one names no level.
+   * {{{
+   * 0.500 ± 0.098 (95% CI: [0.402, 0.598], n=50)
+   * 0.500 (exact, n=100)
+   * }}}
+   */
   override def toString: String =
-    f"$proportion%.3f ± $marginOfError%.3f " +
-      f"(95%% CI: [$lower%.3f, $upper%.3f], n=$sampleSize)"
+    mode match
+      case EvaluationMode.Exact           => f"$proportion%.3f (exact, n=$sampleSize)"
+      case EvaluationMode.Sampled(params) =>
+        val level = (1.0 - params.alpha) * ProportionEstimate.PercentScale
+        f"$proportion%.3f ± $marginOfError%.3f " +
+          f"($level%.0f%% CI: [$lower%.3f, $upper%.3f], n=$sampleSize)"
 
 end ProportionEstimate
 
@@ -90,15 +102,18 @@ object ProportionEstimate:
   /** How far a proportion may fall outside its interval through floating-point rounding. */
   private val IntervalTolerance: Double = 0.0001
 
-  /** Empty estimate for zero-element populations/samples. */
-  def empty(params: SamplingParams = SamplingParams()): ProportionEstimate =
+  /** The factor that writes a share as a percentage. */
+  private val PercentScale: Double = 100.0
+
+  /** The estimate of no elements: the proportion 0 with the whole of [0, 1] as its interval. */
+  def empty(mode: EvaluationMode): ProportionEstimate =
     ProportionEstimate(
       proportion = 0.0,
       sampleSize = 0,
       successes = 0,
       confidenceInterval = (0.0, 1.0),
       marginOfError = 0.5,
-      params = params,
+      mode = mode,
     )
 
 /**
@@ -109,21 +124,11 @@ object ProportionEstimate:
  */
 object ProportionEstimator:
 
-  /** The significance levels `significantDifference` has a critical value for. */
+  /** The significance level `significantDifference` uses when a caller names none. */
   private val Alpha95: Double = 0.05
-  private val Alpha99: Double = 0.01
-
-  /** How close `alpha` must be to a known level to use that level's critical value. */
-  private val AlphaTolerance: Double = 0.0001
-
-  /** Two-tailed critical values of the standard normal at `Alpha95` and `Alpha99`. */
-  private val ZCritical95: Double = 1.96
-  private val ZCritical99: Double = 2.576
 
   /**
-   * Estimate proportion from a sample.
-   *
-   * Simple estimation: count successes and compute proportion.
+   * Estimate proportion from a sample whose population size is not known.
    *
    * @param sample
    *   Sampled elements
@@ -132,16 +137,16 @@ object ProportionEstimator:
    * @param params
    *   Sampling parameters
    * @return
-   *   Proportion estimate with confidence interval
+   *   Proportion estimate with confidence interval, recorded as `Sampled(params)`
    */
   def estimate[A](
-    sample: Set[A],
+    sample: IndexedSeq[A],
     predicate: A => Boolean,
     params: SamplingParams,
   ): ProportionEstimate =
     val sampleSize = sample.size
 
-    if sampleSize == 0 then ProportionEstimate.empty(params)
+    if sampleSize == 0 then ProportionEstimate.empty(EvaluationMode.Sampled(params))
     else
       val successes  = sample.count(predicate)
       val proportion = successes.toDouble / sampleSize.toDouble
@@ -159,7 +164,7 @@ object ProportionEstimator:
         successes = successes,
         confidenceInterval = ci,
         marginOfError = moe,
-        params = params,
+        mode = EvaluationMode.Sampled(params),
       )
     end if
 
@@ -189,48 +194,61 @@ object ProportionEstimator:
     params: SamplingParams = SamplingParams(),
     config: HDRConfig = HDRConfig.default,
     sampler: Option[Sampler[A]],
-  )(using ClassTag[A]
   ): ProportionEstimate =
 
-    if population.isEmpty then ProportionEstimate.empty(params)
+    if population.isEmpty then ProportionEstimate.empty(EvaluationMode.Sampled(params))
     else
-      // Calculate required sample size
       val sampleSize = SampleSizeCalculator.calculateSampleSize(
         population.size,
         params,
       )
 
-      // Perform sampling - default to HDR for reproducibility
+      // An HDR sampler, so the same population and config give the same sample.
       val actualSampler = sampler.getOrElse(HDRSampler[A](config))
       val sample        = actualSampler.sample(population, sampleSize)
 
-      // Estimate proportion from sample
       estimate(sample, predicate, params)
 
   /**
-   * Build a ProportionEstimate from pre-counted integers.
+   * The estimate of `successes` among `sampleSize` elements evaluated out of `populationSize`.
    *
-   * Use when successes and sampleSize are already known (e.g. after a `.filter(predicate)` /
-   * `.size` pass) to avoid re-iterating.
+   * Under `Exact` the interval is `(proportion, proportion)` and the margin is 0. Under
+   * `Sampled(params)` the interval is the Wilson interval of a sample drawn without repeats,
+   * [[SampleSizeCalculator.confidenceInterval]] with the population size.
+   *
+   * Requires `sampleSize <= populationSize`, and `sampleSize == populationSize` under `Exact`.
    *
    * @param successes
    *   Number of elements that satisfied the predicate
    * @param sampleSize
-   *   Total number of elements examined
-   * @param params
-   *   Sampling parameters (for CI calculation)
-   * @return
-   *   Proportion estimate with confidence interval
+   *   Number of elements evaluated (n)
+   * @param populationSize
+   *   Number of elements the sample was drawn from (N)
+   * @param mode
+   *   Whether every element was evaluated, or a sample and under which settings
    */
   def estimateFromCount(
     successes: Int,
     sampleSize: Int,
-    params: SamplingParams = SamplingParams(),
+    populationSize: Int,
+    mode: EvaluationMode,
   ): ProportionEstimate =
-    if sampleSize == 0 then ProportionEstimate.empty(params)
+    require(
+      sampleSize <= populationSize,
+      s"Sample size $sampleSize exceeds population size $populationSize",
+    )
+    if sampleSize == 0 then ProportionEstimate.empty(mode)
     else
       val proportion = successes.toDouble / sampleSize.toDouble
-      val ci         = SampleSizeCalculator.confidenceInterval(proportion, sampleSize, params)
+      val ci         = mode match
+        case EvaluationMode.Exact           =>
+          require(
+            sampleSize == populationSize,
+            s"Exact evaluation covers all $populationSize elements, got $sampleSize",
+          )
+          (proportion, proportion)
+        case EvaluationMode.Sampled(params) =>
+          SampleSizeCalculator.confidenceInterval(proportion, sampleSize, populationSize, params)
       val moe        = (ci._2 - ci._1) / 2.0
       ProportionEstimate(
         proportion = proportion,
@@ -238,8 +256,11 @@ object ProportionEstimator:
         successes = successes,
         confidenceInterval = ci,
         marginOfError = moe,
-        params = params,
+        mode = mode,
       )
+    end if
+
+  end estimateFromCount
 
   /**
    * Estimate proportion with adaptive sampling.
@@ -264,10 +285,9 @@ object ProportionEstimator:
     params: SamplingParams = SamplingParams(),
     config: HDRConfig = HDRConfig.default,
     maxIterations: Int = 5,
-  )(using ClassTag[A]
   ): ProportionEstimate =
 
-    if population.isEmpty then ProportionEstimate.empty(params)
+    if population.isEmpty then ProportionEstimate.empty(EvaluationMode.Sampled(params))
     else
       val sampler         = HDRSampler[A](config)
       val initialSize     = SampleSizeCalculator.calculateSampleSize(population.size, params)
@@ -300,7 +320,7 @@ object ProportionEstimator:
    * @param alpha
    *   Significance level (default: 0.05)
    * @return
-   *   true if difference is significant at level alpha
+   *   true if the two-proportion z statistic exceeds the two-tailed critical value of `alpha`
    */
   def significantDifference(
     estimate1: ProportionEstimate,
@@ -323,15 +343,8 @@ object ProportionEstimator:
 
       if se == 0.0 then p1 != p2
       else
-        // Z-statistic
         val z = math.abs(p1 - p2) / se
-
-        // Critical value for two-tailed test
-        val zCritical = if math.abs(alpha - Alpha95) < AlphaTolerance then ZCritical95
-        else if math.abs(alpha - Alpha99) < AlphaTolerance then ZCritical99
-        else ZCritical95 // an unrecognised level uses the 95% value
-
-        z > zCritical
+        z > NormalApprox.twoTailedCritical(alpha)
     end if
 
   end significantDifference
@@ -355,13 +368,12 @@ object ProportionEstimator:
     predicates: Map[String, A => Boolean],
     params: SamplingParams = SamplingParams(),
     config: HDRConfig = HDRConfig.default,
-  )(using ClassTag[A]
   ): Map[String, ProportionEstimate] =
 
     if population.isEmpty then
       predicates.map {
         case (name, _) =>
-          name -> ProportionEstimate.empty(params)
+          name -> ProportionEstimate.empty(EvaluationMode.Sampled(params))
       }
     else
       // Calculate sample size once

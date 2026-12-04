@@ -10,7 +10,7 @@ import parser.NestingFailure.{ParenthesesTooDeep, TooManyOperators}
 import vql.logic.ParsedQuery
 import vql.parser.VagueQueryParser
 import vql.quantifier.Quantifier
-import vql.sampling.SamplingParams
+import vql.sampling.{EvaluationMode, HDRConfig, SamplingParams}
 import vql.typed.{
   extract,
   BoundAtom,
@@ -85,7 +85,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
     val result = VagueSemantics.evaluateTyped(
       query = query,
       folModel = fm,
-      samplingParams = SamplingParams.exact,
+      answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default,
     )
 
     assert(result.isRight)
@@ -150,15 +150,15 @@ class VagueSemanticsTypedSpec extends FunSuite:
       .evaluateTyped(
         query = query,
         folModel = fm,
-        samplingParams = SamplingParams.exact,
+        answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default,
       )
       .toOption
       .get
 
     // Project Value witness set to consumer String via Extract[String] — no asInstanceOf at call
     // site
-    val satisfying: Set[String] = output.satisfyingElements.flatMap(_.extract[String].toOption)
-    assertEquals(satisfying, Set("A"))
+    val satisfying: Vector[String] = output.satisfyingElements.flatMap(_.extract[String].toOption)
+    assertEquals(satisfying, Vector("A"))
 
     // A Value whose raw carrier is not a String returns Left, not an exception
     val wrongCarrierValue = Value(TypeId("Loss"), 42L)
@@ -202,7 +202,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
         Set(SymbolName("leaf"), SymbolName("coastal"))
     val model      = RuntimeModel(domains = Map(asset -> assetDomain), dispatcher = dispatcher)
     val fm = FolModel(catalog, model).fold(e => fail(s"FolModel construction failed: $e"), identity)
-    val result = VagueSemantics.evaluateTyped(badQuery, fm, samplingParams = SamplingParams.exact)
+    val result = VagueSemantics.evaluateTyped(badQuery, fm, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default)
     result match
       case Left(_: QueryError.BindError) => assert(true)
       case Left(other)                   => fail(s"Expected BindError, got $other")
@@ -259,7 +259,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
     VagueSemantics.evaluateTyped(
       sortQuery(scope),
       sortModel,
-      samplingParams = SamplingParams.exact,
+      answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default,
     ) match
       case Left(e: QueryError.BindError) => e
       case other                         => fail(s"expected BindError, got $other")
@@ -308,7 +308,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
     Formula.Atom(FOL("leaf", List(Term.mkVar("x"), Term.mkVar("x"))))
 
   private def bindErrorForQuery(q: ParsedQuery, fm: FolModel): QueryError.BindError =
-    VagueSemantics.evaluateTyped(q, fm, samplingParams = SamplingParams.exact) match
+    VagueSemantics.evaluateTyped(q, fm, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default) match
       case Left(e: QueryError.BindError) => e
       case other                         => fail(s"expected BindError, got $other")
 
@@ -523,7 +523,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
     val model  = RuntimeModel(domains = Map(asset -> assetDomain), dispatcher = losslessDispatcher)
     // validateAgainst passes (only checks enumerable types); TypedSemantics.evaluate hits the
     // fallback
-    val result = TypedSemantics.evaluate(boundQuery, model, samplingParams = SamplingParams.exact)
+    val result = TypedSemantics.evaluate(boundQuery, model, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default)
     result match
       case Left(e: QueryError.DomainNotFoundError) =>
         assertEquals(e.typeName, TypeId("Loss"))
@@ -575,7 +575,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
       domains = Map(asset -> assetDomain),
       dispatcher = sentinelDispatcher(sentinel, () => dispatched = true),
     )
-    val result = TypedSemantics.evaluate(boundQuery, model, samplingParams = SamplingParams.exact)
+    val result = TypedSemantics.evaluate(boundQuery, model, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default)
     assert(result.isRight, s"Expected Right, got $result")
     assert(!dispatched, "And right branch was dispatched despite left being False")
     assertEquals(result.toOption.get.satisfyingElements.size, 0)
@@ -598,7 +598,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
       domains = Map(asset -> assetDomain),
       dispatcher = sentinelDispatcher(sentinel, () => dispatched = true),
     )
-    val result = TypedSemantics.evaluate(boundQuery, model, samplingParams = SamplingParams.exact)
+    val result = TypedSemantics.evaluate(boundQuery, model, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default)
     assert(result.isRight, s"Expected Right, got $result")
     assert(!dispatched, "Or right branch was dispatched despite left being True")
     assertEquals(result.toOption.get.satisfyingElements.size, 2) // Or(True, _) always satisfied
@@ -621,7 +621,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
       domains = Map(asset -> assetDomain),
       dispatcher = sentinelDispatcher(sentinel, () => dispatched = true),
     )
-    val result = TypedSemantics.evaluate(boundQuery, model, samplingParams = SamplingParams.exact)
+    val result = TypedSemantics.evaluate(boundQuery, model, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default)
     assert(result.isRight, s"Expected Right, got $result")
     assert(!dispatched, "Imp consequent was dispatched despite antecedent being False")
     assertEquals(result.toOption.get.satisfyingElements.size, 2) // Imp(False, _) vacuously true
@@ -654,14 +654,22 @@ class VagueSemanticsTypedSpec extends FunSuite:
     VagueQueryParser.parse(text) match
       case Left(e)      => fail(s"expected the text to parse, got ${e.formatted}")
       case Right(query) =>
-        VagueSemantics.evaluateTyped(query, siteModel, answerTuple = answerTuple) match
+        VagueSemantics.evaluateTyped(query, siteModel, answerTuple, EvaluationMode.Exact, HDRConfig.default) match
           case Left(e)  => e
           case Right(_) => fail("expected evaluateTyped to refuse the query")
 
   test("a query with an answer variable evaluates with a tuple keyed by that variable's name"):
     val evaluated = VagueQueryParser
       .parse("Q[~]^{1/2} x (big(x, y), leaf(x))(y)")
-      .flatMap(VagueSemantics.evaluateTyped(_, siteModel, answerTuple = Map(VariableText.of("y") -> Value(lossSort, 1.0))))
+      .flatMap(
+        VagueSemantics.evaluateTyped(
+          _,
+          siteModel,
+          Map(VariableText.of("y") -> Value(lossSort, 1.0)),
+          EvaluationMode.Exact,
+          HDRConfig.default,
+        )
+      )
     assertEquals(evaluated.map(_.satisfyingElements.size), Right(2))
 
   test("an unbound variable is refused with the bound names, listed in alphabetical order"):
@@ -673,7 +681,13 @@ class VagueSemanticsTypedSpec extends FunSuite:
       range = BoundFormula.True,
       scope = BoundFormula.Atom(BoundAtom(SymbolName("leaf"), List(BoundTerm.VarRef(w)))),
     )
-    val refusal    = TypedSemantics.evaluate(boundQuery, siteModel.model, answerTuple = Map(VariableText.of("z") -> vA))
+    val refusal    = TypedSemantics.evaluate(
+      boundQuery,
+      siteModel.model,
+      Map(VariableText.of("z") -> vA),
+      EvaluationMode.Exact,
+      HDRConfig.default,
+    )
     val expected   = QueryError.UnboundVariableError(VariableText.of("w"), Set(VariableText.of("z"), VariableText.of("x")))
     assertEquals(refusal, Left(expected))
     assertEquals(expected.context("bound_variables"), "x, z")
@@ -771,16 +785,16 @@ class VagueSemanticsTypedSpec extends FunSuite:
       .parse("""Q[>=]^{1/1} x (same(x, asset_with_id("a2")), critical(x))""")
       .fold(e => fail(s"expected the text to parse, got ${e.formatted}"), identity)
     val output = VagueSemantics
-      .evaluateTyped(query, lookupModel, samplingParams = SamplingParams.exact)
+      .evaluateTyped(query, lookupModel, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default)
       .fold(e => fail(s"evaluateTyped failed: ${e.formatted}"), identity)
-    assertEquals(output.rangeElements.toSet, Set(Value(asset, "a2")))
+    assertEquals(output.rangeElements, Vector(Value(asset, "a2")))
 
-    def satisfying(text: String): Either[QueryError, Set[Value]] =
+    def satisfying(text: String): Either[QueryError, Vector[Value]] =
       val formula = FOLParser.parse(text).fold(e => fail(s"parse failed for [$text]: $e"), identity)
       VagueSemantics.satisfyingSet(formula, VariableText.of("x"),lookupModel)
 
-    assertEquals(satisfying("""same(x, asset_with_id("a2"))"""), Right(Set(Value(asset, "a2"))))
-    assertEquals(satisfying("""same(x, asset_with_id("zz"))"""), Right(Set.empty[Value]))
+    assertEquals(satisfying("""same(x, asset_with_id("a2"))"""), Right(Vector(Value(asset, "a2"))))
+    assertEquals(satisfying("""same(x, asset_with_id("zz"))"""), Right(Vector.empty[Value]))
 
   private val nestingModel =
     val nestingCatalog = TypeCatalog.unsafe(
@@ -822,7 +836,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
     val query = VagueQueryParser
       .parse(text)
       .fold(e => fail(s"expected the text to parse, got ${e.formatted}"), identity)
-    assert(VagueSemantics.evaluateTyped(query, nestingModel, samplingParams = SamplingParams.exact).isRight)
+    assert(VagueSemantics.evaluateTyped(query, nestingModel, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default).isRight)
 
     val scope = FOLParser.parse(nestedScope(253, 62)).fold(e => fail(s"parse failed: $e"), identity)
     assert(VagueSemantics.satisfyingSet(scope, VariableText.of("x"),nestingModel).isRight)
@@ -870,15 +884,15 @@ class VagueSemanticsTypedSpec extends FunSuite:
   end partialModel
 
   /** The keys of the elements satisfying `scope` over the whole domain, or the evaluation's failure. */
-  private def partialSatisfying(scope: String): Either[QueryError, Set[String]] =
+  private def partialSatisfying(scope: String): Either[QueryError, Vector[String]] =
     for
       query  <- VagueQueryParser.parse(s"Q[>=]^{1/2} x (r(x) \\/ ~r(x), $scope)")
-      output <- VagueSemantics.evaluateTyped(query, partialModel, samplingParams = SamplingParams.exact)
+      output <- VagueSemantics.evaluateTyped(query, partialModel, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default)
     yield output.satisfyingElements.flatMap(_.extract[String].toOption)
 
   test("e2e: a refusal that cannot change the scope's result is not reported, in either operand order") {
-    assertEquals(partialSatisfying("q(x) /\\ r(x)"), Right(Set("a1")))
-    assertEquals(partialSatisfying("r(x) /\\ q(x)"), Right(Set("a1")))
+    assertEquals(partialSatisfying("q(x) /\\ r(x)"), Right(Vector("a1")))
+    assertEquals(partialSatisfying("r(x) /\\ q(x)"), Right(Vector("a1")))
     assertEquals(
       partialSatisfying("r(x) \\/ q(x)"),
       Left(QueryError.EvaluationError(EvaluationFailure.PredicateRefused(SymbolName("q"), qRefusal))),
@@ -886,7 +900,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
     val formula = FOLParser.parse("q(x) /\\ r(x)").fold(e => fail(s"parse failed: ${e.message}"), identity)
     assertEquals(
       VagueSemantics.satisfyingSet(formula, VariableText.of("x"),partialModel).map(_.flatMap(_.extract[String].toOption)),
-      Right(Set("a1")),
+      Right(Vector("a1")),
     )
   }
 
@@ -902,12 +916,12 @@ class VagueSemanticsTypedSpec extends FunSuite:
     )
     val dispatcher    = MapDispatcher(predicates = Map(SymbolName("p") -> (_ => Right(true))))
     def handles: List[Handle] = List.tabulate(200)(i => Handle(f"h$i%03d"))
-    def sampledKeys(input: List[Handle]): Set[String] =
+    def sampledKeys(input: List[Handle]): Vector[String] =
       val folModel = FolModel(handleCatalog, RuntimeModel(domains = Map(asset -> OrderedDomain.of(input)), dispatcher = dispatcher))
         .fold(e => fail(s"FolModel construction failed: $e"), identity)
       val query    = VagueQueryParser.parse("Q[>=]^{1/2} x (p(x), p(x))").fold(e => fail(s"parse failed: ${e.formatted}"), identity)
       VagueSemantics
-        .evaluateTyped(query, folModel, samplingParams = SamplingParams())
+        .evaluateTyped(query, folModel, answerTuple = Map.empty, mode = EvaluationMode.Sampled(SamplingParams.default), hdrConfig = HDRConfig.default)
         .fold(e => fail(s"evaluateTyped failed: ${e.formatted}"), identity)
         .satisfyingElements
         .map(_.raw)
@@ -952,7 +966,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
   private def evaluateText(scope: String): Either[QueryError, Double] =
     VagueQueryParser
       .parse(s"Q[>=]^{1/2} x (leaf(x), $scope)")
-      .flatMap(VagueSemantics.evaluateTyped(_, kindModel, samplingParams = SamplingParams.exact))
+      .flatMap(VagueSemantics.evaluateTyped(_, kindModel, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default))
       .map(_.result.proportion)
 
   test("a numeral at a numeral sort and quoted text at a text sort evaluate"):
@@ -965,5 +979,75 @@ class VagueSemanticsTypedSpec extends FunSuite:
       case other                         => fail(s"expected BindError, got $other")
     assertEquals(details("gt_loss(x, \"5\")"), List(TypeCheckError.LiteralKindMismatch(lossSort, LiteralKind.Numeral, LiteralText("5"))))
     assertEquals(details("named(x, 1)"), List(TypeCheckError.LiteralKindMismatch(nameSort, LiteralKind.Text, LiteralText("1"))))
+
+  // ==================== Evaluation mode, verdict and result order, parse to evaluation ====================
+
+  /** `inRange` holds for every element but `e0`; `matching` holds for the names in `matches`. */
+  private def modeModel(names: List[String], matches: Set[String]): FolModel =
+    val modeCatalog = TypeCatalog.unsafe(
+      types = Set(DomainType(asset)),
+      predicates = Map(
+        SymbolName("inRange")  -> PredicateSig(List(asset)),
+        SymbolName("matching") -> PredicateSig(List(asset)),
+      ),
+    )
+    val dispatcher  = MapDispatcher(
+      predicates = Map(
+        SymbolName("inRange")  -> (args => args.head.extract[String].map(_ != "e0")),
+        SymbolName("matching") -> (args => args.head.extract[String].map(matches.contains)),
+      ),
+      functions = Map.empty,
+    )
+    FolModel(modeCatalog, RuntimeModel(domains = Map(asset -> OrderedDomain.of(names)), dispatcher = dispatcher))
+      .fold(e => fail(s"FolModel construction failed: $e"), identity)
+
+  private def evaluateIn(text: String, model: FolModel, mode: EvaluationMode) =
+    VagueQueryParser
+      .parse(text)
+      .flatMap(VagueSemantics.evaluateTyped(_, model, Map.empty, mode, HDRConfig.default))
+      .fold(e => fail(s"evaluation failed: ${e.formatted}"), identity)
+
+  test("e2e: an exact query evaluates every range element, and a sampled query fewer") {
+    val names   = (1 to 200).map(i => f"e$i%03d").toList
+    val model   = modeModel(names, names.take(100).toSet)
+    val text    = "Q[~]^{1/2} x (inRange(x), matching(x))"
+    val exact   = evaluateIn(text, model, EvaluationMode.Exact).result
+    val sampled = evaluateIn(text, model, EvaluationMode.Sampled(SamplingParams.default)).result
+
+    assertEquals(exact.domainSize, 200)
+    assertEquals(exact.sampleSize, 200)
+    assertEquals(exact.proportion, 0.5)
+    assertEquals(exact.confidenceInterval, (0.5, 0.5))
+    assertEquals(exact.estimate.mode, EvaluationMode.Exact)
+    assertEquals(sampled.domainSize, 200)
+    assert(sampled.sampleSize < 200, s"expected a sample, got ${sampled.sampleSize}")
+    assertEquals(sampled.estimate.mode, EvaluationMode.Sampled(SamplingParams.default))
+  }
+
+  test("e2e: at most 1/3 with tolerance 0 is satisfied by a share of exactly 1/3") {
+    val model  = modeModel(List("e1", "e2", "e3", "e4", "e5", "e6"), Set("e2", "e5"))
+    val result = evaluateIn("Q[<=]^{1/3}[0.0] x (inRange(x), matching(x))", model, EvaluationMode.Exact).result
+
+    assertEquals(result.satisfyingCount, 2)
+    assertEquals(result.domainSize, 6)
+    assert(result.satisfied, "2 of 6 is at most 1/3")
+    assert(result.isSignificant)
+    assertEquals(result.quantifier, Quantifier.mkAtMost(1, 3, 0.0))
+  }
+
+  test("e2e: a result lists its elements in the domain's order, whatever order they were declared in") {
+    val model   = modeModel(List("e7", "e2", "e5", "e0", "e3", "e6", "e1", "e4"), Set("e6", "e1", "e4", "e0"))
+    val output  = evaluateIn("Q[~]^{1/2} x (inRange(x), matching(x))", model, EvaluationMode.Exact)
+    val formula = FOLParser.parse("matching(x)").fold(e => fail(s"parse failed: ${e.message}"), identity)
+
+    def values(names: String*): Vector[Value] = names.toVector.map(Value(asset, _))
+
+    assertEquals(output.rangeElements, values("e1", "e2", "e3", "e4", "e5", "e6", "e7"))
+    assertEquals(output.satisfyingElements, values("e1", "e4", "e6"))
+    assertEquals(
+      VagueSemantics.satisfyingSet(formula, VariableText.of("x"), model),
+      Right(values("e0", "e1", "e4", "e6")),
+    )
+  }
 
 end VagueSemanticsTypedSpec

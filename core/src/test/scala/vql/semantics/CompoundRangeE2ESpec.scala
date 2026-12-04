@@ -2,7 +2,7 @@ package vql.semantics
 
 import munit.FunSuite
 import vql.parser.VagueQueryParser
-import vql.sampling.SamplingParams
+import vql.sampling.{EvaluationMode, HDRConfig, SamplingParams}
 import vql.typed.{
   FolModel,
   OrderedDomain,
@@ -60,7 +60,7 @@ class CompoundRangeE2ESpec extends FunSuite:
       .parse(queryStr)
       .fold(e => fail(s"parse failed: ${e.formatted}"), identity)
     VagueSemantics
-      .evaluateTyped(query, fm, samplingParams = SamplingParams.exact)
+      .evaluateTyped(query, fm, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default)
       .fold(e => fail(s"evaluation failed: $e"), identity)
 
   test("parsed conjunction range extracts the intersection population (AC-1, AC-2)"):
@@ -76,8 +76,8 @@ class CompoundRangeE2ESpec extends FunSuite:
       ),
     )
     val output = evaluate("Q[~]^{1/2} x (p(x) /\\ q(x), sat(x))", model)
-    assertEquals(output.rangeElements, Set(b))
-    assertEquals(output.satisfyingElements, Set(b))
+    assertEquals(output.rangeElements, Vector(b))
+    assertEquals(output.satisfyingElements, Vector(b))
     // Denominator is the compound population |D_R| = 1, not the sort domain (4).
     assertEquals(output.result.domainSize, 1)
 
@@ -94,7 +94,7 @@ class CompoundRangeE2ESpec extends FunSuite:
       ),
     )
     val output = evaluate("Q[~]^{1/2} x (~p(x), sat(x))", model)
-    assertEquals(output.rangeElements, Set(c, d))
+    assertEquals(output.rangeElements, Vector(c, d))
 
   test("range extraction stays exhaustive under scope sampling (AC-6)"):
     // 100-element domain; p true on all, q true on even-indexed → range p /\ q = 50 elements.
@@ -114,7 +114,7 @@ class CompoundRangeE2ESpec extends FunSuite:
       .parse("Q[~]^{1/2} x (p(x) /\\ q(x), sat(x))")
       .fold(e => fail(s"parse failed: ${e.formatted}"), identity)
     val output = VagueSemantics
-      .evaluateTyped(query, fm, samplingParams = SamplingParams.fast)
+      .evaluateTyped(query, fm, answerTuple = Map.empty, mode = EvaluationMode.Sampled(SamplingParams.fast), hdrConfig = HDRConfig.default)
       .fold(e => fail(s"evaluation failed: $e"), identity)
     // Range extraction is exhaustive: all 50 even-indexed items.
     assertEquals(output.rangeElements.size, 50)

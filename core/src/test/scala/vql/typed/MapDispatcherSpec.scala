@@ -8,7 +8,7 @@ import vql.error.{QueryError, RuntimeModelError}
 import vql.error.QueryError.EvaluationFailure
 import vql.logic.ParsedQuery
 import vql.quantifier.Quantifier
-import vql.sampling.SamplingParams
+import vql.sampling.{EvaluationMode, HDRConfig}
 import vql.semantics.VagueSemantics
 import vql.typed.FolModel
 
@@ -404,7 +404,7 @@ class MapDispatcherSpec extends FunSuite:
     val result = VagueSemantics.evaluateTyped(
       query = lecQuery,
       folModel = fm,
-      samplingParams = SamplingParams.exact,
+      answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default,
     )
     assert(result.isRight, s"Expected Right, got $result")
     val output = result.toOption.get
@@ -418,7 +418,7 @@ class MapDispatcherSpec extends FunSuite:
     val result = VagueSemantics.evaluateTyped(
       query = lecQuery,
       folModel = fm,
-      samplingParams = SamplingParams.exact,
+      answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default,
     )
     val output = result.toOption.get
     assertEquals(output.result.proportion, 0.5)
@@ -443,7 +443,7 @@ class MapDispatcherSpec extends FunSuite:
     val result            = VagueSemantics.evaluateTyped(
       query = lecQuery,
       folModel = fm,
-      samplingParams = SamplingParams.exact,
+      answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default,
     )
     result match
       case Left(e: QueryError.EvaluationError) =>
@@ -466,7 +466,7 @@ class MapDispatcherSpec extends FunSuite:
     )
     val fm     = FolModel(catalog, RuntimeModel(domains = Map(tAsset -> OrderedDomain.of(List("A", "B"))), dispatcher = failingDispatcher))
       .fold(e => fail(s"FolModel construction failed: $e"), identity)
-    VagueSemantics.evaluateTyped(query = lecQuery, folModel = fm, samplingParams = SamplingParams.exact) match
+    VagueSemantics.evaluateTyped(query = lecQuery, folModel = fm, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default) match
       case Left(e: QueryError.EvaluationError) =>
         assertEquals(e.failure, EvaluationFailure.FunctionRefused(symLec, "deliberate function failure"))
         assertEquals(e.formatted, s"Evaluation error in function:${symLec.value}: deliberate function failure")
@@ -534,7 +534,7 @@ class MapDispatcherSpec extends FunSuite:
       VagueSemantics.evaluateTyped(
         query = lecQuery,
         folModel = fm,
-        samplingParams = SamplingParams.exact,
+        answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default,
       )
       ()
     catch case _: Throwable => threw = true

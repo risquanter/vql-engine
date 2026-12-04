@@ -3,7 +3,7 @@ package examples
 import lexer.VariableText
 import parser.FOLParser
 import vql.parser.VagueQueryParser
-import vql.sampling.SamplingParams
+import vql.sampling.{EvaluationMode, HDRConfig}
 import vql.semantics.VagueSemantics
 import vql.typed.{
   FolModel,
@@ -82,16 +82,17 @@ import vql.typed.TypeDecl.DomainType
     """Q[~]^{1/2} x (server(x) /\ ~patched(x), exploitable(x))""",
   )
 
-  // Example 3: satisfyingSet — the exact set of a bare formula's one free variable.
+  // Example 3: satisfyingSet — the exact set of a bare formula's one free variable, listed in
+  // the domain's order.
   println()
   println("satisfyingSet: assets satisfying critical(x)")
   val formula = FOLParser
     .parse("critical(x)")
     .fold(e => sys.error(s"parse failed: ${e.message}"), identity)
   VagueSemantics.satisfyingSet(formula, VariableText.of("x"), folModel) match
-    case Right(set) =>
-      println(s"  => ${set.map(_.raw).toList.sortBy(_.toString).mkString("{", ", ", "}")}")
-    case Left(err)  => println(s"  error: ${err.formatted}")
+    case Right(elements) =>
+      println(s"  => ${elements.map(_.raw).mkString("{", ", ", "}")}")
+    case Left(err)       => println(s"  error: ${err.formatted}")
 
   println()
   println("=" * 72)
@@ -106,7 +107,7 @@ private def runQuery(folModel: FolModel, label: String, queryStr: String): Unit 
   val outcome =
     for
       query  <- VagueQueryParser.parse(queryStr)
-      output <- VagueSemantics.evaluateTyped(query, folModel, samplingParams = SamplingParams.exact)
+      output <- VagueSemantics.evaluateTyped(query, folModel, Map.empty, EvaluationMode.Exact, HDRConfig.default)
     yield output
   outcome match
     case Right(output) =>
@@ -116,10 +117,10 @@ private def runQuery(folModel: FolModel, label: String, queryStr: String): Unit 
         s"  proportion:  $pct (${output.result.satisfyingCount}/${output.rangeElements.size})"
       )
       println(
-        s"  range:       ${output.rangeElements.map(_.raw).toList.sortBy(_.toString).mkString("{", ", ", "}")}"
+        s"  range:       ${output.rangeElements.map(_.raw).mkString("{", ", ", "}")}"
       )
       println(
-        s"  satisfying:  ${output.satisfyingElements.map(_.raw).toList.sortBy(_.toString).mkString("{", ", ", "}")}"
+        s"  satisfying:  ${output.satisfyingElements.map(_.raw).mkString("{", ", ", "}")}"
       )
     case Left(err)     =>
       println(s"  error: ${err.formatted}")

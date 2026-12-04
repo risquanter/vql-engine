@@ -5,7 +5,7 @@ import munit.FunSuite
 import vql.error.QueryError
 import vql.error.QueryError.EvaluationFailure
 import vql.quantifier.Quantifier
-import vql.sampling.SamplingParams
+import vql.sampling.{EvaluationMode, HDRConfig, SamplingParams}
 
 /**
  * Evaluation of dispatcher refusals as unknown truth values (ADR-025). The model: `r(a1)` is true and
@@ -54,18 +54,18 @@ class KleeneEvaluationSpec extends FunSuite:
     BoundFormula.Atom(BoundAtom(name, List(BoundTerm.VarRef(variable))))
 
   /** The elements satisfying `scope` over the whole domain, or the evaluation's failure. */
-  private def satisfying(scope: BoundFormula): Either[QueryError, Set[String]] =
+  private def satisfying(scope: BoundFormula): Either[QueryError, Vector[String]] =
     val query = BoundQuery(Quantifier.mkAbout(1, 2, 0.01), x, BoundFormula.True, scope)
     TypedSemantics
-      .evaluate(query, model, samplingParams = SamplingParams.exact)
+      .evaluate(query, model, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default)
       .map(_.satisfyingElements.flatMap(_.extract[String].toOption))
 
-  private val qRefused: Either[QueryError, Set[String]] =
+  private val qRefused: Either[QueryError, Vector[String]] =
     Left(QueryError.EvaluationError(EvaluationFailure.PredicateRefused(q, qRefusal)))
 
   test("a refusal that cannot change a conjunction's result leaves it false, in either operand order") {
-    assertEquals(satisfying(BoundFormula.And(atom(r, x), atom(q, x))), Right(Set("a1")))
-    assertEquals(satisfying(BoundFormula.And(atom(q, x), atom(r, x))), Right(Set("a1")))
+    assertEquals(satisfying(BoundFormula.And(atom(r, x), atom(q, x))), Right(Vector("a1")))
+    assertEquals(satisfying(BoundFormula.And(atom(q, x), atom(r, x))), Right(Vector("a1")))
   }
 
   test("a refusal that could change a disjunction's result fails it") {
@@ -74,7 +74,7 @@ class KleeneEvaluationSpec extends FunSuite:
 
   test("conjunction and disjunction give the same outcome in either operand order") {
     val operands = List(atom(r, x), atom(q, x), BoundFormula.Not(atom(r, x)), BoundFormula.Not(atom(q, x)))
-    def outcome(scope: BoundFormula): Either[Unit, Set[String]] = satisfying(scope).left.map(_ => ())
+    def outcome(scope: BoundFormula): Either[Unit, Vector[String]] = satisfying(scope).left.map(_ => ())
     for
       left  <- operands
       right <- operands
@@ -84,7 +84,7 @@ class KleeneEvaluationSpec extends FunSuite:
   }
 
   test("an implication with a false antecedent holds whatever its consequent") {
-    assertEquals(satisfying(BoundFormula.Imp(atom(r, x), atom(q, x))), Right(Set("a1", "a2")))
+    assertEquals(satisfying(BoundFormula.Imp(atom(r, x), atom(q, x))), Right(Vector("a1", "a2")))
   }
 
   test("a biconditional with an unknown side is unknown") {
@@ -92,14 +92,14 @@ class KleeneEvaluationSpec extends FunSuite:
   }
 
   test("a quantifier is decided by any deciding binding, and is otherwise unknown") {
-    assertEquals(satisfying(BoundFormula.Exists(y, atom(q, y))), Right(Set("a1", "a2")))
+    assertEquals(satisfying(BoundFormula.Exists(y, atom(q, y))), Right(Vector("a1", "a2")))
     assertEquals(satisfying(BoundFormula.Forall(y, atom(q, y))), qRefused)
-    assertEquals(satisfying(BoundFormula.Forall(y, BoundFormula.Not(atom(q, y)))), Right(Set.empty[String]))
+    assertEquals(satisfying(BoundFormula.Forall(y, BoundFormula.Not(atom(q, y)))), Right(Vector.empty[String]))
   }
 
   test("a function refusal makes its atom unknown") {
     val sOfF = BoundFormula.Atom(BoundAtom(s, List(BoundTerm.FnApp(f, List(BoundTerm.VarRef(x)), asset))))
-    assertEquals(satisfying(BoundFormula.And(sOfF, atom(r, x))), Right(Set("a1")))
+    assertEquals(satisfying(BoundFormula.And(sOfF, atom(r, x))), Right(Vector("a1")))
   }
 
   test("a scope refused for every element reports the first element in the domain's order") {
@@ -111,7 +111,7 @@ class KleeneEvaluationSpec extends FunSuite:
     val ordered  = RuntimeModel(domains = Map(asset -> OrderedDomain.of(names)), dispatcher = refusing)
     val query    = BoundQuery(Quantifier.mkAbout(1, 2, 0.01), x, BoundFormula.True, atom(q, x))
     assertEquals(
-      TypedSemantics.evaluate(query, ordered, samplingParams = SamplingParams.exact).map(_.satisfyingElements),
+      TypedSemantics.evaluate(query, ordered, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default).map(_.satisfyingElements),
       Left(QueryError.EvaluationError(EvaluationFailure.PredicateRefused(q, "q is unknown for e0"))),
     )
   }
@@ -125,7 +125,7 @@ class KleeneEvaluationSpec extends FunSuite:
     )
     val ordered   = RuntimeModel(domains = Map(asset -> OrderedDomain.of(names)), dispatcher = recording)
     val query     = BoundQuery(Quantifier.mkAbout(1, 2, 0.01), x, BoundFormula.True, atom(q, x))
-    val output    = TypedSemantics.evaluate(query, ordered, samplingParams = SamplingParams.default)
+    val output    = TypedSemantics.evaluate(query, ordered, answerTuple = Map.empty, mode = EvaluationMode.Sampled(SamplingParams.default), hdrConfig = HDRConfig.default)
     val order     = asked.result()
     assertEquals(output.map(_.result.sampleSize), Right(order.size))
     assert(order.size < names.size)

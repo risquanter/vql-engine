@@ -4,7 +4,7 @@ import munit.FunSuite
 import printer.FOLPrinter
 import vql.fragment.{Fragment, FragmentCheck}
 import vql.parser.VagueQueryParser
-import vql.sampling.SamplingParams
+import vql.sampling.{EvaluationMode, HDRConfig}
 import vql.semantics.VagueSemantics
 import vql.typed.{FolModel, FunctionSig, OrderedDomain, PredicateSig, RuntimeDispatcher, RuntimeModel, SymbolName, TypeCatalog, TypeId, Value}
 import vql.typed.TypeDecl.DomainType
@@ -61,7 +61,7 @@ class NestingBoundStackSpec extends FunSuite:
   test("a query at both nesting limits runs through parse, evaluation, the fragment check and the printer on 1 MiB") {
     val thrown = thrownOnSmallStack {
       val query = VagueQueryParser.parse(s"Q[>=]^{1/2} x (p(x), $scope)").fold(e => throw new AssertionError(e.formatted), identity)
-      VagueSemantics.evaluateTyped(query, model, samplingParams = SamplingParams.exact).fold(e => throw new AssertionError(e.formatted), identity)
+      VagueSemantics.evaluateTyped(query, model, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default).fold(e => throw new AssertionError(e.formatted), identity)
       val formula = FOLParser.parse(scope).fold(e => throw new AssertionError(e.message), identity)
       val targeting = Fragment.Targeting(Set(SymbolName("f")), Set(SymbolName("q")))
       FragmentCheck.check(formula, targeting).fold(v => throw new AssertionError(v.toString), identity)

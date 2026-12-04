@@ -2,41 +2,68 @@ package lexer
 
 import util.StringUtil
 
-/** The text of a word token: one or more `StringUtil.alphanumeric` characters. */
+/** The lengths the text types hold. Both numbers are chosen by this library. */
+object TokenText:
+
+  /** The most characters a word or a quoted literal's content holds. */
+  val MaxLength: Int = 64
+
+  /** The most characters a joined decimal holds: two words and the dot between them. */
+  val MaxDecimalLength: Int = 2 * MaxLength + 1
+
+/**
+ * The text of a word token: one or more `StringUtil.alphanumeric` characters, at most
+ * `TokenText.MaxLength` of them.
+ */
 opaque type WordText = String
 
 object WordText:
 
+  /** Whether `value` is text a `WordText` holds. */
+  private[lexer] def admits(value: String): Boolean =
+    value.nonEmpty && value.length <= TokenText.MaxLength && value.forall(StringUtil.alphanumeric)
+
   def apply(value: String): WordText =
-    require(value.nonEmpty && value.forall(StringUtil.alphanumeric), "WordText must be a non-empty alphanumeric run")
+    require(admits(value), s"WordText must be an alphanumeric run of 1 to ${TokenText.MaxLength} characters")
     value
 
   extension (text: WordText) def value: String = text
 
-/** The text of a merged decimal token: digits, `.`, digits. */
+/**
+ * The text of a merged decimal token: digits, `.`, digits, at most `TokenText.MaxDecimalLength`
+ * characters.
+ */
 opaque type DecimalText = String
 
 object DecimalText:
 
+  /** Whether `value` is text a `DecimalText` holds. */
+  private[lexer] def admits(value: String): Boolean =
+    value.length <= TokenText.MaxDecimalLength && StringUtil.isDecimalLiteral(value)
+
   def apply(value: String): DecimalText =
-    require(StringUtil.isDecimalLiteral(value), "DecimalText must be digits.digits")
+    require(admits(value), s"DecimalText must be digits.digits of at most ${TokenText.MaxDecimalLength} characters")
     value
 
   extension (text: DecimalText) def value: String = text
 
 /**
  * The text of a literal: a quoted literal's content, or a numeral. Zero or more characters of the
- * literal alphabet.
+ * literal alphabet, at most `TokenText.MaxDecimalLength` of them, which is the longest numeral.
  */
 opaque type LiteralText = String
 
 object LiteralText:
 
-  /** Whether every character of `value` is in the literal alphabet. */
-  def admits(value: String): Boolean = value.forall(Lexer.literalChars)
+  /** Whether `value` stays within the literal alphabet and within `TokenText.MaxDecimalLength`. */
+  def admits(value: String): Boolean =
+    value.length <= TokenText.MaxDecimalLength && value.forall(Lexer.literalChars)
 
   def apply(value: String): LiteralText =
-    require(admits(value), "LiteralText must stay within the literal alphabet")
+    require(
+      admits(value),
+      s"LiteralText must stay within the literal alphabet and ${TokenText.MaxDecimalLength} characters",
+    )
     value
 
   extension (text: LiteralText) def value: String = text
@@ -52,9 +79,9 @@ enum VariableText:
 
 object VariableText:
 
-  /** Whether `name` is text a `Token.Word` can hold. */
+  /** Whether `name` is text a `Token.Word` can hold: a decimal or a word, each within its length. */
   def admits(name: String): Boolean =
-    StringUtil.isDecimalLiteral(name) || (name.nonEmpty && name.forall(StringUtil.alphanumeric))
+    DecimalText.admits(name) || WordText.admits(name)
 
   /** Throws `IllegalArgumentException` unless `admits(name)`. */
   def of(name: String): VariableText =

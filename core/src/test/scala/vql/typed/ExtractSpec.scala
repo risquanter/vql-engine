@@ -10,8 +10,8 @@ import munit.FunSuite
  * Coverage:
  *   - `Extract[Long]` accepts a `Value` whose `raw` is a `Long`; rejects `String`-carrying values
  *     with a descriptive `Left`.
- *   - `Extract[Double]` accepts `Double`-carrying values; widens `Long` carriers; rejects
- *     non-numeric.
+ *   - `Extract[Double]` accepts `Double`-carrying values; widens `Long`, `Int`, `Short`, `Byte`
+ *     and `Float` carriers; rejects non-numeric.
  *   - `Extract[String]` accepts `String`-carrying values; rejects others.
  *   - `value.extract[A]` extension delegates to the given `Extract[A]`.
  *   - Compile-error guarantee: extracting to a type with no `Extract` given fails to compile.
@@ -36,6 +36,12 @@ class ExtractSpec extends FunSuite:
 
   test("Extract[Double] widens Long carrier to Double"):
     assertEquals(summon[Extract[Double]](Value(sort, 42L)), Right(42.0))
+
+  test("Extract[Double] widens an Int, a Short, a Byte and a Float carrier to Double"):
+    assertEquals(summon[Extract[Double]](Value(sort, 42)), Right(42.0))
+    assertEquals(summon[Extract[Double]](Value(sort, 42.toShort)), Right(42.0))
+    assertEquals(summon[Extract[Double]](Value(sort, 42.toByte)), Right(42.0))
+    assertEquals(summon[Extract[Double]](Value(sort, 0.5f)), Right(0.5))
 
   test("Extract[Double] rejects String carrier"):
     assert(summon[Extract[Double]](Value(sort, "abc")).isLeft)

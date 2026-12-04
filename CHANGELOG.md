@@ -66,7 +66,49 @@ version.
   `ParseError.Trailing` is `(first, rest, omitted, position)`. `rest` holds at
   most `ParseError.TrailingKept` tokens, which is 7, and `omitted` counts the
   tokens cut. The message ends with ` and <omitted> more` when tokens were cut.
-  A consumer's match on either case gains one argument.
+  A consumer's match on either case gains one argument. With the token limit
+  below, the refusal holds at most eight tokens of at most 129 characters each.
+- **A word or a quoted literal holds at most 64 characters.**
+  `TokenText.MaxLength` is 64, and `TokenText.MaxDecimalLength` is 129 for a
+  decimal joined from two words. Both parsers refuse a longer token with the
+  new `LexFailure.TokenTooLong(limit)`, at the offset of the token's first
+  character. `WordText`, `DecimalText`, `LiteralText`, `VariableText.of` and
+  `SymbolText.of` throw `IllegalArgumentException` for a longer text. A
+  consumer's exhaustive match over `LexFailure` meets the new case.
+- **Exact evaluation is stated, and `SamplingParams.exact` is removed.**
+  `EvaluationMode` is `Exact` or `Sampled(params)`. Under `Exact` every range
+  element is evaluated whatever the size of the range. `SamplingParams.exact`
+  left elements unevaluated above 1 287 914 of them.
+- **`VagueSemantics.evaluateTyped` and `TypedSemantics.evaluate` take
+  `answerTuple`, `mode` and `hdrConfig`, and none has a default.** A caller
+  with no answer variable passes `Map.empty`. `mode` replaces
+  `samplingParams`.
+- **A sampled query evaluates at most one element more.** The sample size is
+  `⌈n₀ × N / (n₀ + N − 1)⌉`. It was `⌈n₀ × N / (n₀ + N)⌉`.
+- **The interval of a sampled result carries the finite population
+  correction**, so it is narrower when the sample is a large part of the
+  range. `SampleSizeCalculator.confidenceInterval` gains a form that takes the
+  population size. An exact result's interval is `(p, p)` and its margin is 0.
+- **`ProportionEstimate.params` is `mode: EvaluationMode`.**
+  `ProportionEstimate.empty` takes the mode and has no default.
+  `ProportionEstimator.estimateFromCount` is
+  `(successes, sampleSize, populationSize, mode)`. `ProportionEstimate.toString`
+  prints the confidence level of its mode, and none for an exact estimate.
+- **`VagueQueryResult.quantifier` is a `Quantifier`**, and
+  `VagueQueryResult.fromEstimate` takes one. `summary` prints it in the paper's
+  notation, such as `Q[≥]^{7/10}[tol=0.0]`.
+- **A result lists its elements in the domain's order.**
+  `EvaluationOutput.rangeElements` and `satisfyingElements`, the result of both
+  `satisfyingSet` functions, and the result of `Sampler.sample`,
+  `sampleWithPredicate` and `Sampler.autoSample` are each a `Vector` where they
+  were a `Set`. Each holds every element once, so `.toSet` gives the former
+  value. `ProportionEstimator.estimate` takes its sample as an `IndexedSeq`.
+- **`Extract[Double]` accepts an `Int`, a `Short`, a `Byte` and a `Float`
+  carrier** as well as a `Long` and a `Double`. On the JVM it refused them, and
+  on Scala.js it accepted them.
+- `HDRSampler`, `Sampler.apply`, `Sampler.autoSample`, and
+  `estimateWithSampling`, `adaptiveEstimate` and `batchEstimate` of
+  `ProportionEstimator` no longer require a `ClassTag`.
 - **`LiteralParser[Double]` refuses a numeral beyond the range of `Double`.**
   Such a numeral read as an infinity. It now gives
   `TypeCheckError.UnparseableConstant`.
@@ -88,6 +130,10 @@ version.
   model and stays.
 - `SampleSizeCalculator.power`. Its formula was a simplification that
   understated the power for small samples, and nothing called it.
+- `vql.quantifier.VagueQuantifier`, with `Approximately`, `AtLeast`, `AtMost`,
+  the named values such as `most` and `few`, and the three percentage
+  factories. A quantifier is a `Quantifier`, built with `Quantifier.mkAbout`,
+  `mkAtLeast` or `mkAtMost` from the ratio `k/n`.
 
 ### Added
 
@@ -111,6 +157,12 @@ version.
 - When a dispatcher refuses the scope for more than one sampled element,
   `TypedSemantics.evaluate` reports the refusal of the first element in the
   domain's order. It followed a set's iteration order.
+- A verdict is judged against the threshold the query states. The threshold
+  was rounded to three decimals first, so "at most 1/3" with tolerance 0 was
+  not satisfied by a share of exactly 1/3.
+- `ProportionEstimator.significantDifference` uses the critical value of the
+  level it is given. It used the value of 0.05 for every level other than
+  0.01. `NormalApprox.twoTailedCritical` computes the value.
 
 ## 0.23.0
 

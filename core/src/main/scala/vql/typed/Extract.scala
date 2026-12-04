@@ -3,9 +3,8 @@ package vql.typed
 /**
  * Extraction-boundary typeclass: lift a `Value` into the consumer's chosen JVM carrier `A`.
  *
- * The library provides instances for primitive carriers (with numeric widening from `Long` to
- * `Double`); consumers provide instances for their own carriers as `given` declarations (ADR-015
- * §2).
+ * The library provides instances for primitive carriers (with exact numeric widening to `Double`);
+ * consumers provide instances for their own carriers as `given` declarations (ADR-015 §2).
  *
  * The runtime carrier check inside an `Extract[A]` instance is the **only** sanctioned cast site on
  * the extraction side (ADR-015 § Code Smells "❌ Bare `asInstanceOf` at dispatcher call sites").
@@ -34,17 +33,22 @@ object Extract:
             s"Extract[Long]: expected Long carrier for sort '${v.sort.value}', got ${describe(other)}"
           )
 
-  /** Extract a `Double` carrier; widens a `Long` carrier to `Double`. */
+  /**
+   * Extract a `Double` carrier; widens a `Long`, `Int`, `Short`, `Byte` or `Float` carrier. A
+   * `Float` keeps its own value, so the `Float` nearest to 0.1 reads as 0.100000001490116.
+   */
   given Extract[Double] with
 
     def apply(v: Value): Either[String, Double] =
       v.raw match
         case d: Double => Right(d)
         case n: Long   => Right(n.toDouble)
+        case n: Int    => Right(n.toDouble)
+        case n: Short  => Right(n.toDouble)
+        case n: Byte   => Right(n.toDouble)
+        case f: Float  => Right(f.toDouble)
         case other     =>
-          Left(
-            s"Extract[Double]: expected Double or Long carrier for sort '${v.sort.value}', got ${describe(other)}"
-          )
+          Left(s"Extract[Double]: expected a numeric carrier for sort '${v.sort.value}', got ${describe(other)}")
 
   /** Extract a `String` carrier exactly. No widening. */
   given Extract[String] with
@@ -57,7 +61,10 @@ object Extract:
             s"Extract[String]: expected String carrier for sort '${v.sort.value}', got ${describe(other)}"
           )
 
-  /** The class name and `toString` of a value found in place of the expected carrier. */
+  /**
+   * The class name and `toString` of a value found in place of the expected carrier. The class
+   * name of a number differs between the JVM and Scala.js.
+   */
   private def describe(a: Any): String = a match
     case null  => "null"
     case other => s"${other.getClass.getSimpleName}($other)"

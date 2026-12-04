@@ -185,7 +185,7 @@ the guiding principle.
 | Item | Reason |
 |------|--------|
 | Bridge augmenters (Arithmetic / Comparison / Numeric) | Closures flow through `Interpretation[D]` into OCaml core (`FOLSemantics`); requires ADR-007-governed signature change. Separate TD item if desired. |
-| `require()` sites (RelationName, RelationTuple, Relation, VagueQuantifier, Quantifier, sampling) | Construction-time invariants — ADR-012 §1 |
+| `require()` sites (RelationName, RelationTuple, Relation, Quantifier, sampling) | Construction-time invariants — ADR-012 §1 |
 | `RelationTuple.matches` require | Belt-and-suspenders behind P2 validation — ADR-012 §3 |
 | OCaml-ported code (ADR-007 Tiers 1–3: parser, lexer, logic, semantics/FOLSemantics, printer, util/StringUtil) | ADR-007 |
 

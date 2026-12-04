@@ -19,7 +19,7 @@ Parse a query in the paper's syntax and evaluate it through the typed, many-sort
 ```scala
 import vql.parser.VagueQueryParser
 import vql.semantics.VagueSemantics
-import vql.sampling.SamplingParams
+import vql.sampling.{EvaluationMode, HDRConfig}
 import vql.typed.{FolModel, OrderedDomain, RuntimeModel, RuntimeDispatcher, TypeCatalog, PredicateSig, TypeId, SymbolName, Value}
 import vql.typed.TypeDecl.DomainType
 
@@ -52,10 +52,14 @@ val runtimeModel = RuntimeModel(domains = Map(asset -> values), dispatcher = dis
 // "At least 3/4 of monitored assets are critical"
 val queryStr = """Q[>=]^{3/4} x (monitored(x), critical(x))"""
 
+// evaluateTyped takes three settings, and none has a default:
+//   - a value for each answer variable (Map.empty for a query with none),
+//   - EvaluationMode.Exact, or EvaluationMode.Sampled(SamplingParams.default) to evaluate a sample,
+//   - the seed of the sample.
 val outcome = for
   query    <- VagueQueryParser.parse(queryStr)
   folModel <- FolModel(catalog, runtimeModel)
-  output   <- VagueSemantics.evaluateTyped(query, folModel, samplingParams = SamplingParams.exact)
+  output   <- VagueSemantics.evaluateTyped(query, folModel, Map.empty, EvaluationMode.Exact, HDRConfig.default)
 yield output
 
 outcome match
@@ -66,6 +70,8 @@ outcome match
 Supported quantifier operators: About (`~`), AtLeast (`>=`), AtMost (`<=`), each with a proportion `k/n` and an optional custom tolerance (`Q[~]^{1/2}[0.05]`). Queries with answer variables return answer sets; queries without are Boolean.
 
 The range `R(x, y')` is a full FOL formula, so the quantified population can be a compound set — `Q[<=]^{1/3} x (server(x) /\ ~patched(x), exploitable(x))`. Negation is closed-world over the sort's active domain (see [docs/VagueQuantifiers.md](docs/VagueQuantifiers.md) and [docs/ADR-017.md](docs/ADR-017.md)). A separate `VagueSemantics.satisfyingSet(formula, variable, folModel)` entry point evaluates a bare single-free-variable formula to its exact satisfying set, with no quantifier or sampling.
+
+`rangeElements`, `satisfyingElements` and the result of `satisfyingSet` are each a `Vector[Value]`. It holds each element once, in the order `OrderedDomain.of` gave the domain, and `.toSet` is the set of the paper's Definition 2.
 
 For consumers that admit only a restricted sub-language, `vql.fragment.FragmentCheck.check(formula, fragment)` tests a parsed `Formula[FOL]` for structural membership in a `Fragment` (`Targeting(admitted, forbidden)` — no quantifiers, no function applications outside a given set, and no predicate in a given set of forbidden names, compared after lower-casing; `Screening(k)` — quantifier nesting depth ≤ k), returning the first `FragmentViolation` otherwise. `FragmentCheck.violations` returns every violation in tree order, and `FragmentCheck.literalArguments(formula, function)` lists the literal argument of every application of a named function. All three run on the parse tree, need no model, and fork no parser. A consumer that admits exactly the functions returning a domain sort passes `TypeCatalog.domainReturningFunctions` (see [docs/ADR-018.md](docs/ADR-018.md)).
 

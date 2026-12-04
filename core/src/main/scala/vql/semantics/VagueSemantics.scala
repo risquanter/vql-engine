@@ -5,7 +5,7 @@ import logic.{FOL, Formula}
 import vql.error.{QueryError, TypeCheckError}
 import vql.logic.ParsedQuery
 import vql.result.EvaluationOutput
-import vql.sampling.{HDRConfig, SamplingParams}
+import vql.sampling.{EvaluationMode, HDRConfig}
 import vql.typed.{
   BoundQuery,
   FolModel,
@@ -25,15 +25,14 @@ import vql.typed.{
  *   2. `evaluateTyped` — run the bound query against the model's dispatchers and domains via
  *      [[vql.typed.TypedSemantics]].
  *
- * `SamplingParams` controls whether scope evaluation is exact or sampled; range extraction is
+ * An [[EvaluationMode]] states whether scope evaluation is exact or sampled; range extraction is
  * always exact. The public API returns `Either[QueryError, A]`.
  *
  * `satisfyingSet` is a separate entry point: it evaluates a bare formula with one free variable to
- * its exact satisfying set over that variable's sort, with no quantifier and no sampling (ADR-017
- * §6).
+ * its exact satisfying set over that variable's sort, with no quantifier and no sampling (ADR-017).
  *
- * Paper reference: Section 3, Definition 2 See also: [[vql.typed.TypedSemantics]] for the canonical
- * typed evaluation path (ADR-001)
+ * Paper reference: Section 3, Definition 2. [[vql.typed.TypedSemantics]] is the typed evaluation
+ * path (ADR-001).
  */
 object VagueSemantics:
 
@@ -63,15 +62,19 @@ object VagueSemantics:
    * Evaluate a parsed query through the typed pipeline using a pre-validated [[FolModel]].
    *
    * Model validation (dispatcher coverage + domain registration) is guaranteed by [[FolModel]]
-   * construction — this overload skips per-query re-validation. Canonical flow: ParsedQuery →
-   * bindTyped → TypedSemantics.evaluate
+   * construction, so no per-query validation runs. Flow: ParsedQuery → bindTyped →
+   * TypedSemantics.evaluate.
+   *
+   * A caller states all three settings: `answerTuple` holds a value for each answer variable and
+   * is `Map.empty` for a query with none, `mode` is `EvaluationMode.Exact` or
+   * `EvaluationMode.Sampled(params)`, and `hdrConfig` seeds the sample.
    */
   def evaluateTyped(
     query: ParsedQuery,
     folModel: FolModel,
-    answerTuple: Map[VariableText, Value] = Map.empty,
-    samplingParams: SamplingParams = SamplingParams.exact,
-    hdrConfig: HDRConfig = HDRConfig.default,
+    answerTuple: Map[VariableText, Value],
+    mode: EvaluationMode,
+    hdrConfig: HDRConfig,
   ): Either[QueryError, EvaluationOutput[Value]] =
     for
       bound  <- bindTyped(query, folModel.catalog)
@@ -79,7 +82,7 @@ object VagueSemantics:
         query = bound,
         model = folModel.model,
         answerTuple = answerTuple,
-        samplingParams = samplingParams,
+        mode = mode,
         hdrConfig = hdrConfig,
       )
     yield output
@@ -93,12 +96,15 @@ object VagueSemantics:
    * deterministic — there are no sampling parameters. Input is a pre-parsed [[logic.Formula]];
    * callers with query text parse it via `FOLParser.parse` and map the foundation parse error at
    * their own boundary.
+   *
+   * The `Vector` holds each element once. Its elements are in the order of the domain they come
+   * from. `.toSet` is the set of the paper's Definition 2.
    */
   def satisfyingSet(
     formula: Formula[FOL],
     variable: VariableText,
     folModel: FolModel,
-  ): Either[QueryError, Set[Value]] =
+  ): Either[QueryError, Vector[Value]] =
     for
       bound <- QueryBinder
         .bindSatisfyingFormula(formula, variable, folModel.catalog)

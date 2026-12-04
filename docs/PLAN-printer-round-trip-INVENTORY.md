@@ -57,3 +57,13 @@ Only the user writes this file, through `.claude/bin/approve-inventory`.
 - .github/workflows/ci-build.yml
 - .github/workflows/pr-build.yml
 - .github/workflows/scala-steward.yml
+- core/src/main/scala/lexer/LexFailure.scala
+- core/src/main/scala/vql/sampling/SamplingParams.scala
+- core/src/main/scala/vql/sampling/ProportionEstimator.scala
+- core/src/main/scala/vql/sampling/NormalApprox.scala
+- core/src/main/scala/vql/result/VagueQueryResult.scala
+- core/src/main/scala/vql/semantics/VagueSemantics.scala
+- core/src/main/scala/examples/VagueDemo.scala
+- core/src/main/scala/vql/sampling/Sampler.scala
+- core/src/main/scala/vql/sampling/HDRSampler.scala
+- core/src/main/scala/vql/result/EvaluationOutput.scala

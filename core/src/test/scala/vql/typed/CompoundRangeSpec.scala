@@ -2,9 +2,9 @@ package vql.typed
 
 import lexer.VariableText
 import munit.FunSuite
-import vql.quantifier.{Quantifier, VagueQuantifier}
+import vql.quantifier.Quantifier
 import vql.result.{EvaluationOutput, VagueQueryResult}
-import vql.sampling.{ProportionEstimator, SamplingParams}
+import vql.sampling.{EvaluationMode, HDRConfig, ProportionEstimator}
 
 /**
  * IR-level tests for formula ranges (ADR-017 §§1–3).
@@ -66,39 +66,39 @@ class CompoundRangeSpec extends FunSuite:
       scope = BoundFormula.True,
     )
 
-  private def rangeElementsOf(range: BoundFormula): Set[Value] =
+  private def rangeElementsOf(range: BoundFormula): Vector[Value] =
     TypedSemantics
-      .evaluate(rangeQuery(range), model, samplingParams = SamplingParams.exact)
+      .evaluate(rangeQuery(range), model, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default)
       .fold(e => fail(s"evaluate failed: $e"), _.rangeElements)
 
   test("AC-1 conjunction range extracts the intersection P ∩ Q"):
-    assertEquals(rangeElementsOf(BoundFormula.And(px, qx)), Set(i2))
+    assertEquals(rangeElementsOf(BoundFormula.And(px, qx)), Vector(i2))
 
   test("AC-1 disjunction range extracts the union P ∪ Q"):
-    assertEquals(rangeElementsOf(BoundFormula.Or(px, qx)), Set(i1, i2, i3))
+    assertEquals(rangeElementsOf(BoundFormula.Or(px, qx)), Vector(i1, i2, i3))
 
   test("AC-1 negation range is the closed-world complement D \\ P"):
-    assertEquals(rangeElementsOf(BoundFormula.Not(px)), Set(i3, i4))
+    assertEquals(rangeElementsOf(BoundFormula.Not(px)), Vector(i3, i4))
 
   test("AC-1 existential range extracts { d | ∃a. r(d,a) }"):
     val a     = BoundVar(VariableText.of("a"), tag)
     val range = BoundFormula.Exists(a, atom("r", BoundTerm.VarRef(x), BoundTerm.VarRef(a)))
-    assertEquals(rangeElementsOf(range), Set(i1, i3))
+    assertEquals(rangeElementsOf(range), Vector(i1, i3))
 
   test("AC-1 De Morgan: Not(And(p,q)) equals Or(Not p, Not q) as range sets"):
     val lhs = rangeElementsOf(BoundFormula.Not(BoundFormula.And(px, qx)))
     val rhs = rangeElementsOf(BoundFormula.Or(BoundFormula.Not(px), BoundFormula.Not(qx)))
     assertEquals(lhs, rhs)
-    assertEquals(lhs, Set(i1, i3, i4))
+    assertEquals(lhs, Vector(i1, i3, i4))
 
   test("AC-2 denominator is the compound population, not the sort domain"):
     // range P ∩ Q = {i2}; scope True → all range elements satisfy
     val output = TypedSemantics
-      .evaluate(rangeQuery(BoundFormula.And(px, qx)), model, samplingParams = SamplingParams.exact)
+      .evaluate(rangeQuery(BoundFormula.And(px, qx)), model, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default)
       .fold(e => fail(s"evaluate failed: $e"), identity)
-    assertEquals(output.rangeElements, Set(i2))
+    assertEquals(output.rangeElements, Vector(i2))
     assertEquals(output.result.domainSize, 1) // |D_R|, not |Item| = 4
-    assertEquals(output.satisfyingElements, Set(i2))
+    assertEquals(output.satisfyingElements, Vector(i2))
 
   test(
     "AC-3 regression: single-atom range (BoundFormula.Atom) yields the expected full EvaluationOutput"
@@ -111,7 +111,7 @@ class CompoundRangeSpec extends FunSuite:
       scope = qx,
     )
     val output     = TypedSemantics
-      .evaluate(boundQuery, model, samplingParams = SamplingParams.exact)
+      .evaluate(boundQuery, model, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default)
       .fold(e => fail(s"evaluate failed: $e"), identity)
 
     // Full-output pin (AC-3). The estimate/CI are delegated to the same
@@ -121,13 +121,13 @@ class CompoundRangeSpec extends FunSuite:
     // so 1 of 2), which the BoundFormula.Atom delegation must keep identical.
     val expected = EvaluationOutput(
       result = VagueQueryResult.fromEstimate(
-        VagueQuantifier.fromQuantifier(Quantifier.mkAbout(1, 2, 0.01)),
+        Quantifier.mkAbout(1, 2, 0.01),
         ProportionEstimator
-          .estimateFromCount(successes = 1, sampleSize = 2, params = SamplingParams.exact),
+          .estimateFromCount(successes = 1, sampleSize = 2, populationSize = 2, mode = EvaluationMode.Exact),
         domainSize = 2,
       ),
-      rangeElements = Set(i1, i2),
-      satisfyingElements = Set(i2),
+      rangeElements = Vector(i1, i2),
+      satisfyingElements = Vector(i2),
     )
     assertEquals(output, expected)
 

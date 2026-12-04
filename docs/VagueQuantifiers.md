@@ -145,9 +145,12 @@ variables, no sampling:
 ```scala
 // φ is a pre-parsed Formula[FOL] with exactly one free variable `v`
 VagueSemantics.satisfyingSet(phi, VariableText.of("x"), folModel)
-  // Either[QueryError, Set[Value]]
+  // Either[QueryError, Vector[Value]]
   //   = { d ∈ domain(sort(x)) | evalFormula(phi, { x → d }) == true }
 ```
+
+The `Vector` holds each element once, in the order of the variable's domain.
+`.toSet` is the set written above.
 
 The formula's free variables must be exactly `{x}`, and `x`'s inferred sort must
 be a domain type. Input is a parsed `Formula[FOL]`; callers with query text
@@ -169,8 +172,7 @@ boundary. See [ADR-017](ADR-017.md) §6.
 | φ(x, y) | `scope: Formula[FOL]` (in `ParsedQuery`) | `vql.logic` |
 | (y) | `answerVars: List[VariableText]` | `vql.logic` |
 | D_R | `TypedSemantics.collectRangeElements()` result | `vql.typed` |
-| Prop_D(S, φ) | `ProportionEstimator.estimateWithSampling()` | `vql.sampling` |
-| VagueQuantifier threshold | `VagueQuantifier.AtLeast(threshold)` etc. | `vql.quantifier` |
+| Prop_D(S, φ) | `ProportionEstimator.estimateFromCount()` | `vql.sampling` |
 
 ### Algorithm Mapping
 
@@ -181,21 +183,26 @@ boundary. See [ADR-017](ADR-017.md) §6.
 | Type-check query | `vql.typed.QueryBinder` | `bind(query, catalog): Either[…, BoundQuery]` |
 | Extract D_R | `vql.typed.TypedSemantics` | `collectRangeElements(query, model, env)` |
 | Evaluate scope | `vql.typed.TypedSemantics` | `holds(scope, env, model)` |
-| Sample S ⊆ D_R | `vql.sampling.HDRSampler` | `sample(population: IndexedSeq[A], n): Set[A]` |
-| Calculate Prop_D | `vql.sampling.ProportionEstimator` | `estimateWithSampling(…)` |
-| Check quantifier | `vql.result.VagueQueryResult` | `fromEstimate(vq, estimate, N)` |
+| Sample S ⊆ D_R | `vql.sampling.HDRSampler` | `sample(population: IndexedSeq[A], n): Vector[A]`, in the population's order |
+| Calculate Prop_D | `vql.sampling.ProportionEstimator` | `estimateFromCount(successes, n, N, mode)` |
+| Check quantifier | `vql.result.VagueQueryResult` | `fromEstimate(quantifier, estimate, N)`, through `Quantifier.accepts` |
 | Full pipeline | `vql.semantics.VagueSemantics` | `evaluateTyped(q, folModel, …)` |
 
 ---
 
 ## Evaluation Modes
 
-Both modes use the same code path. `SamplingParams` controls precision:
+Both modes use the same code path. An `EvaluationMode` sets n, the number of
+range elements the scope is evaluated on:
 
-| Mode | Params | Behavior |
+| Mode | Value | Behavior |
 |---|---|---|
-| Exact | `SamplingParams.exact` (ε = 1e-6) | n = N, deterministic, full domain |
-| Sampled | `SamplingParams.default` (ε = 0.1) | n < N, HDR Fisher-Yates, Wilson CI |
+| Exact | `EvaluationMode.Exact` | n = N whatever the size of the range. The interval is `(p, p)` |
+| Sampled | `EvaluationMode.Sampled(SamplingParams.default)` (ε = 0.1) | n = ⌈n₀ × N / (n₀ + N − 1)⌉ with n₀ = z² / (4ε²), HDR Fisher-Yates, Wilson interval at n(N − 1)/(N − n) |
+
+The paper's formula (2) gives n₀, for a sample drawn with repeats. The engine
+draws without repeats, so the sample size and the interval both carry the
+correction for a finite range.
 
 See [ADR-003](ADR-003.md) for sampling design and [ADR-001](ADR-001.md) for query binding and evaluation pipeline.
 
