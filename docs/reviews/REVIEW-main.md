@@ -723,3 +723,99 @@ escalated:
     private key and presets its passphrase (crypto and credential handling;
     CI workflow) → security
 ```
+
+```
+COVERAGE  tier=complex  scope=File scope source 1, named by the user: the
+          three complex items of the routine entry above (commits af7f02b and
+          d6a1418, signatures in 54a17df), and the three files of commit
+          b3a75ba, core/src/main/scala/vql/error/QueryError.scala,
+          core/src/main/scala/vql/typed/Extract.scala and
+          docs/PLAN-typed-variable-names-INVENTORY.md, which were uncommitted
+          when the review started
+read-in-full:
+  CLAUDE.md, docs/WORKING-INSTRUCTIONS.md,
+    .claude/skills/{vql-code-quality-review,vql-adr-constraints,vql-supply-chain}/SKILL.md
+  docs/ADR-{002,003,004,006,007,012,015,017,022,023,024,025,026}.md,
+    CHANGELOG.md:1-135, docs/PLAN-typed-variable-names-INVENTORY.md
+  core/src/main/scala/parser/{ParseError,FOLParser,NestingBound,TermParser}.scala,
+    core/src/main/scala/lexer/{Lexer,TokenKind,TokenText}.scala,
+    core/src/main/scala/util/StringUtil.scala
+  core/src/main/scala/vql/error/{ParseRefusal,QueryError,TypeCheckError}.scala,
+    core/src/main/scala/vql/parser/VagueQueryParser.scala,
+    core/src/main/scala/vql/result/EvaluationOutput.scala,
+    core/src/main/scala/vql/semantics/VagueSemantics.scala
+  core/src/main/scala/vql/typed/{Extract,LiteralParser,QueryBinder,RuntimeModel,TypeCatalog,TypedSemantics}.scala
+  core/src/main/scala/vql/sampling/{HDRSampler,ProportionEstimator,SampleSizeCalculator,Sampler}.scala,
+    SamplingParams.scala:1-80
+  core/src/test/scala/vql/typed/{KleeneEvaluationSpec,LiteralParserSpec}.scala,
+    core/src/test/scala/parser/FOLParserSpec.scala:1-160
+read-in-part:
+  docs/TODOS.md:255-334 and 540-730, docs/Architecture.md:100-128,
+    docs/PLAN-predicate-satisfying-set.md:150-180, 280-310 and 505-575,
+    docs/PLAN-printer-round-trip.md and docs/TECHNICAL-DEBT.md (headings and
+    the passages a search for the changed symbols returns),
+    docs/reviews/REVIEW-main.md:600-725
+  register: modules/common/.../http/errors/QueryProblem.scala:245-275, 322-340
+    and 462-480, modules/server/.../foladapter/QueryResponseBuilder.scala:25-45,
+    docs/dev/TODO.md:3060-3150,
+    docs/dev/decision-records/ADR-035-error-leakage-prevention.md:170-209
+discharged:
+  1 adversarial line scan — 2 findings reported — a trailing refusal holds a
+    token's whole text, so its size follows the input (TokenText.scala:10-12,
+    ParseError.scala:22-24, ADR-022.md:45, CHANGELOG.md:64); SamplingParams.exact
+    samples above 1 287 914 range elements (SamplingParams.scala:76-79, reached
+    from TypedSemantics.scala:144). Both confirmed by execution on both platforms
+  2 removed-behaviour audit — PASS — the tokens past the eighth are replaced by
+    `omitted` (ParseError.scala:61-63); the Set's removal of duplicates in
+    collectSatisfyingSample is held by OrderedDomain.of's `distinct`
+    (RuntimeModel.scala:40); Right(Infinity) has no reader
+  3 cross-module tracing — 1 finding reported — the two cases are built at
+    FOLParser.scala:76-77 and VagueQueryParser.scala:64-65 only, both through
+    ParseError.keepTrailing; a numeral reaches LiteralParser[Double].parse from
+    QueryBinder.scala:209-211 and 260-264 only as text TermParser.scala:38-39
+    admits, digits or digits.digits; the sample reaches
+    collectSatisfyingSample from TypedSemantics.scala:147 only.
+    docs/PLAN-predicate-satisfying-set.md:161-168, 296 and 560 describe the
+    fold as it was before af7f02b
+  4 state and interleaving — discharged: the library holds no shared mutable
+    state
+  5 invariant reconstruction — PASS for the three changes — range extraction
+    stays exhaustive (TypedSemantics.scala:113-124); the evaluated elements are
+    exactly the sample, because the range is distinct and the sample holds its
+    own elements (TypedSemantics.scala:146-147); the first refusal in domain
+    order is reported at range, scope and every quantifier
+    (TypedSemantics.scala:119, 171, 276-285). The invariant "exact evaluates
+    every element" fails, reported under item 1
+  6 design altitude and if/else — 2 findings reported — Extract[Double]
+    accepts an Int carrier on Scala.js and refuses it on the JVM
+    (Extract.scala:40-47); the engine returns ordered results as Set
+    (EvaluationOutput.scala, Sampler.scala:27, TypedSemantics.scala:71). No
+    if/else in scope branches on a value's cases
+  7 terminology freshness (meaning level) — discharged: no glossary
+  8 inline verification — 5 findings kept, each CONFIRMED by a test run and
+    removed afterwards, or by reading; dropped: a carrier whose equality is
+    not reflexive, excluded because the sample holds the range's own instances;
+    the cost of `rangeElements.filter(sample.contains)`, linear in a range
+    already walked once. Suite: sbt -batch test pass, JVM and Node, with three
+    pinning tests added (KleeneEvaluationSpec, LiteralParserSpec, FOLParserSpec)
+  b3a75ba — the scaladoc hunks follow T-017's ruling (docs/TODOS.md:697-701);
+    the `describe` rewrite is the code-style rule on a null test and changes
+    no behaviour; QueryError.scala and Extract.scala are both on
+    docs/PLAN-typed-variable-names-INVENTORY.md (lines 15 and 26), which
+    .claude/protocol/approved names
+controls located for the security tier:
+  the cut of a trailing refusal — ParseError.keepTrailing, ParseError.scala:61-63,
+    reached from FOLParser.scala:76 and VagueQueryParser.scala:64, the only
+    two construction sites
+  the literal injection boundary — QueryBinder.bindLiteral,
+    QueryBinder.scala:248-264, reached from QueryBinder.scala:207 and 211
+escalated:
+  core/src/main/scala/lexer/TokenText.scala:10-12 and
+    core/src/main/scala/parser/ParseError.scala:22-24 — a refusal holds a
+    token's text at any length (the fields of a refusal that reports on a
+    caller's text) → security
+  core/src/main/scala/vql/typed/Extract.scala:60-63 — `describe` prints a
+    literal's parsed value, so `dispatcherMessage` can hold the caller's own
+    text as well as consumer data (the fields of a refusal that reports on a
+    caller's text) → security
+```

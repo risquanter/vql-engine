@@ -116,6 +116,22 @@ class KleeneEvaluationSpec extends FunSuite:
     )
   }
 
+  test("a sampled scope is evaluated in the domain's order") {
+    val names     = (0 until 200).map(i => f"e$i%03d").toList
+    val asked     = Vector.newBuilder[String]
+    val recording = MapDispatcher(
+      predicates = Map(q -> (args => args.head.extract[String].map { name => asked += name; true })),
+      functions = Map.empty,
+    )
+    val ordered   = RuntimeModel(domains = Map(asset -> OrderedDomain.of(names)), dispatcher = recording)
+    val query     = BoundQuery(Quantifier.mkAbout(1, 2, 0.01), x, BoundFormula.True, atom(q, x))
+    val output    = TypedSemantics.evaluate(query, ordered, samplingParams = SamplingParams.default)
+    val order     = asked.result()
+    assertEquals(output.map(_.result.sampleSize), Right(order.size))
+    assert(order.size < names.size)
+    assertEquals(order, order.sorted)
+  }
+
   test("a failure that is not a dispatcher refusal fails at once, even where another operand decides") {
     val mismatched = atom(t, BoundVar(VariableText.of("x"), other))
     assertEquals(

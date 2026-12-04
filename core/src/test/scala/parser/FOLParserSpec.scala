@@ -153,6 +153,17 @@ class FOLParserSpec extends FunSuite:
     assertEquals(result.left.map(_.message), Left("Unparsed input: z z z z z z z z and 1992 more"))
   }
 
+  test("Trailing cuts nothing at eight leftover tokens, and one at nine") {
+    val z = TokenKind.Word(WordText("z"))
+    assertEquals(
+      FOLParser.parse("P(x) " + List.fill(8)("z").mkString(" ")),
+      Left(ParseError.Trailing(z, List.fill(ParseError.TrailingKept)(z), 0, SourcePosition.Unknown)),
+    )
+    val nine = FOLParser.parse("P(x) " + List.fill(9)("z").mkString(" "))
+    assertEquals(nine, Left(ParseError.Trailing(z, List.fill(ParseError.TrailingKept)(z), 1, SourcePosition.Unknown)))
+    assertEquals(nine.left.map(_.message), Left("Unparsed input: z z z z z z z z and 1 more"))
+  }
+
   test("parse returns Left (Syntax) on empty input") {
     assertEquals(
       FOLParser.parse(""),

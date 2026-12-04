@@ -9,8 +9,9 @@ import vql.error.LiteralKind
  * Coverage:
  *   - Long parser: positive/negative integers; rejects non-numeric, rejects decimal text (no
  *     implicit float→long).
- *   - Double parser: decimals; integer literals widen to Double; rejects non-numeric and a numeral
- *     beyond the range of Double.
+ *   - Double parser: decimals; integer literals widen to Double; rejects non-numeric, a numeral
+ *     beyond the range of Double, and the texts `Infinity` and `NaN`; reads a numeral below the
+ *     smallest Double as zero.
  *   - Both read numerals, and `asValidator` keeps the kind.
  */
 class LiteralParserSpec extends FunSuite:
@@ -38,6 +39,14 @@ class LiteralParserSpec extends FunSuite:
 
   test("LiteralParser[Double] rejects a numeral beyond the range of Double"):
     assert(summon[LiteralParser[Double]].parse("1" + "0" * 400).isLeft)
+
+  test("LiteralParser[Double] rejects the texts Double parsing reads as an infinity or as no number"):
+    assert(summon[LiteralParser[Double]].parse("Infinity").isLeft)
+    assert(summon[LiteralParser[Double]].parse("-Infinity").isLeft)
+    assert(summon[LiteralParser[Double]].parse("NaN").isLeft)
+
+  test("LiteralParser[Double] reads a numeral below the smallest Double as zero"):
+    assertEquals(summon[LiteralParser[Double]].parse("0." + "0" * 400 + "1"), Right(0.0))
 
   test("LiteralParser[Long] and LiteralParser[Double] read numerals"):
     assertEquals(summon[LiteralParser[Long]].kind, LiteralKind.Numeral)
