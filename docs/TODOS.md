@@ -679,7 +679,7 @@ carrying this item.
 
 ## T-017 — A dispatcher refusal from `Extract` quotes the carrier's class and value
 
-**Status:** OPEN.
+**Status:** RESOLVED. The text stays and is documented as log-only.
 
 When a sort is wired to the wrong carrier, `Extract` refuses with a sentence
 built by `describe` in `vql/typed/Extract.scala`:
@@ -697,9 +697,8 @@ backend text (register ADR-035 §3), so register is not exposed.
 Ruled: the text stays, because the class name and the printed value are what
 a developer needs to find the wrong wiring. The engine documents that the text
 is for the consumer's log only. `docs/Architecture.md`, "Symbol resolution",
-states it. The scaladoc of `Extract` and of
-`EvaluationFailure.PredicateRefused` and `FunctionRefused` is still to state
-it.
+states it, and so does the scaladoc of `Extract` and of
+`EvaluationFailure.PredicateRefused` and `FunctionRefused`.
 
 **Context:** the security review of 0.24.0, observation on `Extract.describe`.
 

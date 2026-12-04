@@ -23,3 +23,4 @@ Only the user writes this file, through `.claude/bin/approve-inventory`.
 - core/src/test/scala/vql/typed/KleeneEvaluationSpec.scala
 - core/src/test/scala/vql/typed/MapDispatcherSpec.scala
 - core/src/test/scala/vql/typed/QueryBinderSpec.scala
+- core/src/main/scala/vql/typed/Extract.scala

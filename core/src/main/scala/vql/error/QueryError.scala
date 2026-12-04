@@ -106,10 +106,18 @@ object QueryError:
 
   /** Why evaluation of a bound query stopped. */
   enum EvaluationFailure:
-    /** The dispatcher refused a predicate; `dispatcherMessage` is its own text. */
+    /**
+     * The dispatcher refused a predicate. `dispatcherMessage` is the dispatcher's text, unchanged.
+     * It is written for a log, has no bounded length, and can hold consumer data. A consumer that
+     * shows refusals to its users writes its own sentence.
+     */
     case PredicateRefused(name: SymbolName, dispatcherMessage: String)
 
-    /** The dispatcher refused a function; `dispatcherMessage` is its own text. */
+    /**
+     * The dispatcher refused a function. `dispatcherMessage` is the dispatcher's text, unchanged.
+     * It is written for a log, has no bounded length, and can hold consumer data. A consumer that
+     * shows refusals to its users writes its own sentence.
+     */
     case FunctionRefused(name: SymbolName, dispatcherMessage: String)
     case VariableSortMismatch(variable: VariableText, expected: TypeId, actual: TypeId)
 

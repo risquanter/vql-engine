@@ -12,6 +12,11 @@ package vql.typed
  *
  * Sort correctness is guaranteed by ADR-001 at bind time, so for a well-formed query the `Either`
  * left case indicates a consumer mapping error or a library bug, not a user query error.
+ *
+ * A `Left` holds a sentence for the developer's log. The library's instances name the sort, the
+ * carrier they expected, and the class and `toString` of the value they found, so the text can
+ * hold consumer data. Evaluation carries it unchanged as `dispatcherMessage` of
+ * `EvaluationFailure.PredicateRefused` or `FunctionRefused`.
  */
 trait Extract[A]:
   def apply(v: Value): Either[String, A]
@@ -52,8 +57,10 @@ object Extract:
             s"Extract[String]: expected String carrier for sort '${v.sort.value}', got ${describe(other)}"
           )
 
-  private def describe(a: Any): String =
-    if a == null then "null" else s"${a.getClass.getSimpleName}($a)"
+  /** The class name and `toString` of a value found in place of the expected carrier. */
+  private def describe(a: Any): String = a match
+    case null  => "null"
+    case other => s"${other.getClass.getSimpleName}($other)"
 
 end Extract
 
