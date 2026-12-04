@@ -694,9 +694,12 @@ that forwards the dispatcher's refusal text then shows an internal class name
 and whatever the carrier's `toString` prints. Register does not forward
 backend text (register ADR-035 §3), so register is not exposed.
 
-What to decide: whether the refusal names the expected and the found carrier
-by a bounded type in place of free text, or whether the text stays, with the
-engine's documentation stating that it is for the consumer's log only.
+Ruled: the text stays, because the class name and the printed value are what
+a developer needs to find the wrong wiring. The engine documents that the text
+is for the consumer's log only. `docs/Architecture.md`, "Symbol resolution",
+states it. The scaladoc of `Extract` and of
+`EvaluationFailure.PredicateRefused` and `FunctionRefused` is still to state
+it.
 
 **Context:** the security review of 0.24.0, observation on `Extract.describe`.
 

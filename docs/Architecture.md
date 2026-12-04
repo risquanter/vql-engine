@@ -111,6 +111,18 @@ consumer-supplied logic, returning `Either[String, Boolean]` /
 consumer implements comparisons, arithmetic, and domain functions directly
 in its dispatcher.
 
+A `Left` is a refusal, and its text is the dispatcher's own. Evaluation
+carries the text unchanged as `dispatcherMessage` of
+`EvaluationFailure.PredicateRefused` or `EvaluationFailure.FunctionRefused`,
+and it becomes the `message` of the resulting `QueryError`. The text is
+written for the developer's log and has no bounded length or content. The
+library's own `Extract` instances show why. When a sort's carrier (the Scala
+value that stores an element of the sort) is not the type the dispatcher asked
+for, the instance refuses with a sentence that names the class of the value it
+found and prints the value itself. An application that shows a `QueryError` to
+its users therefore writes its own sentence for these two cases and keeps
+`dispatcherMessage` in its log.
+
 **Range extraction:**
 `TypedSemantics.collectRangeElements` enumerates the quantified variable's
 sort domain and keeps the elements satisfying the range formula — the
