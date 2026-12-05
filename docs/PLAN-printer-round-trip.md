@@ -2,8 +2,7 @@
 
 **Status:** Written 2026-11-26, rewritten the same day on the user's ruling for
 literal kinds. `PRT-D-1` is ruled (§5). §11, added 2026-12-04, holds the fixes
-that the reviews of this release brought: `PRT-D-2` to `PRT-D-5` are ruled, and
-`PRT-D-6` is open.
+that the reviews of this release brought: `PRT-D-2` to `PRT-D-6` are ruled.
 **Version this was read at:** 0.23.0.
 **Target version:** 0.24.0. `Term` gains a case, `TypeCatalog.literalValidators`
 changes type, `TypeCheckError` gains a case, and a number written between
@@ -1051,8 +1050,8 @@ repository `register`.
 Three reviews ran on 0.24.0 before its release: a security review, a routine
 review and a complex review. Their coverage entries are in
 `docs/reviews/REVIEW-main.md`. This section records what they changed. §11.1
-lists what has landed. §11.2 to §11.4 specify what is still to build. All of
-it ships in 0.24.0, which is not yet released.
+lists what landed first. §11.2 to §11.5 specify the rest. All of it ships in
+0.24.0, which is not yet released.
 
 ### 11.1 Landed
 
@@ -1560,7 +1559,7 @@ existing signatures.
 
 Nothing in §11.2 to §11.4 depends on this section.
 
-### 11.6 ADR alignment for §11.2 to §11.4
+### 11.6 ADR alignment for §11.2 to §11.5
 
 | Record | Relevant | Verdict | Basis |
 |---|---|---|---|
@@ -1765,7 +1764,7 @@ of `docs/PLAN-typed-variable-names.md`.
 
 Outside the gated region: `README.md`, `CHANGELOG.md`,
 `docs/VagueQuantifiers.md`, `docs/Architecture.md`, `docs/TECHNICAL-DEBT.md`,
-`docs/ADR-003.md`, `docs/ADR-004.md`, `docs/ADR-006.md`, `docs/ADR-007.md`,
+`docs/TODOS.md`, `docs/ADR-003.md`, `docs/ADR-004.md`, `docs/ADR-006.md`, `docs/ADR-007.md`,
 `docs/ADR-012.md`, `docs/ADR-015.md`, `docs/ADR-017.md`, `docs/ADR-022.md`,
 `docs/ADR-025.md`, `docs/PLAN-predicate-satisfying-set.md`,
 `.claude/skills/vql-adr-constraints/SKILL.md`, and `docs/dev/TODO.md` in the

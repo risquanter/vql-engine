@@ -319,7 +319,7 @@ class FisherYatesHDRSpec extends FunSuite:
   // ==================== 11. Index safety ====================
 
   test("Fisher-Yates j is always in [i, N) — stress test with many sizes") {
-    // If j ever fell outside bounds, toArray access would throw ArrayIndexOutOfBoundsException.
+    // If j ever fell outside bounds, the position array's access would throw ArrayIndexOutOfBoundsException.
     // We test many population sizes and sample sizes to stress the index arithmetic.
     for N <- List(1, 2, 3, 5, 10, 50, 100, 1000) do
       val population = (1 to N).toVector
@@ -485,7 +485,7 @@ class FisherYatesHDRSpec extends FunSuite:
     val elapsed = (System.nanoTime() - t0) / 1_000_000 // ms
 
     assertEquals(sample.size, 1)
-    // Fisher-Yates partial: should only do 1 swap, but toArray is O(N).
+    // Fisher-Yates partial: should only do 1 swap, but building the position array is O(N).
     // Just verify it completes in reasonable time (< 5 seconds).
     assert(elapsed < 5000, s"Sampling 1 from 100k took ${elapsed}ms")
   }

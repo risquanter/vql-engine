@@ -18,8 +18,8 @@ import vql.typed.TypeDecl.DomainType
 
 /**
  * End-to-end tests for formula ranges: parse a compound-range query string and evaluate it,
- * reproducing the IR-level results through the parser (AC-1), and pinning that range extraction
- * stays exhaustive under scope sampling (AC-6, ADR-017 §2).
+ * reproducing the IR-level results through the parser, and pinning that range extraction stays
+ * exhaustive under scope sampling (ADR-017 §2).
  */
 class CompoundRangeE2ESpec extends FunSuite:
 

@@ -272,7 +272,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
       case List(d: TypeCheckError.UnparseableConstant) =>
         assertEquals(d.sort, TypeId("Loss"))
         assertEquals(d.sourceText, LiteralText("0.5"))
-        // AC-7: the error's message is the very string the message list carries
+        // the error's message is the very string the message list carries
         assertEquals(e.messages, List(d.message))
       case other => fail(s"expected one UnparseableConstant detail, got $other")
 
@@ -536,7 +536,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
     assertEquals(e.context.get("available"), Some("Asset, Zone"))
     assertEquals(e.formatted, "No domain found for type 'Loss'. Available types with domains: Asset, Zone")
 
-  // ==================== S-1: And/Or/Imp short-circuit ====================
+  // ==================== And/Or/Imp short-circuit ====================
   // Verifies that the right branch of connectives is never dispatched when
   // the left branch already determines the truth value.
 

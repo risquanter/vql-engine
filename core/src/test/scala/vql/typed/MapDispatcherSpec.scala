@@ -24,7 +24,7 @@ import vql.typed.FolModel
  *   - validateAgainst integration: MapDispatcher symbol sets are used correctly
  *   - Full evaluateTyped pipeline with MapDispatcher and non-empty domains (this test class is the
  *     library-side proof that raw type handling works end-to-end; register-side tests must mirror
- *     this pattern — see handover doc)
+ *     this pattern)
  */
 class MapDispatcherSpec extends FunSuite:
 
@@ -500,7 +500,7 @@ class MapDispatcherSpec extends FunSuite:
   //
   // This test documents and verifies that behaviour explicitly.
   // Register-side tests MUST exercise their actual raw types through a non-empty
-  // domain to catch mismatches early — see handover doc.
+  // domain to catch mismatches early.
 
   test("raw type mismatch in lambda propagates as ClassCastException (not Either.Left)"):
     val badDispatcher = MapDispatcher(

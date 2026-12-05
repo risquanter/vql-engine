@@ -107,14 +107,14 @@ class CompoundRangeSpec extends FunSuite:
     val boundQuery = BoundQuery(
       quantifier = Quantifier.mkAbout(1, 2, 0.01),
       variable = x,
-      range = px, // the prior single-atom shape, now wrapped as BoundFormula.Atom
+      range = px, // a single-atom range, as BoundFormula.Atom
       scope = qx,
     )
     val output     = TypedSemantics
       .evaluate(boundQuery, model, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default)
       .fold(e => fail(s"evaluate failed: $e"), identity)
 
-    // Full-output pin (AC-3). The estimate/CI are delegated to the same
+    // Full-output pin. The estimate/CI are delegated to the same
     // estimator the production path uses, so this asserts every EvaluationOutput
     // field yet stays robust to an intended estimator change: it guards the
     // single-atom range/scope extraction (range = {i1,i2}, satisfying = {i2},

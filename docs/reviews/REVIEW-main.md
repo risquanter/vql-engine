@@ -819,3 +819,98 @@ escalated:
     text as well as consumer data (the fields of a refusal that reports on a
     caller's text) → security
 ```
+
+```
+COVERAGE  tier=routine  scope=File scope source 1, named by the user: commit
+          6a3ac39 against its parent b857d06 (`git diff b857d06 6a3ac39`, 52
+          files). The oracle is §11 of docs/PLAN-printer-round-trip.md. The
+          approval token .claude/protocol/approved was not read: the hook
+          refused the command that named it.
+read-in-full:
+  docs/PLAN-printer-round-trip.md, docs/PLAN-printer-round-trip-INVENTORY.md,
+    CLAUDE.md, docs/WORKING-INSTRUCTIONS.md, docs/reviews/REVIEW-main.md:640-821
+  .claude/skills/{vql-code-quality-review,vql-adr-constraints,vql-supply-chain}/SKILL.md
+  the diff of every changed document: CHANGELOG.md, README.md,
+    docs/{Architecture,TECHNICAL-DEBT,TODOS,VagueQuantifiers}.md,
+    docs/ADR-{003,004,006,007,012,015,017,022,025}.md
+  core/src/main/scala/lexer/{LexFailure,Lexer,TokenText}.scala
+  core/src/main/scala/vql/result/{EvaluationOutput,VagueQueryResult}.scala
+  core/src/main/scala/vql/sampling/{HDRSampler,NormalApprox,ProportionEstimator,
+    SampleSizeCalculator,Sampler,SamplingParams}.scala
+  core/src/main/scala/vql/semantics/VagueSemantics.scala,
+    core/src/main/scala/vql/typed/{Extract,TypedSemantics}.scala,
+    core/src/main/scala/vql/quantifier/Quantifier.scala,
+    core/src/main/scala/examples/VagueDemo.scala
+  the deleted VagueQuantifierSpec.scala at b857d06
+  core/.jvm/src/test/scala/parser/NestingBoundStackSpec.scala and the 17
+    changed specs under core/src/test/scala
+read-in-part:
+  docs/ADR-001.md:105-170, docs/ADR-012.md:125-140,
+    docs/PLAN-predicate-satisfying-set.md:840-856,
+    register docs/dev/TODO.md (lines 3149-3177 by search)
+discharged:
+  1 plan conformance — 1 finding reported — every signature of §11.2-§11.5
+    matches verbatim: SamplingParams.scala:55-60, SampleSizeCalculator.scala:18,
+    89-94, ProportionEstimator.scala:20-26, 109, 230-235,
+    TypedSemantics.scala:36-42, 78-82, VagueSemantics.scala:72-78, 103-107,
+    VagueQueryResult.scala:26-34, 85-89, NormalApprox.scala:80,
+    TokenText.scala:6-12, LexFailure.scala:10, Extract.scala:40-51,
+    EvaluationOutput.scala:20-23, Sampler.scala:27, 63, 80-84,
+    HDRSampler.scala:31, 62, 99, 107-112; every gated main file is on
+    PLAN-printer-round-trip-INVENTORY.md except Extract.scala, which
+    PLAN-typed-variable-names-INVENTORY.md:26 lists as §11.9 states. Finding:
+    ProportionEstimator.scala:240 skips the Exact require of :245-248 at
+    sampleSize 0
+  2 family search — PASS — EvaluationMode: keep, no enum names exact or sampled
+    (`grep -rn "^enum \|^  enum " core/src/main/scala`); sampleSize and the
+    four-argument confidenceInterval: keep, beside the existing
+    calculateSampleSize and three-argument interval; twoTailedCritical:
+    generalise taken, zScore and significantDifference both call it
+    (`grep -rn "inverseCDF\|twoTailedCritical\|zScore" core/src/main/scala`);
+    TokenText.MaxLength/MaxDecimalLength: keep, NestingBound.scala:29,32 bound
+    depth and ParseError.scala:53 a token count (`grep -rn "val Max" …`);
+    TokenTooLong: keep in LexFailure, NestingFailure not joined as the plan
+    states (`grep -rn "enum .*\(Error\|Failure\|Refusal\|Problem\)" …`);
+    WordText.admits, DecimalText.admits: keep, beside LiteralText.admits;
+    ProportionEstimate.mode, PercentScale, VagueQueryResult.percent: keep
+  3 mechanical bug scan — PASS — Lexer.scala:100-101 (the 65th character
+    refused, remaining counted from the opening quote), :157-158;
+    HDRSampler.scala:81; SampleSizeCalculator.scala:51-53, 102-106
+  4 convention conformance — PASS — no new if/else on a value's cases; the
+    branches of SampleSizeCalculator.sampleSize, estimateFromCount and
+    ProportionEstimate.toString match on EvaluationMode
+  5 test presence — 1 finding reported — every test §11.7 names is present
+    (SamplingSpec.scala:113-153, 268-288, 503-547; VagueSemanticsTypedSpec.scala
+    e2e at the file's end; LexerSpec.scala:285-302; TokenKindSpec.scala:39-51;
+    FOLParserSpec.scala:188-193; VagueQueryParserSpec.scala:625-634;
+    ExtractSpec.scala:40-44; QuantifierSpec.scala:207-209); the three LexerSpec
+    changes, the VagueQuantifierSpec translation and the summary assertion
+    match the approved changes. Finding: VagueQueryResultSpec.scala:339 asserts
+    no significance. sbt -batch clean test pass, JVM and Node
+  6 drive-by changes — PASS — every hunk traces to §11.2-§11.5 or §11.8
+  7 boyscout pass — 3 findings reported (ADR-001 and ADR-012 sketches;
+    PLAN-predicate-satisfying-set.md:846; HDRSamplerSpec.scala:149-156
+    unchecked type test, pre-existing), edits made: comments in six specs
+    brought to the comment style; three superseded passages and the §11.9 file
+    list swept in the plan
+  8 terminology freshness (name level) — discharged: no glossary
+escalated:
+  core/src/main/scala/vql/sampling/SampleSizeCalculator.scala:89-106 — the
+    finite population correction computed at m = n(N−1)/(N−n), and an interval
+    of zero width for a sample of one element of a larger range, which the plan
+    does not specify (numeric correctness; code the plan does not specify) →
+    complex
+  core/src/main/scala/vql/sampling/SampleSizeCalculator.scala:41-53 — the
+    exact sample-size formula (numeric correctness) → complex
+  core/src/main/scala/vql/semantics/VagueSemantics.scala:72-78,
+    core/src/main/scala/vql/result/{EvaluationOutput,VagueQueryResult}.scala,
+    core/src/main/scala/vql/sampling/ProportionEstimator.scala:20-26 — public
+    signatures and result types change (wire contract) → complex
+  core/src/main/scala/lexer/{Lexer,TokenText}.scala — text that lexed is
+    refused, and the text types throw for longer text (changed error-path
+    semantics) → complex; a lexer and the fields of a refusal that reports on
+    a caller's text → security
+  core/src/main/scala/vql/result/VagueQueryResult.scala:50 — isExact reads the
+    counts while estimate.mode states the mode, and a sampled range of n = N
+    prints "exact" (design judgment) → complex
+```

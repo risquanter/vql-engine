@@ -68,7 +68,7 @@ class SatisfyingSetSpec extends FunSuite:
       .satisfyingSet(f, v, folModel)
       .fold(e => fail(s"satisfyingSet failed: $e"), identity)
 
-  // ==================== Semantics (AC-5) ====================
+  // ==================== Semantics ====================
 
   test("negation is the closed-world complement over the active domain (AC-5)"):
     // ~p(x) with p = {a,b} → {c,d}
