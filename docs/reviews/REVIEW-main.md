@@ -914,3 +914,105 @@ escalated:
     counts while estimate.mode states the mode, and a sampled range of n = N
     prints "exact" (design judgment) → complex
 ```
+
+```
+COVERAGE  tier=security  scope=File scope source 1, named by the user: the
+          security tier on the code of §11 of docs/PLAN-printer-round-trip.md,
+          taken as the range b857d06..35d6cf1 (`git diff b857d06 35d6cf1`, 55
+          files, commits 6a3ac39, 6c7594e and 35d6cf1). The invoking session
+          chose the range: source 3, the last commit alone, leaves out the
+          lexer change that triggers this tier. The complex tier has not run
+          on this change, so no control-flow location was consumed.
+read-in-full:
+  CLAUDE.md, docs/WORKING-INSTRUCTIONS.md,
+    .claude/skills/{vql-code-quality-review,vql-supply-chain,vql-adr-constraints}/SKILL.md
+  docs/PLAN-printer-round-trip.md:1048-1779 (§11),
+    docs/ADR-{003,012,015,017,022,024,025}.md, docs/ADR-007.md:1-175,
+    docs/reviews/REVIEW-main.md:551-916
+  core/src/main/scala/lexer/{LexFailure,Lexer,TokenKind,TokenText,Token}.scala
+  core/src/main/scala/parser/{Combinators,FOLAtomParser,FOLParser,FormulaParser,
+    NestingBound,ParseError,SourcePosition,SyntaxFailure,TermParser}.scala
+  core/src/main/scala/logic/{FOL,Formula,Term}.scala,
+    core/src/main/scala/util/StringUtil.scala
+  core/src/main/scala/vql/parser/VagueQueryParser.scala,
+    core/src/main/scala/vql/error/{ParseRefusal,QueryError}.scala,
+    core/src/main/scala/vql/typed/{Extract,LiteralParser,TypedSemantics}.scala
+  core/src/main/scala/vql/sampling/{HDRSampler,NormalApprox,ProportionEstimator,
+    SampleSizeCalculator,Sampler,SamplingParams}.scala
+  core/src/main/scala/vql/result/{EvaluationOutput,VagueQueryResult}.scala,
+    core/src/main/scala/vql/semantics/VagueSemantics.scala,
+    core/src/main/scala/vql/quantifier/Quantifier.scala
+  hdr-rng: core/src/main/scala/com/risquanter/hdr/HDR.scala:43-96
+  register: docs/dev/decision-records/ADR-035-error-leakage-prevention.md:164-245,
+    ADR-029-input-injection-defence.md:83-112
+read-in-part:
+  core/src/main/scala/vql/logic/ParsedQuery.scala:40-147,
+    core/src/main/scala/vql/typed/QueryBinder.scala:180-216,
+    core/src/main/scala/vql/fragment/FragmentCheck.scala:110-128,
+    core/src/main/scala/logic/FOLUtil.scala (variant and subst, by search)
+  the diff of core/src/test/scala/{lexer,parser,vql/parser}, of
+    core/.jvm/src/test and of examples/VagueDemo.scala; the other changed
+    specs and documents by `git diff --stat` and by search for the changed
+    symbols
+  docs/TODOS.md:594-640 and 765-793, docs/ADR-026.md:76-86
+discharged:
+  0 corpus — criteria §6, the supply-chain policy, the records above and the
+    open items T-015 to T-020 applied; docs/TECHNICAL-DEBT.md holds closed
+    entries only
+  1 project checklist (criteria §6) — 2 findings reported — point 1: the
+    length test at Lexer.scala:100-101 (literal, the 65th character) and
+    :157-158 (word and numeral, after lexwhile returned the run), the decimal
+    join at :208-209 of two words within the limit; every tree name the
+    parsers build is within its text type (TermParser.scala:104-130,
+    FormulaParser.scala:76-80, FOLAtomParser.scala:39,71-85 against
+    Term.scala:40,48,56, Formula.scala:38,43, FOL.scala:24) and every
+    TokenKind.of at a boundary reads a lexer token (TokenKind.scala:78-80),
+    so no text type throws behind FOLParser.scala:67-81 or
+    VagueQueryParser.scala:55-74; no new recursion (lexStringLit and lex stay
+    @tailrec). Finding: Term.scala:64 admits a numeral QueryBinder.scala:211
+    and FragmentCheck.scala:124 throw on. point 2: both boundaries catch
+    LexerError, ParseFailure, SyntaxError and QueryException only. point 3:
+    LexFailure.scala:10,16 holds an Int; a symbolic run of 100 000 characters
+    reaches a refusal as TokenKind.UnknownOperator. point 4: no text built and
+    parsed again. point 5: SampleSizeCalculator.scala:53 keeps n within
+    [1, N], TypedSemantics.scala:162-164 from the range's size. Finding:
+    VagueQueryParser.scala:203,205 with QueryError.scala:73,76 (pre-existing).
+    point 6: HDRSampler.scala:70-81 selects positions from HDR trials and
+    sorts them; HDR.generate returns (k + 0.5)/2^32, so j < N; results are
+    Vectors in domain order (TypedSemantics.scala:104-109, 164-178)
+  2 input boundaries and injection — PASS — the two boundaries
+    FOLParser.scala:63-81 and VagueQueryParser.scala:54-74 lex through
+    Lexer.lexWithDecimals; no string is built and handed to a parser; no new
+    parser boundary
+  3 authentication, authorization, tenancy — discharged: the library
+    authenticates and authorizes nobody
+  4 web API surface — discharged: the library has no HTTP surface
+  5 single-page application — discharged: no page output
+  6 distributed and async computation — discharged: no effects and no
+    concurrency
+  7 secrets, errors, logging — 1 finding reported, a coverage dispute with
+    item 7 of the security entry above ("every message in vql/error/* and
+    parser/* derives from bounded fields") — each field is a bounded type, and
+    ValidationProblem.RangeVariablesNotAnswered and
+    QuantifiedVariableNotInRange hold a number of them that follows the
+    input (QueryError.scala:73,76, built at ParsedQuery.scala:115-130); no
+    println or log call in library main code of the diff
+  8 containers and pipeline — discharged: the range changes no file under
+    .github/
+  9 supply chain — discharged: the range changes neither build.sbt nor
+    project/
+  10 inline verification — 4 findings kept, 1 CONFIRMED and 3 PLAUSIBLE, the
+    behaviour of each reproduced by execution in the sbt console
+    (initialCommands) at HEAD 35d6cf1 on the JVM: the length
+    limits at 64, 65, 129 and 10^6 characters; a refusal of 268 946 characters
+    and 7.5 s for 40 000 answer variables; mkNumeral of 200 digits and
+    LiteralText's throw on it; calculateSampleSize = 1 for ε = 1e-160 and the
+    throw of zScore for α = 1e-17. Dropped: FOLUtil.variant building a name
+    past 64 characters, which no pipeline code calls; Extract[Double] reading
+    a Long above 2^53 inexactly, which predates the change and reaches a
+    predicate only through a consumer's own dispatcher. Previously accepted:
+    T-015, T-017, T-019, T-020. No file under core/ was written, so the suite
+    was not run
+escalated:
+  none
+```
