@@ -110,6 +110,7 @@ class VagueQueryResultSpec extends FunSuite:
     val result = evaluateOn(Quantifier.mkAbout(1, 2, 0.1), population, predicate, mode, config)
 
     assert(result.satisfied)
+    assert(result.isSignificant, s"interval ${result.confidenceInterval} should lie inside [0.4, 0.6]")
   }
 
   test("result significance for at-least with clear margin") {

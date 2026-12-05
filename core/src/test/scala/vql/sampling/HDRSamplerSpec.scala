@@ -144,9 +144,10 @@ class HDRSamplerSpec extends FunSuite:
     assertEquals(sample2, sample3)
   }
 
+  // Handle has no equals or hashCode override, so its hashCode comes from object identity.
+  private final class Handle(val key: String)
+
   test("an ordered domain of identity-hashed carriers samples the same keys in any input order") {
-    // Handle has no equals or hashCode override, so its hashCode comes from object identity.
-    final class Handle(val key: String)
     given Ordering[Handle] = Ordering.by(_.key)
 
     def handles: List[Handle]                   = List.tabulate(200)(i => Handle(f"h$i%03d"))

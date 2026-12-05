@@ -237,16 +237,18 @@ object ProportionEstimator:
       sampleSize <= populationSize,
       s"Sample size $sampleSize exceeds population size $populationSize",
     )
+    mode match
+      case EvaluationMode.Exact      =>
+        require(
+          sampleSize == populationSize,
+          s"Exact evaluation covers all $populationSize elements, got $sampleSize",
+        )
+      case EvaluationMode.Sampled(_) => ()
     if sampleSize == 0 then ProportionEstimate.empty(mode)
     else
       val proportion = successes.toDouble / sampleSize.toDouble
       val ci         = mode match
-        case EvaluationMode.Exact           =>
-          require(
-            sampleSize == populationSize,
-            s"Exact evaluation covers all $populationSize elements, got $sampleSize",
-          )
-          (proportion, proportion)
+        case EvaluationMode.Exact           => (proportion, proportion)
         case EvaluationMode.Sampled(params) =>
           SampleSizeCalculator.confidenceInterval(proportion, sampleSize, populationSize, params)
       val moe        = (ci._2 - ci._1) / 2.0

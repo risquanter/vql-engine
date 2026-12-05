@@ -532,6 +532,9 @@ class SamplingSpec extends FunSuite:
       ProportionEstimator.estimateFromCount(15, 50, 100, EvaluationMode.Exact)
     }
     intercept[IllegalArgumentException] {
+      ProportionEstimator.estimateFromCount(0, 0, 5, EvaluationMode.Exact)
+    }
+    intercept[IllegalArgumentException] {
       ProportionEstimator.estimateFromCount(15, 101, 100, EvaluationMode.Sampled(params))
     }
   }

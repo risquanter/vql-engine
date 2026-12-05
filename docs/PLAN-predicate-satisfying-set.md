@@ -843,7 +843,7 @@ starts. The plan ships whole, as one release.
    - **Domain order.** `s(x)` gives the refusal at `a2`, not at `a5`, with the
      domain built in either input order.
    - **The sample.** Run on a domain of 200 identity-hashed carriers, with
-     `SamplingParams.exact` and a scope refusing at two elements, the
+     `EvaluationMode.Exact` and a scope refusing at two elements, the
      reported refusal is the one at the element first in domain order. That
      holds in both input orders (§2, settled point 8).
 
