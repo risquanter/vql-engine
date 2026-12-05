@@ -8,6 +8,8 @@ import vql.error.{ParseContext, ParseRefusal, QueryError, QueryException, Quanti
 import vql.logic.ParsedQuery
 import vql.quantifier.Quantifier
 
+import scala.annotation.tailrec
+
 /**
  * Parser for vague queries (paper Section 5.2)
  *
@@ -195,16 +197,18 @@ object VagueQueryParser:
       case _                    =>
         (Nil, tokens) // No answer variables (Boolean query)
 
-  /** Parse comma-separated list of variables. */
+  /** Parse comma-separated list of variables. The names are returned in the order they were written. */
   private def parseVariableList(tokens: List[Token]): (List[VariableText], List[Token]) =
-    def loop(tokens: List[Token], acc: List[VariableText]): (List[VariableText], List[Token]) =
+    // `reversed` holds the names read so far, last one first, so adding a name copies nothing.
+    @tailrec
+    def loop(tokens: List[Token], reversed: List[VariableText]): (List[VariableText], List[Token]) =
       tokens match
         case Token.Word(v) :: Token.Comma :: rest if isIdentifier(v) =>
-          loop(rest, acc :+ VariableText.of(v))
+          loop(rest, VariableText.of(v) :: reversed)
         case Token.Word(v) :: rest if isIdentifier(v)                =>
-          (acc :+ VariableText.of(v), rest)
+          ((VariableText.of(v) :: reversed).reverse, rest)
         case Token.RParen :: _                                       =>
-          (acc, tokens) // Empty list or end of list
+          (reversed.reverse, tokens) // Empty list or end of list
         case _                                                       =>
           throw QueryException(refused(ParseRefusal.AnswerVariableExpected(Found.of(tokens))))
     loop(tokens, Nil)
