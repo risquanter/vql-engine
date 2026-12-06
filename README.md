@@ -67,7 +67,9 @@ outcome match
   case Left(e)  => println(e.formatted)
 ```
 
-Supported quantifier operators: About (`~`), AtLeast (`>=`), AtMost (`<=`), each with a proportion `k/n` and an optional custom tolerance (`Q[~]^{1/2}[0.05]`). Queries with answer variables return answer sets; queries without are Boolean.
+Supported quantifier operators: About (`~`), AtLeast (`>=`), AtMost (`<=`), each with a proportion `k/n` and an optional custom tolerance (`Q[~]^{1/2}[0.05]`).
+
+A query may end in a list of answer variables, as in `Q[~]^{1/2} x (capital(x, y), large(x))(y)`. The caller passes a value for each one in `answerTuple`, and the engine evaluates the query for that tuple. A query with no answer variable is a Boolean query. It takes `Map.empty`, and the result is its whole answer. For a query with answer variables, the result says whether the one tuple passed satisfies it. No entry point returns the set of tuples for which a query is satisfied, which is the answer the paper defines for such a query. The paper sets no limit on the number of answer variables. This library accepts at most four, set in `ParsedQuery.MaxAnswerVariables`. See [docs/VagueQuantifiers.md](docs/VagueQuantifiers.md), "Query Types".
 
 The range `R(x, y')` is a full FOL formula, so the quantified population can be a compound set — `Q[<=]^{1/3} x (server(x) /\ ~patched(x), exploitable(x))`. Negation is closed-world over the sort's active domain (see [docs/VagueQuantifiers.md](docs/VagueQuantifiers.md) and [docs/ADR-017.md](docs/ADR-017.md)). A separate `VagueSemantics.satisfyingSet(formula, variable, folModel)` entry point evaluates a bare single-free-variable formula to its exact satisfying set, with no quantifier or sampling.
 

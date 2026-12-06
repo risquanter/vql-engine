@@ -50,10 +50,43 @@ Given a knowledge base KB and answer tuple c:
 
 ### Query Types
 
-- **Boolean query**: No answer variables → returns satisfied/unsatisfied
+The **arity** of a query is the number of its answer variables. The paper's
+Definition 1 states it: "The answer variables of q are y, and its arity is the
+number of variables in y." The paper sets no limit on the arity. The quantified
+variable `x` is not an answer variable, and the number of arguments a predicate
+takes does not count.
+
+- **Boolean query** (arity 0): no answer variable. The answer is satisfied or
+  unsatisfied.
   - `Q[≥]^{3/4} x (country(x), large(x))`
-- **Unary query**: One answer variable → returns satisfying tuples
+  - "Are at least about three quarters of all countries large?"
+- **Unary query** (arity 1): one answer variable. The answer is the set of
+  values of `y` for which the query is satisfied.
   - `Q[~]^{1/2} x (capital(x, y), large(x))(y)`
+  - "For which `y` are about half of the capitals of `y` large?"
+- **Query of arity n**: n answer variables. The answer is the set of n-tuples
+  for which the query is satisfied.
+  - `Q[~]^{1/2} x (city_in(x, y, z), large(x))(y, z)`
+  - "For which pairs of a country `y` and a region `z` are about half of the
+    cities of `y` in `z` large?"
+
+The paper's examples of vague queries are Boolean or unary. Its definitions
+cover every arity: Definition 2 tests "a tuple c = c1, ..., cn of values from
+U ∪ Z of the same arity as y".
+
+### What the Engine Evaluates
+
+The engine implements Definition 2's test for one tuple. The caller passes the
+tuple as `answerTuple`, and `VagueSemantics.evaluateTyped` answers whether that
+tuple satisfies the query.
+
+- For a Boolean query the tuple is empty, and the result is the query's whole
+  answer.
+- For a query of arity 1 or more, the result says whether the one tuple passed
+  is an answer. No entry point returns the set of all answers.
+
+The parser accepts at most four answer variables. The limit is this library's,
+set in `ParsedQuery.MaxAnswerVariables`, and is not the paper's.
 
 ---
 
