@@ -1,8 +1,10 @@
 # Plan stub: A Query With Answer Variables Returns Its Answer Set
 
 **Status:** STUB, 2026-12-04. It records the current understanding and the open
-decisions. It does not pass the plan gate: it holds no final signature, no
-decision is ruled, and it has no inventory. It authorizes nothing.
+decisions. It does not pass the plan gate: it holds no final signature, seven
+decisions are open, and it has no inventory. It authorizes nothing.
+`docs/STRATEGY-answer-set-queries.md` introduces the subject and the terms
+with worked examples.
 **Version this was read at:** 0.24.0, as the code stood on 2026-12-06.
 **Plan code:** `ASE`, the initials of the filename slug
 `answer-set-enumeration`. Decisions are `ASE-D-<n>`.
@@ -143,9 +145,11 @@ A sketch. Every signature is written out when the plan is elevated.
    answer variables and a model, and returns the tuples for which the query is
    satisfied. Its shape is `ASE-D-1`.
 2. **The candidates.** Each answer variable is bound to a sort by
-   `QueryBinder`. The candidates are that sort's domain in the model, in the
-   domain's order. For n answer variables the candidates are the tuples of the
-   product of the n domains.
+   `QueryBinder`. The query is refused unless each answer variable occurs in an
+   atom of the range that is not negated (`ASE-D-6`). The candidates of a
+   variable are the elements of its sort's domain for which such an atom
+   holds, in the domain's order. For n answer variables the candidates are
+   tuples of the product of the n candidate lists.
 3. **An answer variable whose sort has no domain.** `QueryBinder.bindAnswerVars`
    gives an answer variable the sort its use implies, and does not require a
    domain type. A value type has no domain to go through (ADR-014: value types
@@ -171,22 +175,80 @@ the product of n domain sizes, and four domains of 1 000 elements each give
 10^12 tuples. `docs/PLAN-predicate-satisfying-set.md` lowers the cost of one
 evaluation's range extraction and leaves the number of tuples as it is.
 
-Three things are not worked out:
-
-- whether an answer set can be computed without one evaluation per tuple, for
-  example by taking the candidates of a variable in the range from the range's
-  own extension;
-- a bound on the number of candidate tuples, which a product of domains needs
-  before a caller's text may ask for it;
-- under sampled evaluation, how many of the returned tuples are answers by
-  chance when many tuples are tested, each at the same confidence.
-
 So the general case is defined and computable. What is open is its cost and
 its bounds.
 
+### 3.2 Where candidates may be taken from
+
+The examples use seven elements of one sort `Node`. `P1` holds the leaves `a`,
+`b`, `c`. `P2` holds the leaves `d`, `e`. `high_loss` is true for `a`, `b`,
+`d`. The extension of a predicate is the set of argument tuples it is true for.
+
+**An atom in the range that is not negated gives the candidates.**
+
+```
+Q[>=]^{2/3} x (leaf_descendant_of(x, y), high_loss(x))(y)
+```
+
+The extension of `leaf_descendant_of` names `P1` and `P2` as `y`. A leaf has an
+empty range. Definition 2 requires a non-empty range ("Let S ⊆ ADom(D) with
+S ≠ ∅"), so a leaf is never an answer and leaving it out loses nothing. The
+answer set is `{P1}`.
+
+**An atom in the scope gives candidates only when a proportion of zero fails
+the quantifier.**
+
+```
+Q[<=]^{1/3} x (leaf(x), leaf_descendant_of(x, y))(y)
+```
+
+The range is the five leaves for every `y`. A leaf holds 0 of 5, and zero is at
+most one third. The answer set is the five leaves, which the extension of the
+scope atom never names as `y`. With `Q[>=]^{1/2}` in its place a leaf fails,
+and leaving the leaves out loses nothing.
+
+**A negated atom gives no candidates.**
+
+```
+Q[>=]^{1/2} x (leaf(x) /\ ~leaf_descendant_of(x, y), high_loss(x))(y)
+```
+
+For `y = a` the range is all five leaves and 3 of 5 pass. Every leaf is an
+answer, and no fact of `leaf_descendant_of` names a leaf as `y`.
+
+`ASE-D-6` makes the first case hold for every answer variable of an answer-set
+query. The second case is then an optional saving and not a need.
+
+### 3.3 The listing call
+
+`docs/PLAN-predicate-satisfying-set.md` adds
+`RuntimeDispatcher.satisfyingCarriers(name, before, after)`, which returns
+every value for one open place of a predicate. With it the candidates of `y`
+in
+
+```
+Q[>=]^{2/3} x (leaf_descendant_of(x, y) /\ portfolio(y), high_loss(x))(y)
+```
+
+are one call, `satisfyingCarriers(portfolio, Nil, Nil)`, which returns `P1`
+and `P2`. The range for `y = P1` is one more call,
+`satisfyingCarriers(leaf_descendant_of, Nil, List(P1))`.
+
+This plan is correct without that call: the candidates are then found by one
+`evalPredicate` per element of the domain. Its cost depends on the call.
+
+### 3.4 What is not worked out
+
+- the exact form of `ASE-D-6`'s rule for "or", and how candidates are obtained
+  when the only range atom of an answer variable also holds the quantified
+  variable (`ASE-D-7`);
+- a limit on the number of candidate tuples (`ASE-D-8`);
+- under sampled evaluation, how many of the returned tuples are answers by
+  chance when many tuples are tested, each at the same confidence (`ASE-D-9`).
+
 ## 4. Open decisions
 
-None is ruled.
+`ASE-D-6` is ruled. The other seven are open.
 
 ### ASE-D-1 — the entry point and its arity — OPEN
 
@@ -198,12 +260,12 @@ scope or out of scope, and never as not possible.
   query, returning the satisfying values of that variable. It is what
   register's plan asks for. Arity 2 and above are then out of scope of this
   plan by choice: the method of §3.1 covers them, and the three open points of
-  §3.1 are left for the plan that builds them. A query of arity 2 or more
+  §3.4 are left for the plan that builds them. A query of arity 2 or more
   keeps today's test for one tuple through `evaluateTyped`.
 - **B) Any number.** The method returns tuples. The candidates are the product
   of the variables' domains, so the cost multiplies per variable. A query holds
   at most four answer variables (§2.2), so the product spans at most four
-  domains. The three open points of §3.1 are then settled in this plan.
+  domains. The three open points of §3.4 are then settled in this plan.
 
 ### ASE-D-2 — what each answer carries — OPEN
 
@@ -226,6 +288,66 @@ scope or out of scope, and never as not possible.
 The first draft's `ASE-D-5` asked whether `answerTuple` keeps a `Map.empty`
 default. The argument has no default in 0.24.0 (§2.3), so the question is
 closed, and the label is not reused.
+
+### ASE-D-6 — an answer variable occurs in the range — RULED
+
+The entry point that returns an answer set refuses a query when an answer
+variable occurs in no atom of the range that is not negated. The refusal names
+the variable. `evaluateTyped`, the test for one tuple, is not changed.
+
+A query whose answer variable occurs in the scope alone is accepted by the
+paper's Definition 1, and its candidates are the whole domain of the
+variable's sort. With one sort for all nodes, "which portfolios" then returns
+leaves (§3.2, second example). Under this ruling the formula states the kind
+of each answer variable, as in `portfolio(y)`, and the candidates follow from
+the facts and not from the size of the domain.
+
+The refusal is a typed refusal in `vql.error`. Its case is written out when
+the plan is elevated.
+
+### ASE-D-7 — the exact rule, and candidates from a shared atom — OPEN
+
+Two questions that `ASE-D-6` leaves.
+
+How "or" counts. In `leaf(y) \/ portfolio(y)` each side names `y`. In
+`leaf(x) \/ portfolio(y)` one side does not, and for that side every element
+is a candidate.
+
+- **A) An "or" counts when every side holds such an atom.**
+- **B) An "or" never counts,** and the variable needs an atom outside it.
+
+How candidates are obtained when the only range atom of `y` also holds `x`, as
+in `leaf_descendant_of(x, y)`. `satisfyingCarriers` answers one open place,
+and this atom has two.
+
+- **A) Go through the domain of `y` and keep the elements whose range is not
+  empty.** No new call. The cost follows the domain.
+- **B) Refuse,** and require an atom in which `y` is the only open place.
+- **C) A second dispatcher call that lists pairs.** A change to
+  `docs/PLAN-predicate-satisfying-set.md`'s surface.
+
+### ASE-D-8 — a limit on the number of candidates — OPEN
+
+A caller's text decides how many tuples are evaluated. Under `ASE-D-6` the
+candidates of one variable are at most its sort's domain, and for n variables
+the tuples are at most the product.
+
+- **A) A limit the caller passes,** and a refusal when the candidates exceed
+  it.
+- **B) A constant of the library,** as `ParsedQuery.MaxAnswerVariables` is.
+- **C) No limit.**
+
+### ASE-D-9 — answers by chance under sampling — OPEN
+
+It arises only if `ASE-D-4` is ruled A. A sampled test of one tuple gives the
+wrong verdict with a small probability. With 1 000 candidates at a probability
+of 5% each, up to about 50 verdicts are expected to be wrong.
+
+- **A) State it in the documents and return the answers as they are.**
+- **B) Tighten each test,** so that the probability of any wrong verdict among
+  all candidates stays at the confidence the caller asked for. Dividing the
+  allowed error by the number of candidates achieves that, and raises the
+  sample size of every test.
 
 ## 5. What register must do
 
