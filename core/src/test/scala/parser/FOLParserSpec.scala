@@ -5,7 +5,7 @@ import logic.{FOL, Formula}
 import logic.Formula.*
 import logic.Term.*
 import munit.FunSuite
-import parser.NestingFailure.{ParenthesesTooDeep, TooManyOperators}
+import parser.NestingFailure.{ParenthesesTooDeep, TooManyCommas, TooManyOperators}
 
 class FOLParserSpec extends FunSuite:
 
@@ -339,6 +339,22 @@ class FOLParserSpec extends FunSuite:
       FOLParser.parse(List.fill(3000)("p(x)").mkString("\\/")),
       Left(ParseError.Nesting(TooManyOperators(256), SourcePosition.Unknown)),
     )
+  }
+
+  test("an atom of 43 arguments parses, and one of 44 is refused before parsing") {
+    def atom(arguments: Int): String = "p(" + List.fill(arguments)("x").mkString(",") + ")"
+    assert(FOLParser.parse(atom(43)).isRight)
+    assertEquals(
+      FOLParser.parse(atom(44)),
+      Left(ParseError.Nesting(TooManyCommas(42), SourcePosition.Unknown)),
+    )
+  }
+
+  test("keepFirst cuts a list and counts the rest, and andMore names the count when it is above zero") {
+    assertEquals(ParseError.keepFirst(List(1, 2, 3), 2), (List(1, 2), 1))
+    assertEquals(ParseError.keepFirst(List(1, 2), 2), (List(1, 2), 0))
+    assertEquals(ParseError.andMore("a", 0), "a")
+    assertEquals(ParseError.andMore("a", 3), "a and 3 more")
   }
 
   test("ParseError.Nesting's message is its failure's message") {

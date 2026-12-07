@@ -93,4 +93,13 @@ class NestingBoundStackSpec extends FunSuite:
     assertEquals(thrown, None)
   }
 
+  test("an atom at the comma limit parses on 1 MiB") {
+    val source = "p(" + List.fill(NestingBound.MaxCommas + 1)("x").mkString(",") + ")"
+    val thrown = thrownOnSmallStack {
+      FOLParser.parse(source).fold(e => throw new AssertionError(e.message), identity)
+      ()
+    }
+    assertEquals(thrown, None)
+  }
+
 end NestingBoundStackSpec

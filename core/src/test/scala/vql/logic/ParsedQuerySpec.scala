@@ -153,7 +153,7 @@ class ParsedQuerySpec extends FunSuite:
     assertEquals(
       error.error,
       QueryError.ValidationError(
-        ValidationProblem.QuantifiedVariableNotInRange(VariableText.of("x"), Set(VariableText.of("y"))),
+        ValidationProblem.QuantifiedVariableNotInRange(VariableText.of("x"), List(VariableText.of("y")), 0),
         SourcePosition.Unknown,
       ),
     )
@@ -173,10 +173,52 @@ class ParsedQuerySpec extends FunSuite:
     assertEquals(
       error.error,
       QueryError.ValidationError(
-        ValidationProblem.RangeVariablesNotAnswered(Set(VariableText.of("y")), Nil),
+        ValidationProblem.RangeVariablesNotAnswered(List(VariableText.of("y")), 0, Nil),
         SourcePosition.Unknown,
       ),
     )
+  }
+
+  /** `p(v)` for each name, joined by `\/`. */
+  private def disjunctionOver(names: List[String]): Formula[FOL] =
+    names.map(name => Atom(FOL("p", List(mkVar(name))))).reduce(Or(_, _))
+
+  private def problemOf(body: => ParsedQuery): (ValidationProblem, String) =
+    intercept[QueryException](body).error match
+      case QueryError.ValidationError(problem, SourcePosition.Unknown) => (problem, problem.message)
+      case other                                                       => fail(s"expected a ValidationError, got $other")
+
+  test("an unanswered-range refusal lists eight names in name order and counts the rest") {
+    // written in reverse, so the kept names show the sort
+    val names           = List("i", "h", "g", "f", "e", "d", "c", "b", "a")
+    val (problem, text) = problemOf(mk(mkAbout(1, 2), VariableText.of("x"), disjunctionOver("x" :: names), True, Nil))
+    assertEquals(
+      problem,
+      ValidationProblem.RangeVariablesNotAnswered(List("a", "b", "c", "d", "e", "f", "g", "h").map(VariableText.of), 1, Nil),
+    )
+    assertEquals(text, "Range variables a,b,c,d,e,f,g,h and 1 more must be subset of answer variables ")
+  }
+
+  test("a quantified-variable refusal lists eight range names and counts the rest") {
+    val names        = List("j", "i", "h", "g", "f", "e", "d", "c", "b", "a")
+    val (problem, _) = problemOf(mk(mkAbout(1, 2), VariableText.of("x"), disjunctionOver(names), True, Nil))
+    assertEquals(
+      problem,
+      ValidationProblem.QuantifiedVariableNotInRange(
+        VariableText.of("x"),
+        List("a", "b", "c", "d", "e", "f", "g", "h").map(VariableText.of),
+        2,
+      ),
+    )
+  }
+
+  test("mk accepts four answer variables and refuses a fifth") {
+    def answers(count: Int): List[VariableText] = List("a", "b", "c", "d", "e").take(count).map(VariableText.of)
+    def query(count: Int): ParsedQuery          =
+      mk(mkAbout(1, 2), VariableText.of("x"), Atom(FOL("country", List(mkVar("x")))), True, answers(count))
+    assertEquals(query(ParsedQuery.MaxAnswerVariables).answerVars, answers(4))
+    assertEquals(problemOf(query(5))._1, ValidationProblem.TooManyAnswerVariables(4))
+    assertEquals(ValidationProblem.TooManyAnswerVariables(4).message, "A query holds at most 4 answer variables")
   }
 
   test("mk accepts valid binary range with answer var") {

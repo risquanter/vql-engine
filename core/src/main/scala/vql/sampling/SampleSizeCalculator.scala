@@ -48,7 +48,8 @@ object SampleSizeCalculator:
     val epsilon = params.epsilon
     val n0      = (z * z) / (4.0 * epsilon * epsilon)
     val size    = populationSize.toDouble
-    val n       = n0 * size / (n0 + size - 1.0)
+    // n₀ × N / (n₀ + N − 1) with both sides divided by n₀, so an infinite n₀ gives N.
+    val n       = size / (1.0 + (size - 1.0) / n0)
 
     max(1, min(ceil(n).toInt, populationSize))
 

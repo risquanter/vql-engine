@@ -593,10 +593,15 @@ from `v0.18.0` to `v0.19.0`.
 
 ## T-015 — An argument list is outside the nesting bound and overflows a native-image stack
 
-**Status:** OPEN.
+**Status:** RESOLVED in 0.24.0. `NestingBound.check` counts every
+`Token.Comma` and refuses a text with more than `NestingBound.MaxCommas`,
+which is 42, as `NestingFailure.TooManyCommas(42)` (ADR-024 §3, §4). An
+argument list then holds at most 43 arguments. The user chose 42 as the comma
+count of the largest realistic list, named in "Scope" below. `parseList` is
+unchanged. What follows is the item as it stood.
 
-`NestingBound.check` counts parentheses, operator tokens and quantified
-variables. It does not count `Token.Comma`. `parseList` in
+`NestingBound.check` counted parentheses, operator tokens and quantified
+variables. It did not count `Token.Comma`. `parseList` in
 `parser/Combinators.scala` composes one closure per argument and then calls
 through all of them, so its stack depth is the argument count.
 

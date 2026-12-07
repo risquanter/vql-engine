@@ -95,7 +95,7 @@ name the same limits, sentences or values as an existing one is that `enum`,
 not a new family. A new function whose rule is an existing function's rule
 applied to another type generalises the existing function.
 
-**Worked example.** T-015 asks for a refusal when an argument list is too long.
+**Worked example.** A refusal is wanted for an argument list that is too long.
 The search for the failure family:
 
 ```bash
@@ -103,16 +103,16 @@ grep -rn "enum .*\(Error\|Failure\|Refusal\|Problem\)" core/src/main/scala
 ```
 
 returns, among others, `core/src/main/scala/parser/NestingBound.scala` line 8,
-`enum NestingFailure:`, whose cases are `ParenthesesTooDeep(limit: Int)` and
-`TooManyOperators(limit: Int)`. The answers follow from it:
+`enum NestingFailure:`, whose cases include `ParenthesesTooDeep(limit: Int)`
+and `TooManyOperators(limit: Int)`. The answers follow from it:
 - **The family** is the foundation's failure enums.
 - **The file** is `NestingBound.scala`.
 - **The pattern** is a case per limit, holding the limit, with its sentence in
   `message`.
 
-The new refusal is therefore `case TooManyArguments(limit: Int)` in
-`NestingFailure`, not a new enum. Every consumer that already matches
-`NestingFailure` then meets it as one more case.
+The refusal is therefore `case TooManyCommas(limit: Int)` in
+`NestingFailure`, not a new enum. It is named for what the pass counts. Every
+consumer that already matches `NestingFailure` meets it as one more case.
 
 ### `if`/`else` checklist — every `if` in a file in scope
 
@@ -236,9 +236,10 @@ the formula. The library must:
      (ADR-024 §5). **MUST-FIX** if it is not.
    - **A grammar construct that adds a tree level without an operator token**
      extends `NestingBound`'s count (ADR-024 §5). **MUST-FIX.**
-   - **Argument lists are not yet bounded.** `NestingBound` does not count
-     commas, and a long argument list overflows `parseList` on register's
-     native image. This is T-015 in `docs/TODOS.md`, an accepted open risk.
+   - **A grammar construct that reads a list without a comma between its
+     items** extends `NestingBound`'s comma count. `parseList` uses one frame
+     per argument, and the count of `Token.Comma` is what bounds it (ADR-024
+     §3). **MUST-FIX.**
 2. **Catch only the parsers' own failures.** The boundaries catch
    `LexerError`, `ParseFailure`, `SyntaxError` and, in `VagueQueryParser`,
    `QueryException` (ADR-022 §5). A catch of `Exception` or `Throwable` at a

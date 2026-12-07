@@ -1,6 +1,6 @@
 package logic
 
-import lexer.{LiteralText, SymbolText, VariableText}
+import lexer.{LiteralText, SymbolText, TokenText, VariableText}
 import util.StringUtil
 
 /**
@@ -49,19 +49,25 @@ object Term:
     Fn(name, args)
 
   /**
-   * A constant. Throws `IllegalArgumentException` for text outside the literal alphabet. It has no
-   * OCaml origin.
+   * A constant. Throws `IllegalArgumentException` for text outside the literal alphabet, or longer
+   * than the `TokenText.MaxLength` characters a quoted literal holds. It has no OCaml origin.
    */
   def mkConst(name: String): Term =
-    require(LiteralText.admits(name), "A constant must stay within the literal alphabet")
+    require(
+      LiteralText.admits(name) && name.length <= TokenText.MaxLength,
+      s"A constant must stay within the literal alphabet and ${TokenText.MaxLength} characters",
+    )
     Const(name)
 
   /**
-   * A numeral. Throws `IllegalArgumentException` unless `StringUtil.isNumeral(text)`. It has no
-   * OCaml origin.
+   * A numeral. Throws `IllegalArgumentException` unless `StringUtil.isNumeral(text)` and the text is
+   * within the length of a word or a decimal. It has no OCaml origin.
    */
   def mkNumeral(text: String): Term =
-    require(StringUtil.isNumeral(text), "A numeral is digits, or digits.digits")
+    require(
+      StringUtil.isNumeral(text) && VariableText.admits(text),
+      "A numeral is digits, or digits.digits, within the length of a word or a decimal",
+    )
     Numeral(text)
 
   /**

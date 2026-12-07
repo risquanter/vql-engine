@@ -67,3 +67,5 @@ Only the user writes this file, through `.claude/bin/approve-inventory`.
 - core/src/main/scala/vql/sampling/Sampler.scala
 - core/src/main/scala/vql/sampling/HDRSampler.scala
 - core/src/main/scala/vql/result/EvaluationOutput.scala
+- core/src/main/scala/parser/NestingBound.scala
+- core/src/main/scala/vql/error/QueryError.scala

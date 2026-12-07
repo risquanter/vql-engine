@@ -3,7 +3,7 @@ package vql.parser
 import lexer.{Found, GrammarSymbol, LexFailure, SymbolText, TokenKind, VariableText, WordText}
 import logic.{FOL, FOLUtil, Formula, Term}
 import parser.{ParseError, SourcePosition, SyntaxFailure}
-import parser.NestingFailure.TooManyOperators
+import parser.NestingFailure.{TooManyCommas, TooManyOperators}
 import vql.error.{ParseContext, ParseRefusal, QueryError, QuantifierPart, TypeCheckError}
 import vql.logic.ParsedQuery
 import vql.quantifier.Quantifier
@@ -685,6 +685,23 @@ class VagueQueryParserSpec extends munit.FunSuite:
     def query(negations: Int): String = "Q[>=]^{1/2} x (p(x), " + "~ " * negations + "q(x))"
     parseOk(query(253))
     assertEquals(refusalOf(query(254)), (ParseRefusal.Nesting(TooManyOperators(256)), SourcePosition.Unknown))
+  }
+
+  test("the comma between range and scope counts toward the comma limit") {
+    // one comma after the range, then one less than the scope atom's arguments
+    def query(arguments: Int): String = "Q[>=]^{1/2} x (p(x), q(" + List.fill(arguments)("x").mkString(",") + "))"
+    parseOk(query(42))
+    assertEquals(refusalOf(query(43)), (ParseRefusal.Nesting(TooManyCommas(42)), SourcePosition.Unknown))
+  }
+
+  test("four answer variables parse, and a fifth is refused") {
+    assertEquals(parseOk("Q[~]^{1/2} x (p(x), q(x))(a, b, c, d)").answerVars.length, 4)
+    assertEquals(
+      parse("Q[~]^{1/2} x (p(x), q(x))(a, b, c, d, e)"),
+      Left(
+        QueryError.ValidationError(QueryError.ValidationProblem.TooManyAnswerVariables(4), SourcePosition.Unknown)
+      ),
+    )
   }
 
 end VagueQueryParserSpec

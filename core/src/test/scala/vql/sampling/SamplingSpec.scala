@@ -63,6 +63,10 @@ class SamplingSpec extends FunSuite:
     intercept[IllegalArgumentException] {
       SamplingParams(alpha = 1.0)
     }
+    // 1 − α/2 rounds to 1 here, so no critical value exists.
+    intercept[IllegalArgumentException] {
+      SamplingParams(alpha = 1e-17)
+    }
   }
 
   test("z-score for common confidence levels") {
@@ -113,6 +117,10 @@ class SamplingSpec extends FunSuite:
   test("sample size follows the exact formula for a draw without repeats") {
     // n₀ = 1.96² / (4 × 0.1²) = 96.04, and 96.04 × 100 / (96.04 + 99) = 49.24…
     assertEquals(SampleSizeCalculator.calculateSampleSize(100, SamplingParams(epsilon = 0.1, alpha = 0.05)), 50)
+  }
+
+  test("an epsilon whose square underflows asks for the whole population") {
+    assertEquals(SampleSizeCalculator.calculateSampleSize(1000, SamplingParams(epsilon = 1e-200, alpha = 0.05)), 1000)
   }
 
   test("exact evaluation covers the whole population at any size") {

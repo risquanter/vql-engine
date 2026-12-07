@@ -3,6 +3,8 @@
 **Status:** Written 2026-11-26, rewritten the same day on the user's ruling for
 literal kinds. `PRT-D-1` is ruled (§5). §11, added 2026-12-04, holds the fixes
 that the reviews of this release brought: `PRT-D-2` to `PRT-D-6` are ruled.
+§12, added 2026-12-05, bounds commas, answer variables and the names a
+validation refusal holds: `PRT-D-7` and `PRT-D-8` are ruled.
 **Version this was read at:** 0.23.0.
 **Target version:** 0.24.0. `Term` gains a case, `TypeCatalog.literalValidators`
 changes type, `TypeCheckError` gains a case, and a number written between
@@ -1776,4 +1778,332 @@ repository `register`.
    `vql-adr-constraints` prints nothing.
 2. **The code.** §11.3, then §11.4, then §11.2, then §11.5, each with its tests. Then the
    documents of §11.8 and the commands of §11.7.
+3. **Release.** As §10 states. The version stays 0.24.0.
+
+---
+
+## 12. Continuation: commas, answer variables and the names a refusal holds
+
+This section closes T-015 of `docs/TODOS.md`. T-015 records that an argument
+list is outside the nesting bound: `parseList` in
+`core/src/main/scala/parser/Combinators.scala` uses one stack frame per
+argument, and a list of 1 792 arguments overflows the stack of register's
+native image.
+
+Three limits are added. Each is a number chosen by the user, and each refusal
+holds that number and no text of the caller.
+
+| Limit | Value | Where it is checked | Refusal |
+|---|---|---|---|
+| Commas in one text | 42 | `NestingBound.check`, before parsing | `NestingFailure.TooManyCommas(42)` |
+| Answer variables of one query | 4 | `ParsedQuery.mk` | `ValidationProblem.TooManyAnswerVariables(4)` |
+| Names one validation refusal lists | 8 | `ParsedQuery.mk` | the two existing cases, reshaped |
+
+`parseList` is not changed. A text within the comma limit holds an argument
+list of at most 43 arguments, and 1 536 arguments were measured to parse on
+the native image.
+
+### 12.1 `PRT-D-7`, ruled 2026-12-05: at most 42 commas and 4 answer variables
+
+The user ruled: "ok then 4 answer variables and 42 commas". The number 42 is
+the comma count of register's largest targeting predicate, which T-015 states
+as "42 nodes by identifier, which is 42 commas and 41 operators". It replaces
+T-015's earlier figure of 1 022.
+
+**The comma limit.** `core/src/main/scala/parser/NestingBound.scala`:
+
+```scala
+enum NestingFailure:
+  /** Parentheses nest deeper than `limit`. */
+  case ParenthesesTooDeep(limit: Int)
+
+  /** More than `limit` operator tokens and quantified variables. Each can add one level to the parsed tree. */
+  case TooManyOperators(limit: Int)
+
+  /** More than `limit` commas. An argument list holds one argument more than its commas. */
+  case TooManyCommas(limit: Int)
+
+  def message: String = this match
+    case ParenthesesTooDeep(limit) => s"Parentheses nest deeper than $limit"
+    case TooManyOperators(limit)   => s"The formula holds more than $limit operators and quantified variables"
+    case TooManyCommas(limit)      => s"The text holds more than $limit commas"
+
+object NestingBound:
+  val MaxCommas: Int = 42
+
+  def check(tokens: List[Token]): Either[NestingFailure, Unit]   // signature unchanged
+
+  private def step(
+    token: Token,
+    depth: Int,
+    operators: Int,
+    commas: Int,
+    inVariableList: Boolean,
+  ): (Int, Int, Int, Boolean)
+```
+
+- `step` gains the arm `case (Token.Comma, _) => (depth, operators, commas + 1, false)`.
+- `check` tests the three counts in this order: depth, operators, commas.
+- Every `Token.Comma` counts, wherever it stands. In a vague query that
+  includes the comma between range and scope and the commas between answer
+  variables. So a query whose range and scope hold 42 commas between them is
+  refused, and one that holds 41 is accepted when it has no second answer
+  variable.
+- Both `Either` boundaries already call `check`, so `FOLParser.parse` returns
+  `ParseError.Nesting(TooManyCommas(42), SourcePosition.Unknown)` and
+  `VagueQueryParser.parse` returns `ParseRefusal.Nesting(TooManyCommas(42))`.
+  Neither boundary is edited.
+- **Family.** `TooManyCommas` joins `NestingFailure`, the foundation's enum of
+  nesting refusals, in the file above. An existing member is
+  `case TooManyOperators(limit: Int)`. No existing case states a comma or
+  argument limit. `vql-code-quality-review` sketches this case under the name
+  `TooManyArguments`. The pass counts commas, and 42 commas admit 43
+  arguments, so the case is named for what is counted.
+- **Primitives.** Each `Int` is a limit or a count, as in the existing cases.
+
+**The answer-variable limit.**
+`core/src/main/scala/vql/error/QueryError.scala`, in `ValidationProblem`:
+
+```scala
+/** More than `limit` answer variables. */
+case TooManyAnswerVariables(limit: Int)
+```
+
+with `field` "answer_variables" and the message
+`s"A query holds at most $limit answer variables"`.
+`core/src/main/scala/vql/logic/ParsedQuery.scala`, in the companion:
+
+```scala
+/** The most answer variables a query holds. Chosen by this library's user ruling: a realistic query has none to three. */
+val MaxAnswerVariables: Int = 4
+```
+
+- `ParsedQuery.mk` tests the count first, before the two range rules, and
+  throws `QueryException(ValidationError(TooManyAnswerVariables(4), SourcePosition.Unknown))`.
+  `VagueQueryParser.parse` converts it to a `Left`, as it converts the range
+  rules.
+- **A difference from the echo of 2026-12-05.** The echo placed the case in
+  `ParseRefusal` and the test in `VagueQueryParser.parseVariableList`.
+  `ParsedQuery.mk` is the one function both the parser and a caller building a
+  query by hand go through, so the test there covers both. It also makes the
+  `answerVariables` field of §12.2 hold at most four names in every refusal
+  `mk` throws. `VagueQueryParser.scala` is then not edited.
+- **Family.** `TooManyAnswerVariables` joins `ValidationProblem`, the enum of
+  what `ParsedQuery.mk` and the answer tuple are refused for. An existing
+  member is `case MissingAnswerValue(variable: VariableText)`. No existing
+  case states this limit.
+
+### 12.2 `PRT-D-8`, ruled 2026-12-05: a validation refusal lists at most 8 names
+
+The user ruled "Decision 1: option B". ADR-022 §1 states: "A refusal's size
+does not grow with the input." Two cases of `ValidationProblem` hold every
+free variable of the range. The operator limit of 256 admits a range of 257
+one-argument atoms, so one refusal can hold 257 names of 64 characters each.
+
+`core/src/main/scala/vql/error/QueryError.scala`:
+
+```scala
+enum ValidationProblem:
+  /**
+   * `rangeVariables` holds at most `ValidationProblem.NamesKept` of the range's free variables, in
+   * name order, and `omitted` counts those cut.
+   */
+  case QuantifiedVariableNotInRange(variable: VariableText, rangeVariables: List[VariableText], omitted: Int)
+
+  /**
+   * `rangeVariables` holds at most `ValidationProblem.NamesKept` of the range's free variables
+   * other than the quantified one, in name order, and `omitted` counts those cut.
+   */
+  case RangeVariablesNotAnswered(rangeVariables: List[VariableText], omitted: Int, answerVariables: List[VariableText])
+
+object ValidationProblem:
+  /** The names a validation refusal lists. Chosen by this library: as many as a trailing-tokens refusal shows tokens. */
+  val NamesKept: Int = 8
+
+  /**
+   * `names` in name order, cut to [[NamesKept]], with the count of the names cut.
+   * {{{
+   * keepNames(Set("c", "a", "b").map(VariableText.of)) == (List("a", "b", "c").map(VariableText.of), 0)
+   * }}}
+   */
+  def keepNames(names: Set[VariableText]): (List[VariableText], Int)
+```
+
+- The message of `RangeVariablesNotAnswered` reads
+  `Range variables a,b and 3 more must be subset of answer variables y`. With
+  nothing cut it is the sentence it is today.
+- The message of `QuantifiedVariableNotInRange` is unchanged.
+- `ParsedQuery.mk` builds both cases through `keepNames`.
+
+**The shared cut.** The family search found one existing function with the
+same rule: `ParseError.keepTrailing` cuts a list of token kinds to a fixed
+length and counts the rest, and `ParseError.trailingLabels` appends
+"and n more". Both are generalised in place, in
+`core/src/main/scala/parser/ParseError.scala`, and `keepNames` calls them:
+
+```scala
+/**
+ * The first `kept` of `items`, with the count of the items cut.
+ * {{{
+ * keepFirst(List(1, 2, 3), 2) == (List(1, 2), 1)
+ * }}}
+ */
+def keepFirst[A](items: List[A], kept: Int): (List[A], Int)
+
+/** `shown`, then ` and <omitted> more` when `omitted` is above zero. */
+def andMore(shown: String, omitted: Int): String
+
+def keepTrailing(rest: List[TokenKind]): (List[TokenKind], Int)                       // unchanged; calls keepFirst
+def trailingLabels(first: TokenKind, rest: List[TokenKind], omitted: Int): String     // unchanged; calls andMore
+```
+
+- **Family.** The two reshaped cases stay in `ValidationProblem`. `keepFirst`
+  and `andMore` join `object ParseError`, beside `keepTrailing`. `vql.error`
+  already imports `parser.ParseError`, in `ParseRefusal.scala`.
+- **Primitives.** `shown` is a sentence fragment this library composes from
+  bounded texts, so no opaque type applies. `kept` and `omitted` are counts.
+- The number 8 equals the tokens a trailing-tokens refusal shows: the first
+  and `TrailingKept`, which is 7, more.
+
+### 12.3 ADR alignment for §12
+
+| Record | Relevant | Verdict | Basis |
+|---|---|---|---|
+| ADR-001 | no | — | `ParsedQuery`'s fields and the binder are unchanged. |
+| ADR-002 | yes | compliant | The check returns a value inside the two boundaries. `mk` throws behind `VagueQueryParser.parse`, whose `QueryException` arm converts it. No combinator returns an `Either`. |
+| ADR-003 | no | — | No sampling code changes. |
+| ADR-004 | yes | compliant | `NestingBound.scala` and `ParseError.scala` import nothing from `vql.*`. `vql.error` imports the foundation, as it does today. |
+| ADR-006 | yes | compliant | Each new case joins a pure-data `enum` with a derived `message`. |
+| ADR-007 | yes | compliant | `NestingBound.scala` and `ParseError.scala` are in the record's list of files that are not ports. `parseList` and every combinator are unchanged, so C1, C4 and C6 hold. |
+| ADR-012 | yes | compliant | A text past a limit is a `Left` from a boundary. No `require` is added. |
+| ADR-014 | no | — | No quantifiability check changes. |
+| ADR-015 | no | — | No value boundary changes. |
+| ADR-017 | yes | amended | §4 lists what `ParsedQuery.mk` enforces. It gains the answer-variable limit, stated as a rule on the query and not on the range. |
+| ADR-018 | no | — | `FragmentCheck` reads a parsed tree. |
+| ADR-020 | no | — | The binder is not edited. |
+| ADR-022 | yes | amended | §1's paragraph on a refusal's size names the two validation cases and the number 8 beside the trailing-tokens cases. The new cases hold a limit and no caller text. |
+| ADR-023 | yes | compliant | No error type moves, and `vql.error` gains no import of `vql.typed`. |
+| ADR-024 | yes | amended | §3 states two counts, and the pass now keeps three. §4 lists the limits. The record gains the comma count and its limit. §5 already rules that the count is extended. |
+| ADR-025 | no | — | No evaluation order changes. |
+| ADR-026 | no | — | No literal kind changes. A quoted literal's alphabet holds no comma, so a literal adds none. |
+| ADR-016 | — | Proposed | Not validated against. |
+
+No verdict is a deviation.
+
+**What this continuation writes into the corpus.**
+
+- **ADR-024:** §3 is headed for three counts and gains the comma count: an
+  argument list costs `parseList` one frame per argument, and a list holds one
+  argument more than its commas. §4 gains
+  `val MaxCommas: Int = 42 // smallest measured: 1 792 arguments, register's native image`
+  and states that this limit is the user's figure for the largest realistic
+  list, which lies under half the measurement. The implementation table's row
+  for `parser/NestingBound.scala` reads "the three limits".
+- **ADR-022:** §1's paragraph on size names
+  `QuantifiedVariableNotInRange`, `RangeVariablesNotAnswered` and
+  `ValidationProblem.NamesKept`.
+- **ADR-017:** §4, under "Rule enforcement", states that `ParsedQuery.mk`
+  also refuses more than `ParsedQuery.MaxAnswerVariables` answer variables.
+- **`vql-code-quality-review`:** the worked example names the case
+  `TooManyCommas`, and the line "Argument lists are not yet bounded" states
+  the comma count as a rule a change must keep.
+- **Layer 4.** The row "ADR-022 §2, §3 → register ADR-035 §5" applies:
+  register's section on what a refusal carries gains the two reshaped cases
+  and the two new ones. No new field holds caller text other than a
+  `VariableText`.
+
+### 12.4 Open decisions
+
+None. `PRT-D-7` and `PRT-D-8` are ruled.
+
+### 12.5 Verification
+
+Tests to add or change:
+
+- `NestingBoundSpec`: a token list with 42 commas is `Right(())`, and one with
+  43 is `Left(TooManyCommas(42))`. A comma outside parentheses counts as one
+  inside does. `TooManyCommas(42).message` is pinned.
+- `FOLParserSpec`: `p(x,x,…)` with 43 arguments parses. With 44 arguments it
+  gives `ParseError.Nesting(TooManyCommas(42), SourcePosition.Unknown)`.
+- `VagueQueryParserSpec`: a query whose range, scope and answer list hold 43
+  commas together gives `ParseRefusal.Nesting(TooManyCommas(42))` with
+  `SourcePosition.Unknown`.
+- `NestingBoundStackSpec`: a 43-argument atom parses on a 1 MiB thread.
+- `ParsedQuerySpec`: `mk` with four answer variables returns the query. With
+  five it throws `ValidationError(TooManyAnswerVariables(4), SourcePosition.Unknown)`.
+- `VagueQueryParserSpec`: a query text with five answer variables gives the
+  same `ValidationError` as a `Left`.
+- `ParsedQuerySpec`: a range with nine free variables beside the quantified
+  one, none answered, gives `RangeVariablesNotAnswered` with the first eight
+  in name order, `omitted == 1` and a message that ends its list with
+  "and 1 more". A range of ten atoms that omits the quantified variable gives
+  `QuantifiedVariableNotInRange` with eight names and `omitted == 2`.
+- The two existing assertions in `ParsedQuerySpec` that build these cases
+  with a `Set` build them with the `List` in name order and `omitted` 0. They
+  assert the same refusal. No other assertion changes.
+- The spec that tests `keepTrailing`: `keepFirst(List(1, 2, 3), 2)` is
+  `(List(1, 2), 1)`, and `andMore("a", 0)` is `"a"`.
+
+No public entry is added, so no new end-to-end test through parse, bind and
+evaluate is owed. The `VagueQueryParserSpec` cases run the text through the
+public boundary.
+
+Commands:
+
+```bash
+sbt "folEngineJVM/testOnly *NestingBoundStackSpec"   # expected: passes
+sbt test                                             # expected: both platforms pass
+```
+
+### 12.6 Consumer-document impact
+
+- `README.md`, `docs/VagueQuantifiers.md` and `docs/Architecture.md`: no
+  passage states a comma count, an answer-variable count or the fields of the
+  two validation cases, so none becomes stale.
+- Scaladoc: `NestingFailure`, `NestingBound` and its `check`, `ParseError`'s
+  companion, `ValidationProblem`, and `ParsedQuery.mk`, whose list of
+  validations gains the answer-variable limit.
+- `CHANGELOG.md`, under 0.24.0. "Added": `NestingFailure.TooManyCommas` and
+  `NestingBound.MaxCommas`; `ValidationProblem.TooManyAnswerVariables` and
+  `ParsedQuery.MaxAnswerVariables`; `ParseError.keepFirst` and `andMore`;
+  `ValidationProblem.NamesKept` and `keepNames`. "Changed (breaking)": a text
+  with more than 42 commas and a query with more than 4 answer variables are
+  refused; `QuantifiedVariableNotInRange` and `RangeVariablesNotAnswered` hold
+  a `List` of at most 8 names and an `omitted` count.
+- `docs/TODOS.md`: T-015 is marked resolved, with the limit of 42 and the
+  statement that `parseList` is unchanged.
+
+**What register must do.** This is written once into entry 72 of register's
+`docs/dev/TODO.md`:
+
+- `QueryProblem.scala`'s match over `NestingFailure` gains `TooManyCommas`,
+  and `NestingProblem` gains the case it maps to;
+- `QueryProblem.scala`'s match over `ValidationProblem` gains
+  `TooManyAnswerVariables`, and the two range cases read a `List` and an
+  `omitted` count where they read a `Set`;
+- `ParseProblemSpec.scala` and `QueryProblemFromQueryErrorSpec.scala` build
+  the reshaped cases;
+- ADR-035 §5 lists the two new refusals and the reshaped fields;
+- T-015's ruling for register, the bound of 2 048 characters, is unchanged.
+
+### 12.7 File inventory for §12
+
+The gated files this continuation adds are proposed through
+`.claude/protocol/pending`: `core/src/main/scala/parser/NestingBound.scala`
+and `core/src/main/scala/vql/error/QueryError.scala`.
+`core/src/main/scala/parser/ParseError.scala` and
+`core/src/main/scala/vql/logic/ParsedQuery.scala` are already listed. The
+specs lie under `core/src/test/` and `core/.jvm/src/test/`.
+
+Outside the gated region: `CHANGELOG.md`, `docs/TODOS.md`, `docs/ADR-017.md`,
+`docs/ADR-022.md`, `docs/ADR-024.md`,
+`.claude/skills/vql-code-quality-review/SKILL.md`, and `docs/dev/TODO.md` in
+the repository `register`.
+
+### 12.8 Phases of §12
+
+1. **The corpus.** The records of §12.3 are written, and the coverage check of
+   `vql-adr-constraints` prints nothing.
+2. **The code.** §12.1, then §12.2, each with its tests. Then the documents of
+   §12.6 and the commands of §12.5.
 3. **Release.** As §10 states. The version stays 0.24.0.

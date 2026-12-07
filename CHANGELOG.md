@@ -68,13 +68,34 @@ version.
   tokens cut. The message ends with ` and <omitted> more` when tokens were cut.
   A consumer's match on either case gains one argument. With the token limit
   below, the refusal holds at most eight tokens of at most 129 characters each.
+- **A text holds at most 42 commas.** `NestingBound.check` counts every comma
+  and refuses a text past `NestingBound.MaxCommas` with the new
+  `NestingFailure.TooManyCommas(limit)`, before parsing. An argument list then
+  holds at most 43 arguments. In a vague query the comma between range and
+  scope and the commas between answer variables count. A consumer's
+  exhaustive match over `NestingFailure` meets the new case.
+- **A query holds at most 4 answer variables.** `ParsedQuery.mk` refuses more
+  than `ParsedQuery.MaxAnswerVariables` with the new
+  `ValidationProblem.TooManyAnswerVariables(limit)`. A consumer's exhaustive
+  match over `ValidationProblem` meets the new case.
+- **A validation refusal lists at most 8 names.**
+  `ValidationProblem.QuantifiedVariableNotInRange` is
+  `(variable, rangeVariables, omitted)` and `RangeVariablesNotAnswered` is
+  `(rangeVariables, omitted, answerVariables)`. `rangeVariables` is a `List`
+  in name order of at most `ValidationProblem.NamesKept` names, and `omitted`
+  counts the names cut. The message of `RangeVariablesNotAnswered` ends its
+  list with ` and <omitted> more` when names were cut.
+  `ValidationProblem.keepNames`, `ParseError.keepFirst` and
+  `ParseError.andMore` are the functions that cut and word it.
 - **A word or a quoted literal holds at most 64 characters.**
   `TokenText.MaxLength` is 64, and `TokenText.MaxDecimalLength` is 129 for a
   decimal joined from two words. Both parsers refuse a longer token with the
   new `LexFailure.TokenTooLong(limit)`, at the offset of the token's first
   character. `WordText`, `DecimalText`, `LiteralText`, `VariableText.of` and
-  `SymbolText.of` throw `IllegalArgumentException` for a longer text. A
-  consumer's exhaustive match over `LexFailure` meets the new case.
+  `SymbolText.of` throw `IllegalArgumentException` for a longer text.
+  `Term.mkConst` refuses more than 64 characters, and `Term.mkNumeral` refuses
+  more than a word's or a decimal's length. A consumer's exhaustive match over
+  `LexFailure` meets the new case.
 - **Exact evaluation is stated, and `SamplingParams.exact` is removed.**
   `EvaluationMode` is `Exact` or `Sampled(params)`. Under `Exact` every range
   element is evaluated whatever the size of the range. `SamplingParams.exact`
@@ -163,6 +184,10 @@ version.
 - `ProportionEstimator.significantDifference` uses the critical value of the
   level it is given. It used the value of 0.05 for every level other than
   0.01. `NormalApprox.twoTailedCritical` computes the value.
+- `SampleSizeCalculator.calculateSampleSize` returns the population size for an
+  epsilon whose square underflows to 0. It returned 1.
+- `SamplingParams` refuses an alpha so small that `1 − α/2` rounds to 1. Such a
+  value constructed, and evaluation then threw.
 
 ## 0.23.0
 

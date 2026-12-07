@@ -59,12 +59,24 @@ object ParseError:
    * }}}
    */
   def keepTrailing(rest: List[TokenKind]): (List[TokenKind], Int) =
-    val (kept, cut) = rest.splitAt(TrailingKept)
-    (kept, cut.size)
+    keepFirst(rest, TrailingKept)
+
+  /**
+   * The first `kept` of `items`, with the count of the items cut.
+   * {{{
+   * keepFirst(List(1, 2, 3), 2) == (List(1, 2), 1)
+   * }}}
+   */
+  def keepFirst[A](items: List[A], kept: Int): (List[A], Int) =
+    val (first, cut) = items.splitAt(kept)
+    (first, cut.size)
 
   /** The labels of `first` and `rest` joined by spaces, then ` and <omitted> more` when tokens were cut. */
   def trailingLabels(first: TokenKind, rest: List[TokenKind], omitted: Int): String =
-    val labels = (first :: rest).map(_.label).mkString(" ")
-    if omitted > 0 then s"$labels and $omitted more" else labels
+    andMore((first :: rest).map(_.label).mkString(" "), omitted)
+
+  /** `shown`, then ` and <omitted> more` when `omitted` is above zero. */
+  def andMore(shown: String, omitted: Int): String =
+    if omitted > 0 then s"$shown and $omitted more" else shown
 
 end ParseError

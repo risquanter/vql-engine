@@ -104,6 +104,14 @@ class TermSpec extends FunSuite:
     intercept[IllegalArgumentException](mkConst("a<b"))
     for text <- List("", "x", "1.", ".5", "-1", "nil") do intercept[IllegalArgumentException](mkNumeral(text))
 
+  test("mkConst and mkNumeral hold the lengths a query text can produce, and refuse one more"):
+    assertEquals(mkConst("a" * 64), Const("a" * 64))
+    assertEquals(mkNumeral("9" * 64), Numeral("9" * 64))
+    assertEquals(mkNumeral("9" * 64 + "." + "9" * 64), Numeral("9" * 64 + "." + "9" * 64))
+    intercept[IllegalArgumentException](mkConst("a" * 65))
+    intercept[IllegalArgumentException](mkNumeral("9" * 65))
+    intercept[IllegalArgumentException](mkNumeral("9" * 64 + "." + "9" * 65))
+
   test("mkFn refuses a relation and punctuation as a function name"):
     for op <- List("<", "=", "(", ",") do intercept[IllegalArgumentException](mkFn(op, Nil))
 

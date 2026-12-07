@@ -2,7 +2,7 @@ package parser
 
 import lexer.Lexer
 import munit.FunSuite
-import parser.NestingFailure.{ParenthesesTooDeep, TooManyOperators}
+import parser.NestingFailure.{ParenthesesTooDeep, TooManyCommas, TooManyOperators}
 
 class NestingBoundSpec extends FunSuite:
 
@@ -39,6 +39,19 @@ class NestingBoundSpec extends FunSuite:
     assertEquals(checked(base + " /\\ r" * (NestingBound.MaxOperators - 1)), Left(TooManyOperators(256)))
   }
 
+  test("commas at the limit pass, and one more is refused") {
+    def atom(arguments: Int): String = "p(" + List.fill(arguments)("x").mkString(",") + ")"
+    assertEquals(checked(atom(NestingBound.MaxCommas + 1)), Right(()))
+    assertEquals(checked(atom(NestingBound.MaxCommas + 2)), Left(TooManyCommas(42)))
+  }
+
+  test("a comma outside parentheses counts as one inside does") {
+    // 2 commas in each of 21 atoms make 42; the comma after them is the 43rd
+    val atoms = List.fill(21)("p(x,y,z)").mkString(" /\\ ")
+    assertEquals(checked(atoms), Right(()))
+    assertEquals(checked(atoms + ", q(x)"), Left(TooManyCommas(42)))
+  }
+
   test("an unmatched closing parenthesis is left to the parser") {
     assertEquals(checked("p(x))"), Right(()))
   }
@@ -49,6 +62,7 @@ class NestingBoundSpec extends FunSuite:
       TooManyOperators(256).message,
       "The formula holds more than 256 operators and quantified variables",
     )
+    assertEquals(TooManyCommas(42).message, "The text holds more than 42 commas")
   }
 
 end NestingBoundSpec

@@ -1,7 +1,7 @@
 package vql.error
 
 import lexer.{LiteralText, VariableText}
-import parser.SourcePosition
+import parser.{ParseError as FoundationParseError, SourcePosition}
 import vql.id.{SymbolName, TypeId}
 
 /**
@@ -43,7 +43,7 @@ sealed trait QueryError:
   /** Optional context information */
   def context: Map[String, String] = Map.empty
 
-  /** Convert to exception for backward compatibility */
+  /** This error as an exception. */
   def toThrowable: Throwable = QueryException(this)
 
   /** Pretty-print error with context */
@@ -70,29 +70,59 @@ object QueryError:
 
   /** A well-formed query, or the answer tuple it is evaluated with, breaks a rule of ADR-017 §4. */
   enum ValidationProblem:
-    case QuantifiedVariableNotInRange(variable: VariableText, rangeVariables: Set[VariableText])
+    /**
+     * `rangeVariables` holds at most [[ValidationProblem.NamesKept]] of the range's free variables,
+     * in name order, and `omitted` counts those cut.
+     */
+    case QuantifiedVariableNotInRange(variable: VariableText, rangeVariables: List[VariableText], omitted: Int)
 
-    /** `rangeVariables` are the range's free variables other than the quantified one. */
-    case RangeVariablesNotAnswered(rangeVariables: Set[VariableText], answerVariables: List[VariableText])
+    /**
+     * `rangeVariables` holds at most [[ValidationProblem.NamesKept]] of the range's free variables
+     * other than the quantified one, in name order, and `omitted` counts those cut.
+     */
+    case RangeVariablesNotAnswered(rangeVariables: List[VariableText], omitted: Int, answerVariables: List[VariableText])
+
+    /** More than `limit` answer variables. */
+    case TooManyAnswerVariables(limit: Int)
     case MissingAnswerValue(variable: VariableText)
     case AnswerSortMismatch(variable: VariableText, expected: TypeId, actual: TypeId)
 
     /** The part of the query or its input the problem lies in. */
     def field: String = this match
-      case QuantifiedVariableNotInRange(_, _) => "quantified_variable"
-      case RangeVariablesNotAnswered(_, _)    => "answer_variables"
-      case MissingAnswerValue(_)              => "answer_tuple"
-      case AnswerSortMismatch(_, _, _)        => "answer_tuple"
+      case QuantifiedVariableNotInRange(_, _, _) => "quantified_variable"
+      case RangeVariablesNotAnswered(_, _, _)    => "answer_variables"
+      case TooManyAnswerVariables(_)             => "answer_variables"
+      case MissingAnswerValue(_)                 => "answer_tuple"
+      case AnswerSortMismatch(_, _, _)           => "answer_tuple"
 
     def message: String = this match
-      case QuantifiedVariableNotInRange(variable, _)                =>
+      case QuantifiedVariableNotInRange(variable, _, _)                        =>
         s"Quantified variable '${variable.value}' must occur free in the range formula"
-      case RangeVariablesNotAnswered(rangeVariables, answerVariables) =>
-        s"Range variables ${rangeVariables.map(_.value).toList.sorted.mkString(",")} must be subset of answer variables ${answerVariables.map(_.value).mkString(",")}"
-      case MissingAnswerValue(variable)                             =>
+      case RangeVariablesNotAnswered(rangeVariables, omitted, answerVariables) =>
+        val shown = FoundationParseError.andMore(rangeVariables.map(_.value).mkString(","), omitted)
+        s"Range variables $shown must be subset of answer variables ${answerVariables.map(_.value).mkString(",")}"
+      case TooManyAnswerVariables(limit)                                       =>
+        s"A query holds at most $limit answer variables"
+      case MissingAnswerValue(variable)                                        =>
         s"Missing answer tuple value for '${variable.value}'"
-      case AnswerSortMismatch(variable, expected, actual)           =>
+      case AnswerSortMismatch(variable, expected, actual)                      =>
         s"Type mismatch for answer variable '${variable.value}': expected ${expected.value}, actual ${actual.value}"
+
+  end ValidationProblem
+
+  object ValidationProblem:
+
+    /** The names a validation refusal lists. Chosen by this library: as many as a trailing-tokens refusal shows tokens. */
+    val NamesKept: Int = 8
+
+    /**
+     * `names` in name order, cut to [[NamesKept]], with the count of the names cut.
+     * {{{
+     * keepNames(Set("c", "a", "b").map(VariableText.of)) == (List("a", "b", "c").map(VariableText.of), 0)
+     * }}}
+     */
+    def keepNames(names: Set[VariableText]): (List[VariableText], Int) =
+      FoundationParseError.keepFirst(names.toList.sortBy(_.value), NamesKept)
 
   end ValidationProblem
 
@@ -222,10 +252,6 @@ object QueryError:
 
 end QueryError
 
-/**
- * Exception wrapper for backward compatibility
- *
- * Allows throwing QueryError as exception when needed, but encourages use of Either/IO instead.
- */
+/** A `QueryError` as an exception, for code that throws behind an `Either` boundary (ADR-002). */
 case class QueryException(error: QueryError) extends Exception(error.formatted):
   def getError: QueryError = error

@@ -81,9 +81,10 @@ object ParsedQuery:
    *
    * OCaml reference: formulas.ml has mk_* constructors OCaml pattern: let mk_and p q = And(p,q)
    *
-   * Validation, stated over the range formula's free variables:
-   *   1. the quantified variable `x` must occur free in `r`;
-   *   2. every other free range variable must be an answer variable (`y' ⊆ y`).
+   * Validation, in this order:
+   *   1. `y` holds at most [[MaxAnswerVariables]] names;
+   *   2. the quantified variable `x` must occur free in `r`;
+   *   3. every other free variable of `r` must be an answer variable (`y' ⊆ y`).
    *
    * @param q
    *   Quantifier Q[op]^{k/n}
@@ -107,24 +108,31 @@ object ParsedQuery:
     phi: Formula[FOL],
     y: List[VariableText],
   ): ParsedQuery =
+    if y.lengthCompare(MaxAnswerVariables) > 0 then
+      throw QueryException(
+        QueryError.ValidationError(ValidationProblem.TooManyAnswerVariables(MaxAnswerVariables), SourcePosition.Unknown)
+      )
+
     val query = ParsedQuery(q, x, r, phi, y)
 
     val rangeVariables = query.rangeVars
 
     // Validation: x must occur free in the range formula
     if !rangeVariables.contains(x) then
+      val (kept, omitted) = ValidationProblem.keepNames(rangeVariables)
       throw QueryException(
         QueryError.ValidationError(
-          ValidationProblem.QuantifiedVariableNotInRange(x, rangeVariables),
+          ValidationProblem.QuantifiedVariableNotInRange(x, kept, omitted),
           SourcePosition.Unknown,
         )
       )
 
     // Paper constraint: y' ⊆ y (free range vars minus x ⊆ answer vars)
     if !(rangeVariables - x).subsetOf(y.toSet) then
+      val (kept, omitted) = ValidationProblem.keepNames(rangeVariables - x)
       throw QueryException(
         QueryError.ValidationError(
-          ValidationProblem.RangeVariablesNotAnswered(rangeVariables - x, y),
+          ValidationProblem.RangeVariablesNotAnswered(kept, omitted, y),
           SourcePosition.Unknown,
         )
       )
@@ -132,6 +140,9 @@ object ParsedQuery:
     query
 
   end mk
+
+  /** The most answer variables a query holds. Chosen by the library's owner: a realistic query has none to three. */
+  val MaxAnswerVariables: Int = 4
 
   /**
    * Single-atom source-compatibility overload: wraps a bare range atom in `Formula.Atom` before
