@@ -165,6 +165,14 @@ version.
   states none.
 - `SymbolText.predicateOperators` and `SymbolText.functionOperators` are
   public. `FOLPrinter` prints an infix application for exactly these.
+- `NestingFailure.TooManyCommas` and `NestingBound.MaxCommas`;
+  `ValidationProblem.TooManyAnswerVariables` and
+  `ParsedQuery.MaxAnswerVariables`; `ParseError.keepFirst` and
+  `ParseError.andMore`; `ValidationProblem.NamesKept` and
+  `ValidationProblem.keepNames`.
+- `NormalApprox.hasCriticalValue`. `twoTailedCritical` requires it, so
+  `ProportionEstimator.significantDifference` refuses an alpha with no
+  critical value in the words `SamplingParams` uses.
 
 ### Fixed
 
@@ -188,6 +196,19 @@ version.
   epsilon whose square underflows to 0. It returned 1.
 - `SamplingParams` refuses an alpha so small that `1 − α/2` rounds to 1. Such a
   value constructed, and evaluation then threw.
+- `SampleSizeCalculator.confidenceInterval` gives a sample of one its Wilson
+  interval. It returned `(p, p)`, so one element read from a larger range was
+  reported as certain. A sample that is the whole population still has `(p, p)`.
+- The Wilson interval of a share of 1 ends at exactly 1, and of a share of 0
+  starts at exactly 0.
+- `VagueQueryResult.summary` prints 29 of 100 as `29%`. It printed `28%`.
+  `ProportionEstimate.toString` prints a 99.9% level as `99.9% CI`. It printed
+  `100% CI`.
+- `DecimalText`, and with it `Term.mkNumeral`, refuses a decimal with more than
+  64 digits on either side of the dot. Only the total of 129 characters was
+  tested, so a numeral was accepted that no query text can produce.
+- `VagueQueryParser.parse` refuses an answer list that ends in a comma, as in
+  `(y,)`. It read the list as `(y)`.
 
 ## 0.23.0
 

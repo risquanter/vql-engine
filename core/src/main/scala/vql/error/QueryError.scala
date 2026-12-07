@@ -200,7 +200,7 @@ object QueryError:
   /**
    * Raised during the typed bind phase when a constant or literal token is not found in the
    * TypeCatalog: the name is neither a registered constant nor does a literal validator exist for
-   * the expected sort. Indicates a user query error — maps to HTTP 400 UNKNOWN_REFERENCE.
+   * the expected sort. A user query error.
    *
    * Distinguished from [[BindError]] (which covers arity/type mismatches) so callers can surface
    * targeted "did you mean …" guidance.
@@ -210,8 +210,7 @@ object QueryError:
     override val context = Map("constant" -> name.value)
 
   /**
-   * Raised when a query fails the typed bind phase (type-check errors). Indicates a user query
-   * error — all instances map to HTTP 400.
+   * Raised when a query fails the typed bind phase (type-check errors). A user query error.
    *
    * Carries the binder's [[TypeCheckError]] values unchanged, every one the binder accumulated.
    * `messages` derives the human-readable string list from them, so the two never drift.

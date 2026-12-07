@@ -30,19 +30,26 @@ object WordText:
   extension (text: WordText) def value: String = text
 
 /**
- * The text of a merged decimal token: digits, `.`, digits, at most `TokenText.MaxDecimalLength`
- * characters.
+ * The text of a merged decimal token: digits, `.`, digits, where each run of digits is a word of
+ * at most `TokenText.MaxLength` characters.
  */
 opaque type DecimalText = String
 
 object DecimalText:
 
-  /** Whether `value` is text a `DecimalText` holds. */
+  /**
+   * Whether `value` is text a `DecimalText` holds. The total length is tested first, so no longer
+   * text reaches the pattern match.
+   */
   private[lexer] def admits(value: String): Boolean =
-    value.length <= TokenText.MaxDecimalLength && StringUtil.isDecimalLiteral(value)
+    value.length <= TokenText.MaxDecimalLength && StringUtil.isDecimalLiteral(value) &&
+      value.split('.').forall(WordText.admits)
 
   def apply(value: String): DecimalText =
-    require(admits(value), s"DecimalText must be digits.digits of at most ${TokenText.MaxDecimalLength} characters")
+    require(
+      admits(value),
+      s"DecimalText must be digits.digits with at most ${TokenText.MaxLength} digits on each side",
+    )
     value
 
   extension (text: DecimalText) def value: String = text

@@ -578,6 +578,11 @@ class VagueQueryParserSpec extends munit.FunSuite:
       ParseRefusal.AnswerVariableExpected(Found.EndOfInput),
       "Expected variable in list, got end of input",
     )
+    assertRefused(
+      "Q[~]^{1/2} x (capital(x, y), large(x))(y,)",
+      ParseRefusal.AnswerVariableExpected(Found.Token(symbol(GrammarSymbol.RParen))),
+      "Expected variable in list, got: )",
+    )
   }
 
   test("SymbolExpected names the symbol, the context and what was found") {
@@ -692,6 +697,14 @@ class VagueQueryParserSpec extends munit.FunSuite:
     def query(arguments: Int): String = "Q[>=]^{1/2} x (p(x), q(" + List.fill(arguments)("x").mkString(",") + "))"
     parseOk(query(42))
     assertEquals(refusalOf(query(43)), (ParseRefusal.Nesting(TooManyCommas(42)), SourcePosition.Unknown))
+  }
+
+  test("the commas between answer variables count toward the comma limit") {
+    // one comma after the range, one less than the scope atom's arguments, and three between four answer variables
+    def query(arguments: Int): String =
+      "Q[>=]^{1/2} x (p(x), q(" + List.fill(arguments)("x").mkString(",") + "))(a, b, c, d)"
+    parseOk(query(39))
+    assertEquals(refusalOf(query(40)), (ParseRefusal.Nesting(TooManyCommas(42)), SourcePosition.Unknown))
   }
 
   test("four answer variables parse, and a fifth is refused") {

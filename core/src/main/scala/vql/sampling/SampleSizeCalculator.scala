@@ -1,6 +1,6 @@
 package vql.sampling
 
-import scala.math.*
+import scala.math.{ceil, max, min, sqrt}
 
 /**
  * Sample sizes and confidence intervals for a proportion measured on `n` of a population's `N`
@@ -67,7 +67,7 @@ object SampleSizeCalculator:
    * @param params
    *   Sampling parameters (α for z-score)
    * @return
-   *   (lower bound, upper bound) of confidence interval; `(proportion, proportion)` for one sample
+   *   (lower bound, upper bound) of confidence interval
    */
   def confidenceInterval(
     proportion: Double,
@@ -77,8 +77,7 @@ object SampleSizeCalculator:
     require(proportion >= 0 && proportion <= 1, s"Proportion must be in [0,1], got $proportion")
     require(sampleSize > 0, s"Sample size must be positive, got $sampleSize")
 
-    if sampleSize == 1 then (proportion, proportion)
-    else wilsonScoreInterval(proportion, sampleSize.toDouble, params)
+    wilsonScoreInterval(proportion, sampleSize.toDouble, params)
 
   /**
    * The Wilson interval of a sample of `sampleSize` elements drawn without repeats from
@@ -100,7 +99,7 @@ object SampleSizeCalculator:
       s"Sample size $sampleSize exceeds population size $populationSize",
     )
 
-    if sampleSize == populationSize || sampleSize == 1 then (proportion, proportion)
+    if sampleSize == populationSize then (proportion, proportion)
     else
       val n = sampleSize.toDouble
       val N = populationSize.toDouble
@@ -123,8 +122,10 @@ object SampleSizeCalculator:
     val center      = (p + z2 / (2.0 * n)) / denominator
     val width       = z * sqrt(p * (1.0 - p) / n + z2 / (4.0 * n * n)) / denominator
 
-    val lower = max(0.0, center - width)
-    val upper = min(1.0, center + width)
+    // At p = 0 the lower bound is 0 and at p = 1 the upper bound is 1 in exact arithmetic. The
+    // Double sum can miss either by one rounding step.
+    val lower = if p == 0.0 then 0.0 else max(0.0, center - width)
+    val upper = if p == 1.0 then 1.0 else min(1.0, center + width)
 
     (lower, upper)
 

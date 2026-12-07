@@ -11,7 +11,7 @@ package vql.sampling
  *   Number of the samples that satisfied the predicate
  * @param confidenceInterval
  *   (lower, upper) bounds at the confidence level of `mode`; `(proportion, proportion)` under
- *   `Exact`
+ *   `Exact` for a range that holds an element
  * @param marginOfError
  *   Half-width of confidence interval (ε)
  * @param mode
@@ -91,9 +91,11 @@ case class ProportionEstimate(
     mode match
       case EvaluationMode.Exact           => f"$proportion%.3f (exact, n=$sampleSize)"
       case EvaluationMode.Sampled(params) =>
-        val level = (1.0 - params.alpha) * ProportionEstimate.PercentScale
+        // Decimal arithmetic, so a level of 99.9% prints as 99.9 and one of 95% as 95.
+        val level = ((BigDecimal(1) - BigDecimal.decimal(params.alpha)) *
+          BigDecimal.decimal(ProportionEstimate.PercentScale)).bigDecimal.stripTrailingZeros.toPlainString
         f"$proportion%.3f ± $marginOfError%.3f " +
-          f"($level%.0f%% CI: [$lower%.3f, $upper%.3f], n=$sampleSize)"
+          f"($level%% CI: [$lower%.3f, $upper%.3f], n=$sampleSize)"
 
 end ProportionEstimate
 
@@ -103,7 +105,10 @@ object ProportionEstimate:
   private val IntervalTolerance: Double = 0.0001
 
   /** The factor that writes a share as a percentage. */
-  private val PercentScale: Double = 100.0
+  private[vql] val PercentScale: Double = 100.0
+
+  /** The interval that holds every share. */
+  private val WholeInterval: (Double, Double) = (0.0, 1.0)
 
   /** The estimate of no elements: the proportion 0 with the whole of [0, 1] as its interval. */
   def empty(mode: EvaluationMode): ProportionEstimate =
@@ -111,8 +116,8 @@ object ProportionEstimate:
       proportion = 0.0,
       sampleSize = 0,
       successes = 0,
-      confidenceInterval = (0.0, 1.0),
-      marginOfError = 0.5,
+      confidenceInterval = WholeInterval,
+      marginOfError = (WholeInterval._2 - WholeInterval._1) / 2.0,
       mode = mode,
     )
 
@@ -126,6 +131,12 @@ object ProportionEstimator:
 
   /** The significance level `significantDifference` uses when a caller names none. */
   private val Alpha95: Double = 0.05
+
+  /** The refinement rounds `adaptiveEstimate` runs when a caller names no number. Chosen here. */
+  private val DefaultMaxIterations: Int = 5
+
+  /** The factor `adaptiveEstimate` grows the sample by in each refinement round. Chosen here. */
+  private val RefinementGrowth: Double = 1.5
 
   /**
    * Estimate proportion from a sample whose population size is not known.
@@ -212,7 +223,8 @@ object ProportionEstimator:
   /**
    * The estimate of `successes` among `sampleSize` elements evaluated out of `populationSize`.
    *
-   * Under `Exact` the interval is `(proportion, proportion)` and the margin is 0. Under
+   * No element evaluated gives `ProportionEstimate.empty(mode)` under either mode. Otherwise, under
+   * `Exact` the interval is `(proportion, proportion)` and the margin is 0, and under
    * `Sampled(params)` the interval is the Wilson interval of a sample drawn without repeats,
    * [[SampleSizeCalculator.confidenceInterval]] with the population size.
    *
@@ -286,7 +298,7 @@ object ProportionEstimator:
     predicate: A => Boolean,
     params: SamplingParams = SamplingParams(),
     config: HDRConfig = HDRConfig.default,
-    maxIterations: Int = 5,
+    maxIterations: Int = DefaultMaxIterations,
   ): ProportionEstimate =
 
     if population.isEmpty then ProportionEstimate.empty(EvaluationMode.Sampled(params))
@@ -303,7 +315,7 @@ object ProportionEstimator:
           ) || sampleSize >= population.size || iter >= maxIterations
         then est
         else
-          val nextSize = math.min((sampleSize * 1.5).toInt, population.size)
+          val nextSize = math.min((sampleSize * RefinementGrowth).toInt, population.size)
           val sample   = sampler.sample(population, nextSize)
           val nextEst  = ProportionEstimator.estimate(sample, predicate, params)
           refine(nextSize, nextEst, iter + 1)

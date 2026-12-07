@@ -21,9 +21,8 @@ case class SamplingParams(
   epsilon: Double = 0.1,
   alpha: Double = 0.05):
   require(epsilon > 0 && epsilon < 1, s"Epsilon must be in (0,1), got $epsilon")
-  // An alpha so small that 1 − α/2 rounds to 1 has no critical value.
   require(
-    alpha > 0 && alpha < 1 && 1.0 - alpha / 2.0 < 1.0,
+    NormalApprox.hasCriticalValue(alpha),
     s"Alpha must be in (0,1) and large enough for a critical value, got $alpha",
   )
 
@@ -57,7 +56,10 @@ end SamplingParams
 
 /** How many of a range's elements the scope is evaluated on. */
 enum EvaluationMode:
-  /** Every element. The proportion is the true one, and its interval is that one value. */
+  /**
+   * Every element. For a range that holds an element, the proportion is the true one and its
+   * interval is that one value.
+   */
   case Exact
 
   /** A sample whose size `params` sets. */

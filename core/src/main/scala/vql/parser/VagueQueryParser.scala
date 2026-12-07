@@ -93,7 +93,7 @@ object VagueQueryParser:
     // 1. Q[op]^{k/n}
     val (quantifier, t1) = parseQuantifier(tokens)
     // 2. x
-    val (variable, t2)   = parseVariable(t1)
+    val (variable, t2)   = parseVariable(t1, ParseRefusal.VariableExpected.apply)
     // 3. (
     val t3               = expect(GrammarSymbol.LParen, t2, ParseContext.RangeFormula)
     // 4. R(x,y') range formula — delegate to the formula parser (OCaml style).
@@ -180,12 +180,15 @@ object VagueQueryParser:
       throw QueryException(refused(ParseRefusal.ToleranceOutOfRange(tolerance)))
     else build(k, n, tolerance)
 
-  /** Parse variable name: single identifier token. */
-  private def parseVariable(tokens: List[Token]): (VariableText, List[Token]) =
+  /**
+   * Parse variable name: single identifier token. Any other token, or none, throws the refusal
+   * `refusal` builds from what was found.
+   */
+  private def parseVariable(tokens: List[Token], refusal: Found => ParseRefusal): (VariableText, List[Token]) =
     tokens match
       case Token.Word(v) :: rest if isIdentifier(v) => (VariableText.of(v), rest)
       case _                                        =>
-        throw QueryException(refused(ParseRefusal.VariableExpected(Found.of(tokens))))
+        throw QueryException(refused(refusal(Found.of(tokens))))
 
   /** Parse optional answer variables: (y₁, …, yₘ) */
   private def parseAnswerVars(tokens: List[Token]): (List[VariableText], List[Token]) =
@@ -197,21 +200,29 @@ object VagueQueryParser:
       case _                    =>
         (Nil, tokens) // No answer variables (Boolean query)
 
-  /** Parse comma-separated list of variables. The names are returned in the order they were written. */
+  /**
+   * Parse comma-separated list of variables. The names are returned in the order they were written.
+   * A `)` first is the empty list, and a comma is followed by a name.
+   * {{{
+   * y, z)  // (List(y, z), List(RParen))
+   * y,)    // AnswerVariableExpected: a name is expected after the comma
+   * }}}
+   */
   private def parseVariableList(tokens: List[Token]): (List[VariableText], List[Token]) =
     // `reversed` holds the names read so far, last one first, so adding a name copies nothing.
     @tailrec
-    def loop(tokens: List[Token], reversed: List[VariableText]): (List[VariableText], List[Token]) =
+    def afterName(tokens: List[Token], reversed: List[VariableText]): (List[VariableText], List[Token]) =
       tokens match
-        case Token.Word(v) :: Token.Comma :: rest if isIdentifier(v) =>
-          loop(rest, VariableText.of(v) :: reversed)
-        case Token.Word(v) :: rest if isIdentifier(v)                =>
-          ((VariableText.of(v) :: reversed).reverse, rest)
-        case Token.RParen :: _                                       =>
-          (reversed.reverse, tokens) // Empty list or end of list
-        case _                                                       =>
-          throw QueryException(refused(ParseRefusal.AnswerVariableExpected(Found.of(tokens))))
-    loop(tokens, Nil)
+        case Token.Comma :: rest =>
+          val (name, after) = parseVariable(rest, ParseRefusal.AnswerVariableExpected.apply)
+          afterName(after, name :: reversed)
+        case _                   =>
+          (reversed.reverse, tokens)
+    tokens match
+      case Token.RParen :: _ => (Nil, tokens)
+      case _                 =>
+        val (name, after) = parseVariable(tokens, ParseRefusal.AnswerVariableExpected.apply)
+        afterName(after, name :: Nil)
 
   end parseVariableList
 

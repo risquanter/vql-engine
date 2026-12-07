@@ -12,6 +12,7 @@ import vql.sampling.ProportionEstimate
  *   Observed or estimated proportion in [0, 1]
  * @param confidenceInterval
  *   Wilson score interval of a sampled evaluation; `(proportion, proportion)` for an exact one
+ *   over a range that holds an element, and `(0, 1)` for an empty range
  * @param quantifier
  *   The query's quantifier, as parsed
  * @param domainSize
@@ -37,7 +38,9 @@ case class VagueQueryResult(
    * Whether the verdict holds for every proportion in the confidence interval: the whole interval
    * lies inside the quantifier's acceptance range when satisfied, and outside it when not.
    *
-   * An exact evaluation's interval is one value, so its result is always significant.
+   * An exact evaluation over a range that holds an element has a one-value interval, so its result
+   * is significant. An empty range is not satisfied and has the interval `(0, 1)`, which is outside
+   * no acceptance range, so its result is not significant.
    */
   def isSignificant: Boolean =
     val (qLower, qUpper) = Quantifier.acceptanceRange(quantifier)
@@ -67,8 +70,19 @@ end VagueQueryResult
 
 object VagueQueryResult:
 
-  /** A share as a whole percentage, rounded down. */
-  private def percent(share: Double): Int = (share * 100).toInt
+  /** The hundredths in one whole: the precision `percent` rounds to before it cuts. */
+  private val Hundredths: Long = 100L
+
+  /**
+   * A share as a whole percentage. The share is rounded to a hundredth of a percent, which removes
+   * binary rounding, and then cut to the whole percent below.
+   * {{{
+   * percent(0.29)    // 29, where 0.29 * 100 is 28.999999999999996
+   * percent(0.7549)  // 75
+   * }}}
+   */
+  private def percent(share: Double): Int =
+    (math.round(share * ProportionEstimate.PercentScale * Hundredths) / Hundredths).toInt
 
   /**
    * The result of judging `estimate` with `quantifier`: `satisfied` is

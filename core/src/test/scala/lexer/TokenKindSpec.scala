@@ -43,6 +43,8 @@ class TokenKindSpec extends FunSuite:
     assertEquals(LiteralText("a" * 129).value.length, 129)
     intercept[IllegalArgumentException](WordText("a" * 65))
     intercept[IllegalArgumentException](DecimalText(decimal + "1"))
+    intercept[IllegalArgumentException](DecimalText("1" * 100 + ".5"))
+    intercept[IllegalArgumentException](DecimalText("0." + "5" * 100))
     intercept[IllegalArgumentException](LiteralText("a" * 130))
     assert(!LiteralText.admits("a" * 130))
     assert(!VariableText.admits("a" * 65))

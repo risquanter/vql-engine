@@ -154,6 +154,41 @@ class SamplingSpec extends FunSuite:
     assert(math.abs(largeL - lower) < 0.0001 && math.abs(largeU - upper) < 0.0001)
   }
 
+  test("a sample of one from a larger population has a Wilson interval, not its proportion") {
+    val params = SamplingParams(epsilon = 0.99, alpha = 0.05)
+
+    // Wilson at n = 1, p = 0, z = 1.96: the upper bound is z² / (1 + z²) = 0.793.
+    val (lower, upper)       = SampleSizeCalculator.confidenceInterval(0.0, 1, 10, params)
+    val (unknownL, unknownU) = SampleSizeCalculator.confidenceInterval(0.0, 1, params)
+
+    assertEquals(lower, 0.0)
+    assert(math.abs(upper - 0.793) < 0.001, s"upper bound $upper")
+    assertEquals((unknownL, unknownU), (lower, upper))
+    assertEquals(SampleSizeCalculator.confidenceInterval(1.0, 1, 1, params), (1.0, 1.0))
+  }
+
+  test("the interval of a share of 0 starts at 0, and of a share of 1 ends at 1") {
+    val params = SamplingParams.default
+    for n <- List(1, 7, 50, 999) do
+      assertEquals(SampleSizeCalculator.confidenceInterval(0.0, n, params)._1, 0.0)
+      assertEquals(SampleSizeCalculator.confidenceInterval(1.0, n, params)._2, 1.0)
+      assertEquals(SampleSizeCalculator.confidenceInterval(1.0, n, 1000, params)._2, 1.0)
+  }
+
+  test("an alpha with no critical value is refused by both of its readers") {
+    val mode     = EvaluationMode.Sampled(SamplingParams.default)
+    val half     = ProportionEstimate(0.5, 100, 50, (0.4, 0.6), 0.1, mode)
+    val oneThird = ProportionEstimate(0.37, 100, 37, (0.27, 0.47), 0.1, mode)
+
+    assert(NormalApprox.hasCriticalValue(0.05))
+    assert(!NormalApprox.hasCriticalValue(1e-17))
+    intercept[IllegalArgumentException](SamplingParams(0.1, 1e-17))
+    val refused = intercept[IllegalArgumentException] {
+      ProportionEstimator.significantDifference(half, oneThird, 1e-17)
+    }
+    assert(refused.getMessage.contains("alpha"), refused.getMessage)
+  }
+
   test("a sample larger than its population is refused") {
     intercept[IllegalArgumentException] {
       SampleSizeCalculator.confidenceInterval(0.5, 101, 100, SamplingParams.default)
@@ -555,6 +590,9 @@ class SamplingSpec extends FunSuite:
     assertEquals(exact.toString, "0.300 (exact, n=100)")
     assert(at99.toString.contains("(99% CI:"), at99.toString)
     assert(at95.toString.contains("(95% CI:"), at95.toString)
+
+    val at999 = ProportionEstimator.estimateFromCount(15, 50, 100, EvaluationMode.Sampled(SamplingParams(0.1, 0.001)))
+    assert(at999.toString.contains("(99.9% CI:"), at999.toString)
   }
 
   // ==================== Integration Tests ====================

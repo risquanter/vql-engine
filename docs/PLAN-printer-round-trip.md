@@ -1103,7 +1103,10 @@ every ε above zero, so exactness came from rounding.
 ```scala
 /** How many of a range's elements the scope is evaluated on. */
 enum EvaluationMode:
-  /** Every element. The proportion is the true one, and its interval is that one value. */
+  /**
+   * Every element. For a range that holds an element, the proportion is the true one and its
+   * interval is that one value.
+   */
   case Exact
 
   /** A sample whose size `params` sets. */
@@ -1172,7 +1175,9 @@ sampling settings. `estimate`, `estimateWithSampling`, `adaptiveEstimate` and
 `batchEstimate` keep their `params: SamplingParams` and record
 `EvaluationMode.Sampled(params)`. `estimate` takes `sample: IndexedSeq[A]`
 where it took a `Set[A]`, because the sampler of §11.5 returns a `Vector`
-(echoed and approved 2026-12-04). Their intervals are unchanged.
+(echoed and approved 2026-12-04). Their intervals are unchanged, with one
+exception approved on 2026-12-07: a sample of one has its Wilson interval in
+both forms of `confidenceInterval`, where it had `(p, p)`.
 `ProportionEstimate.toString` prints the confidence level its mode holds, and
 no level under `Exact`. It prints "95%" for every estimate today.
 
@@ -1231,7 +1236,8 @@ own seed. The private `evaluateOverRange` and `emptyResult` take the mode.
   computed at `m`. At n = N the variance is zero and the interval is the share
   itself. The method is chosen here. ADR-003 §4 states that the interval
   carries this correction, and the code applied none.
-- A result under `Exact` has the interval `(p, p)` and the margin 0. A sampled
+- A result under `Exact` over a range that holds an element has the interval
+  `(p, p)` and the margin 0. An empty range has the interval `(0, 1)`. A sampled
   result's interval is narrower than before whenever n is a large part of N.
   `satisfied` is decided from the share alone, as before.
 
@@ -1362,7 +1368,8 @@ object TokenText:
 `WordText.apply` adds `value.length <= TokenText.MaxLength` to its `require`.
 `DecimalText.apply` and `LiteralText.apply` add
 `value.length <= TokenText.MaxDecimalLength`, because a `LiteralText` also
-holds a numeral. `LiteralText.admits` and `VariableText.admits` add the
+holds a numeral. `DecimalText.admits` also requires `WordText.admits` of each
+side of the dot (approved 2026-12-07), so neither side exceeds 64 digits. `LiteralText.admits` and `VariableText.admits` add the
 condition of the type they test for, so `admits` and `apply` agree.
 `SymbolText.admitsPredicate` and `admitsFunction` follow through
 `VariableText.admits`.
@@ -1803,6 +1810,24 @@ holds that number and no text of the caller.
 list of at most 43 arguments, and 1 536 arguments were measured to parse on
 the native image.
 
+Five fixes landed beside the limits. Each answers a finding of the security
+review of `b857d06..35d6cf1`, whose coverage entry is in
+`docs/reviews/REVIEW-main.md`.
+
+- `Term.mkConst` refuses text longer than `TokenText.MaxLength`. §11.3's limit
+  makes a longer constant a name no query text can produce, which ADR-007 C8
+  has the building functions refuse.
+- `Term.mkNumeral` refuses a numeral longer than a word or a decimal. The
+  finding: `mkNumeral` admitted a numeral that `QueryBinder` and
+  `FragmentCheck` threw on.
+- `SamplingParams` refuses an alpha so small that `1 − α/2` rounds to 1. The
+  finding: such a value constructed, and `zScore` then threw.
+- `SampleSizeCalculator.calculateSampleSize` returns the population size for
+  an epsilon whose square underflows to 0. The finding: it returned 1 for
+  ε = 1e-160.
+- `VagueQueryParser` reads the answer-variable list in linear time. The
+  finding: 40 000 answer variables took 7.5 s.
+
 ### 12.1 `PRT-D-7`, ruled 2026-12-05: at most 42 commas and 4 answer variables
 
 The user ruled: "ok then 4 answer variables and 42 commas". The number 42 is
@@ -1884,8 +1909,9 @@ val MaxAnswerVariables: Int = 4
   rules.
 - **A difference from the echo of 2026-12-05.** The echo placed the case in
   `ParseRefusal` and the test in `VagueQueryParser.parseVariableList`.
-  `ParsedQuery.mk` is the one function both the parser and a caller building a
-  query by hand go through, so the test there covers both. It also makes the
+  `ParsedQuery.mk` is the function the parser and every caller of `mk` go
+  through, so the test there covers both. The case-class constructor is public
+  and runs no test, so a caller that writes `ParsedQuery(…)` is not covered. It also makes the
   `answerVariables` field of §12.2 hold at most four names in every refusal
   `mk` throws. `VagueQueryParser.scala` is then not edited.
 - **Family.** `TooManyAnswerVariables` joins `ValidationProblem`, the enum of

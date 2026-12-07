@@ -1016,3 +1016,231 @@ discharged:
 escalated:
   none
 ```
+
+```
+COVERAGE  tier=routine  scope=File scope source 1, named by the user: the change
+          handed over as open changes, which `git diff HEAD` shows empty and
+          commit d9a3480 (HEAD, 22 files, `git show d9a3480`) holds, and commit
+          5fad74f (`git show 5fad74f`, 1 file). The oracle is §12 of
+          docs/PLAN-printer-round-trip.md. The approval token
+          .claude/protocol/approved was not read: the hook refused the command
+          that named it.
+read-in-full:
+  docs/PLAN-printer-round-trip.md, docs/PLAN-printer-round-trip-INVENTORY.md,
+    CLAUDE.md, docs/WORKING-INSTRUCTIONS.md, docs/reviews/REVIEW-main.md:820-1018
+  .claude/skills/{vql-code-quality-review,vql-adr-constraints,vql-supply-chain}/SKILL.md
+  docs/ADR-{002,003,004,006,007,012,017,022,023,024,026}.md
+  core/src/main/scala/logic/Term.scala, core/src/main/scala/lexer/TokenText.scala
+  core/src/main/scala/parser/{NestingBound,ParseError}.scala
+  core/src/main/scala/vql/error/QueryError.scala,
+    core/src/main/scala/vql/logic/ParsedQuery.scala,
+    core/src/main/scala/vql/parser/VagueQueryParser.scala
+  core/src/main/scala/vql/sampling/{SampleSizeCalculator,SamplingParams}.scala
+  core/.jvm/src/test/scala/parser/NestingBoundStackSpec.scala
+  core/src/test/scala/{logic/TermSpec,parser/FOLParserSpec,parser/NestingBoundSpec,
+    vql/logic/ParsedQuerySpec,vql/parser/VagueQueryParserSpec,vql/sampling/SamplingSpec}.scala
+read-in-part:
+  CHANGELOG.md:1-191 (0.24.0), docs/TODOS.md:543-640 (T-014, T-015), register
+    docs/dev/TODO.md:3191-3206 (by search). ADR-001, 014, 015, 018, 020 and 025
+    were not re-read; their verdict is §12.3's "not relevant"
+discharged:
+  1 plan conformance — 2 findings reported — every §12 signature matches
+    verbatim: NestingBound.scala:8-21, 44, 57-91; QueryError.scala:77-86,
+    91-127; ParsedQuery.scala:111-114, 145; ParseError.scala:61-80; every gated
+    file of both commits is on PLAN-printer-round-trip-INVENTORY.md:13, 19, 20,
+    53, 55, 61, 70, 71. Findings: CHANGELOG.md lacks the "Added" entries §12.6
+    names; no plan passage records the five fixes outside §12
+    (Term.scala:55-71, SamplingParams.scala:24-28,
+    SampleSizeCalculator.scala:51-52, VagueQueryParser.scala:201-214), whose
+    sources are ADR-007.md:63 and REVIEW-main.md:972-973, 979, 1008-1010
+  2 family search — PASS — TooManyCommas keep, joins NestingFailure
+    (NestingBound.scala:16); MaxCommas keep, beside MaxOperators;
+    TooManyAnswerVariables keep, ValidationProblem refuses a parsed query and
+    NestingFailure counts tokens; MaxAnswerVariables keep; NamesKept keep,
+    TrailingKept (ParseError.scala:53) counts tokens after the first;
+    keepFirst generalise taken (ParseError.scala:62); andMore generalise taken
+    (:76); keepNames reuse taken (QueryError.scala:125); the omitted fields
+    keep, named as Trailing's (ParseError.scala:26). Commands, under
+    core/src/main/scala: `grep -rn "enum .*\(Error\|Failure\|Refusal\|Problem\)"`,
+    `grep -rn "TooMany"`, `grep -rn "val Max\|Kept"`,
+    `grep -rn "splitAt\|\.take(\|\.drop("`, `grep -rn ' more"'`,
+    `grep -rn "omitted"`, `grep -rn "sortBy(_.value)\|\.sorted"`
+  3 mechanical bug scan — PASS — NestingBound.scala:69-73, 88;
+    ParsedQuery.scala:111; QueryError.scala:102, 125; Term.scala:57, 68;
+    VagueQueryParser.scala:204-214 (both exits reverse, so written order holds)
+  4 convention conformance — PASS — no new if/else on a value's cases; new
+    members typed; QueryError.scala:4 renames the foundation's ParseError beside
+    QueryError.ParseError
+  5 test presence — PASS after one test added — every test §12.5 names:
+    NestingBoundSpec.scala:42-53, 65; FOLParserSpec.scala:344-358;
+    VagueQueryParserSpec.scala:690-713; NestingBoundStackSpec.scala:96-103;
+    ParsedQuerySpec.scala:153-222; the five fixes: TermSpec.scala:107-113,
+    SamplingSpec.scala:66-69, 122-124. Added: VagueQueryParserSpec "the commas
+    between answer variables count toward the comma limit". sbt -batch test
+    pass, JVM and Node
+  6 drive-by changes — PASS — QueryError.scala:46, 255 are comment edits under
+    the boyscout rule; the five fixes are reported under item 1
+  7 boyscout pass — 0 findings reported; edit made: QueryError.scala:203, 212
+    no longer state a consumer's HTTP mapping
+  8 terminology freshness (name level) — discharged: no glossary
+escalated:
+  core/src/main/scala/vql/sampling/SampleSizeCalculator.scala:51-52 — the
+    sample-size formula rearranged so an infinite n₀ gives N (numeric
+    correctness; code no plan passage specifies) → complex
+  core/src/main/scala/vql/sampling/SamplingParams.scala:24-28 — the alpha
+    bound, and whether every alpha it admits has a finite critical value
+    (numeric correctness; code no plan passage specifies) → complex
+  core/src/main/scala/logic/Term.scala:55-71 — mkConst and mkNumeral throw for
+    text they accepted (changed error-path semantics) → complex
+  core/src/main/scala/parser/NestingBound.scala:16,
+    core/src/main/scala/vql/error/QueryError.scala:77-86,
+    core/src/main/scala/vql/logic/ParsedQuery.scala:111-114 — public enum cases
+    added and reshaped, and a refusal checked before the range rules (wire
+    contract) → complex; a pre-parse check on a caller's text and the fields of
+    refusals that report on it → security
+```
+
+```
+COVERAGE  tier=complex  scope=File scope source 1, named by the user: the
+          complex items of the two routine entries above. List A is the four
+          items escalated for d9a3480 and 5fad74f. List B is the five items
+          escalated for 6a3ac39, on which this tier had not run. The working
+          tree's uncommitted edits were read as part of the state. The
+          approval token .claude/protocol/approved was not read.
+read-in-full:
+  CLAUDE.md, docs/WORKING-INSTRUCTIONS.md,
+    .claude/skills/{vql-code-quality-review,vql-adr-constraints,vql-supply-chain}/SKILL.md
+  docs/ADR-{003,007,012,017,022,023,024,025,026}.md,
+    docs/PLAN-printer-round-trip.md:1040-2127 (§11, §12),
+    docs/PLAN-printer-round-trip-INVENTORY.md, docs/reviews/REVIEW-main.md:700-1101
+  core/src/main/scala/vql/sampling/{HDRSampler,NormalApprox,ProportionEstimator,
+    SampleSizeCalculator,Sampler,SamplingParams}.scala
+  core/src/main/scala/vql/result/{EvaluationOutput,VagueQueryResult}.scala,
+    core/src/main/scala/vql/quantifier/Quantifier.scala,
+    core/src/main/scala/vql/semantics/VagueSemantics.scala,
+    core/src/main/scala/vql/typed/{Extract,QueryBinder,RuntimeModel,TypedSemantics}.scala
+  core/src/main/scala/lexer/{LexFailure,Lexer,Token,TokenKind,TokenText}.scala,
+    core/src/main/scala/util/StringUtil.scala, core/src/main/scala/logic/Term.scala
+  core/src/main/scala/parser/{Combinators,FOLParser,NestingBound,ParseError,TermParser}.scala
+  core/src/main/scala/vql/error/{ParseRefusal,QueryError,RuntimeModelError,
+    TypeCatalogError,TypeCheckError}.scala,
+    core/src/main/scala/vql/logic/ParsedQuery.scala,
+    core/src/main/scala/vql/parser/VagueQueryParser.scala,
+    core/src/main/scala/vql/fragment/FragmentCheck.scala,
+    core/src/main/scala/examples/VagueDemo.scala
+  the diffs of d9a3480 and 5fad74f under core/src/main, the diff of 6a3ac39
+    for vql/sampling, vql/result, vql/semantics, vql/typed and lexer, and
+    VagueQuantifier.scala at b857d06
+  the paper, section 4 and Definition 2 (formula (2), "random sample (with
+    replacement) of size |S| ≥ f(ε, α)")
+  hdr-rng: core/src/main/scala/com/risquanter/hdr/HDR.scala:35-90
+read-in-part:
+  docs/TODOS.md:594-640 and 739-799 (T-015, T-019, T-020), CHANGELOG.md and
+    core/src/test/scala/vql/sampling/SamplingSpec.scala by search,
+    core/src/test/scala/vql/semantics/VagueSemanticsTypedSpec.scala:1-110
+  register: modules/server/.../foladapter/QueryResponseBuilder.scala,
+    QueryServiceLive.scala and QueryProblem.scala by search for the changed
+    types, docs/dev/TODO.md entry 72 by search
+discharged:
+  1 adversarial line scan — 5 findings reported — a sample of one element of
+    a larger range has the interval (p, p) (SampleSizeCalculator.scala:80,
+    103, reached from TypedSemantics.scala:162-172 when z ≤ 2ε); a share on
+    the edge of the acceptance range is refused (Quantifier.scala:127-142,
+    162-168, reached from VagueQueryResult.scala:91 and :43); an alpha at or
+    below 2^-53 throws inverseCDF's message (NormalApprox.scala:80-82, reached
+    from ProportionEstimator.scala:349); a whole percentage prints one low and
+    a 99.9% level prints as 100% (VagueQueryResult.scala:71,
+    ProportionEstimator.scala:94-96); the answer list reads `(a,)`, `()` and
+    `(a, a)` (VagueQueryParser.scala:206-211)
+  2 removed-behaviour audit — PASS — the special case N = 1 is held by the
+    formula at SampleSizeCalculator.scala:52; `SamplingParams.exact` by
+    EvaluationMode.Exact at :20 and the require at ProportionEstimator.scala:
+    241-245; the Set's removal of duplicates by OrderedDomain.of
+    (RuntimeModel.scala:40) and the sorted positions (HDRSampler.scala:81);
+    the sorted names of a validation refusal by keepNames (QueryError.scala:
+    124-125); the written order of answer variables by the two reverses
+    (VagueQueryParser.scala:209, 211); VagueQuantifier's range checks by
+    Quantifier.mk* and checkedQuantifier (VagueQueryParser.scala:171-181)
+  3 cross-module tracing — 1 finding reported — the limit of four answer
+    variables is reached from VagueQueryParser.scala:117 only, and
+    `ParsedQuery(...)` at ParsedQuery.scala:40 builds a query past it;
+    register reads satisfied, proportion and the two Vectors' sizes
+    (QueryResponseBuilder.scala) and neither isExact nor an interval; its
+    task list entry 72 names every changed case
+  4 state and interleaving — discharged: the library holds no shared mutable
+    state
+  5 invariant reconstruction — 2 findings reported — n lies in [1, N]
+    (SampleSizeCalculator.scala:54); Exact gives n = N (:20,
+    HDRSampler.scala:66, ProportionEstimator.scala:241-245); the margin of the
+    size the formula asks for is at most ε at every count of successes (12 609
+    cases executed); the estimate lies in its interval
+    (ProportionEstimator.scala:35-39); range extraction stays exhaustive
+    (TypedSemantics.scala:142); a refusal `mk` throws holds at most 8 range
+    names and 4 answer names (ParsedQuery.scala:111 precedes :121 and :131).
+    Findings: "Exact gives a one-value interval and a significant result"
+    fails for an empty range (TypedSemantics.scala:361-371) and on an edge
+    share; a numeral or a variable name may hold a decimal part longer than
+    64 characters (TokenText.scala:41-42, Term.scala:68)
+  6 design altitude and if/else — 1 finding reported — the alpha bound sits in
+    SamplingParams.scala:25-28 and not in NormalApprox.twoTailedCritical,
+    which a second caller reaches. No if/else in scope branches on a value's
+    cases
+  7 terminology freshness (meaning level) — discharged: no glossary
+  8 inline verification — every finding CONFIRMED by execution on the JVM and
+    on Node, in specs compiled from a scratch directory and not kept; dropped:
+    a difference between the platforms in a sample size or an interval (the
+    two outputs differ only where a Double is printed, which is T-020); the
+    corrected interval's coverage (mean 0.951 to 0.956 over every true share
+    for six range sizes, by enumeration of the hypergeometric distribution);
+    isExact against estimate.mode, which state two facts. Suite: sbt -batch
+    test pass, JVM and Node
+the nine areas:
+  A1 sample-size formula, rearranged — PASS — SampleSizeCalculator.scala:49-54;
+    equal to the exact rational ceiling in 850 executed cases; N for ε² = 0
+    and 1 for z = 0
+  A2 alpha bound — admits every alpha above 2^-53, each with a finite critical
+    value (8.2095 at the smallest) — SamplingParams.scala:25-28; finding under
+    item 6
+  A3 mkConst and mkNumeral — PASS against ADR-007 C8 — Term.scala:55-71,
+    reached from TermParser.scala:56, 109 with lexer text only; finding under
+    item 5 on the decimal's parts
+  A4 enum cases and the order of refusals — PASS — NestingBound.scala:57-91,
+    QueryError.scala:77-86, ParsedQuery.scala:111-138; each reshaped case
+    changes arity, so a consumer's match stops compiling
+  B5 finite population correction — the method PASS, the sample of one a
+    finding — SampleSizeCalculator.scala:90-107
+  B6 exact sample-size formula — PASS — SampleSizeCalculator.scala:41-56,
+    derived from p(1−p)/n × (N−n)/(N−1) = p(1−p)/n₀
+  B7 public signatures and result types — PASS — VagueSemantics.scala:72-88,
+    EvaluationOutput.scala:20-23, VagueQueryResult.scala:26-34, 85-99,
+    ProportionEstimator.scala:20-39
+  B8 the 64-character limit — PASS — Lexer.scala:100-101, 157-158,
+    TokenText.scala:9-12; offsets executed at 64, 65 and an unterminated 65
+  B9 isExact against estimate.mode — PASS as two facts — VagueQueryResult.scala:
+    50, 60; finding under item 5 for the empty range
+controls located for the security tier:
+  the nesting check — NestingBound.check, NestingBound.scala:57-74, reached
+    from FOLParser.scala:69 and VagueQueryParser.scala:59. The two parseTokens
+    entries (FOLParser.scala:40, VagueQueryParser.scala:92) run no check
+  the token length — Lexer.scala:100-101 and 157-158, reached through
+    Lexer.lexWithDecimals from FOLParser.scala:31 and VagueQueryParser.scala:58.
+    A lexer passed to FOLParser.parseWithLexer is outside it
+  the answer-variable limit and the cut of names — ParsedQuery.scala:111-114,
+    QueryError.scala:124-125, reached from VagueQueryParser.scala:117. The
+    case-class constructor at ParsedQuery.scala:40 is outside both
+  the text bounds of a tree — Term.scala:39-71, reached from
+    TermParser.scala:56, 104-130
+escalated:
+  core/src/main/scala/vql/error/QueryError.scala:218-223 — BindError.details
+    holds one error per failing atom, so its size follows the text up to the
+    nesting limits (the fields of a refusal that reports on a caller's text)
+    → security
+  core/src/main/scala/vql/error/QueryError.scala:241-250 —
+    UnboundVariableError.boundVariables holds every key of the caller's answer
+    tuple (the fields of a refusal that reports on a caller's text) → security
+  core/src/main/scala/parser/NestingBound.scala:16,
+    core/src/main/scala/vql/error/QueryError.scala:77-86,
+    core/src/main/scala/vql/logic/ParsedQuery.scala:111-114 — carried over
+    from the routine entry above, unjudged here: a pre-parse check on a
+    caller's text and the fields of refusals that report on it → security
+```

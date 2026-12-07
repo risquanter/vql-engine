@@ -111,6 +111,7 @@ class TermSpec extends FunSuite:
     intercept[IllegalArgumentException](mkConst("a" * 65))
     intercept[IllegalArgumentException](mkNumeral("9" * 65))
     intercept[IllegalArgumentException](mkNumeral("9" * 64 + "." + "9" * 65))
+    intercept[IllegalArgumentException](mkNumeral("9" * 100 + ".5"))
 
   test("mkFn refuses a relation and punctuation as a function name"):
     for op <- List("<", "=", "(", ",") do intercept[IllegalArgumentException](mkFn(op, Nil))

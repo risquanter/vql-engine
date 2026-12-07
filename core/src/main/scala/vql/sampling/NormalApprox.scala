@@ -76,9 +76,19 @@ object NormalApprox:
     end if
   end inverseCDF
 
-  /** The z with `P(|Z| > z) = alpha` for a standard normal Z. Requires `alpha` in (0, 1). */
+  /**
+   * Whether `alpha` has a two-tailed critical value: it lies in (0, 1), and `1 − alpha/2` is below
+   * 1 as a `Double`. An alpha so small that `1 − alpha/2` rounds to 1 has none.
+   */
+  def hasCriticalValue(alpha: Double): Boolean =
+    alpha > 0.0 && alpha < 1.0 && 1.0 - alpha / 2.0 < 1.0
+
+  /** The z with `P(|Z| > z) = alpha` for a standard normal Z. Requires `hasCriticalValue(alpha)`. */
   def twoTailedCritical(alpha: Double): Double =
-    require(alpha > 0.0 && alpha < 1.0, s"alpha must be in (0,1), got $alpha")
+    require(
+      hasCriticalValue(alpha),
+      s"alpha must be in (0,1) and large enough for a critical value, got $alpha",
+    )
     inverseCDF(1.0 - alpha / 2.0)
 
   /**
