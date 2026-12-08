@@ -270,8 +270,11 @@ SQL
 SELECT y
 FROM   leaf_descendant_of r
 GROUP  BY y
-HAVING 3 * COUNT(*) FILTER (WHERE high_loss(r.x)) >= 2 * COUNT(*);
+HAVING 30 * COUNT(*) FILTER (WHERE high_loss(r.x)) >= 17 * COUNT(*);
 ```
+
+The query carries the default tolerance of 1/10, so it accepts a share of at
+least 2/3 − 1/10 = 17/30.
 
 `GROUP BY` produces no group without rows, which matches Definition 2's
 non-empty range ("S ≠ ∅") and the first rule of §3.2. The second rule of §3.2,

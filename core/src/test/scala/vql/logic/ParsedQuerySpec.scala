@@ -212,6 +212,28 @@ class ParsedQuerySpec extends FunSuite:
     )
   }
 
+  test("a free scope variable must be the quantified variable or an answer variable") {
+    val leaf             = Atom(FOL("leaf", List(mkVar("x"))))
+    val hasLoss          = Atom(FOL("has_loss", List(mkVar("z"))))
+    val (problem, text)  = problemOf(mk(mkAbout(1, 2), VariableText.of("x"), leaf, hasLoss, Nil))
+    assertEquals(problem, ValidationProblem.ScopeVariablesNotAnswered(List(VariableText.of("z")), 0, Nil))
+    assertEquals(text, "Scope variables z must be the quantified variable or answer variables ")
+
+    assertEquals(mk(mkAbout(1, 2), VariableText.of("x"), leaf, hasLoss, List(VariableText.of("z"))).scope, hasLoss)
+    assertEquals(mk(mkAbout(1, 2), VariableText.of("x"), leaf, mkExists("z", hasLoss), Nil).scope, mkExists("z", hasLoss))
+  }
+
+  test("an unanswered-scope refusal lists eight names in name order and counts the rest") {
+    val names           = List("i", "h", "g", "f", "e", "d", "c", "b", "a")
+    val leaf            = Atom(FOL("leaf", List(mkVar("x"))))
+    val (problem, text) = problemOf(mk(mkAbout(1, 2), VariableText.of("x"), leaf, disjunctionOver("x" :: names), Nil))
+    assertEquals(
+      problem,
+      ValidationProblem.ScopeVariablesNotAnswered(List("a", "b", "c", "d", "e", "f", "g", "h").map(VariableText.of), 1, Nil),
+    )
+    assert(text.startsWith("Scope variables a,b,c,d,e,f,g,h and 1 more must"), text)
+  }
+
   test("mk accepts four answer variables and refuses a fifth") {
     def answers(count: Int): List[VariableText] = List("a", "b", "c", "d", "e").take(count).map(VariableText.of)
     def query(count: Int): ParsedQuery          =

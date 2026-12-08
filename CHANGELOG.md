@@ -78,6 +78,14 @@ version.
   than `ParsedQuery.MaxAnswerVariables` with the new
   `ValidationProblem.TooManyAnswerVariables(limit)`. A consumer's exhaustive
   match over `ValidationProblem` meets the new case.
+- **A free scope variable is the quantified variable or an answer variable.**
+  `ParsedQuery.mk` refuses a scope with any other free variable with the new
+  `ValidationProblem.ScopeVariablesNotAnswered(scopeVariables, omitted,
+  answerVariables)`, which lists at most 8 of the offending names.
+  `Q[>=]^{1/2} x (leaf(x), has_loss(z))` was accepted and failed at
+  evaluation with `UnboundVariableError`. A variable the caller passed only
+  in the answer tuple is now named as an answer variable. A consumer's
+  exhaustive match over `ValidationProblem` meets the new case.
 - **A validation refusal lists at most 8 names.**
   `ValidationProblem.QuantifiedVariableNotInRange` is
   `(variable, rangeVariables, omitted)` and `RangeVariablesNotAnswered` is
@@ -116,6 +124,16 @@ version.
   `ProportionEstimator.estimateFromCount` is
   `(successes, sampleSize, populationSize, mode)`. `ProportionEstimate.toString`
   prints the confidence level of its mode, and none for an exact estimate.
+- **`ProportionEstimate` stores no share and no margin.** Its constructor is
+  `(sampleSize, successes, confidenceInterval, mode)`. `proportion` is
+  `successes / sampleSize`, and 0 with no elements. `marginOfError` is half the
+  interval's width. An estimate whose interval does not hold its counts' share
+  is refused, so "1 of 10" with the interval `(0.9, 0.9)` throws.
+- **`VagueQueryResult` is built only by `fromEstimate`.** Its constructor is
+  private, and it stores `satisfied`, `quantifier`, `domainSize` and
+  `estimate`. `proportion`, `confidenceInterval`, `sampleSize` and
+  `satisfyingCount` read the estimate and return what they returned. A result
+  can no longer state a verdict or a share its counts contradict.
 - **`VagueQueryResult.quantifier` is a `Quantifier`**, and
   `VagueQueryResult.fromEstimate` takes one. `summary` prints it in the paper's
   notation, such as `Q[≥]^{7/10}[tol=0.0]`.
@@ -168,12 +186,15 @@ version.
   public. `FOLPrinter` prints an infix application for exactly these.
 - `NestingFailure.TooManyCommas` and `NestingBound.MaxCommas`;
   `ValidationProblem.TooManyAnswerVariables` and
-  `ParsedQuery.MaxAnswerVariables`; `ParseError.keepFirst` and
+  `ParsedQuery.MaxAnswerVariables`; `ValidationProblem.ScopeVariablesNotAnswered`;
+  `ParseError.keepFirst` and
   `ParseError.andMore`; `ValidationProblem.NamesKept` and
   `ValidationProblem.keepNames`.
 - `NormalApprox.hasCriticalValue`. `twoTailedCritical` requires it, so
   `ProportionEstimator.significantDifference` refuses an alpha with no
-  critical value in the words `SamplingParams` uses.
+  critical value in the words `SamplingParams` uses. It refuses it on entry,
+  so also for an empty estimate, and for two estimates whose shares are both
+  0 or both 1.
 - `Quantifier.acceptsCount(q, successes, total)`, the paper's Definition 2 on
   two counts in exact arithmetic. `Quantifier.accepts` stays for a caller that
   holds a share alone.

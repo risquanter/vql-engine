@@ -717,4 +717,18 @@ class VagueQueryParserSpec extends munit.FunSuite:
     )
   }
 
+  test("a scope variable that is neither the quantified variable nor an answer variable is refused") {
+    assertEquals(
+      parse("Q[>=]^{1/2} x (leaf(x), has_loss(z))"),
+      Left(
+        QueryError.ValidationError(
+          QueryError.ValidationProblem.ScopeVariablesNotAnswered(List(VariableText.of("z")), 0, Nil),
+          SourcePosition.Unknown,
+        )
+      ),
+    )
+    parseOk("Q[>=]^{1/2} x (leaf(x), has_loss(z))(z)")
+    parseOk("Q[>=]^{1/2} x (leaf(x), exists z. has_loss(x, z))")
+  }
+
 end VagueQueryParserSpec

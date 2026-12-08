@@ -4,7 +4,9 @@
 literal kinds. `PRT-D-1` is ruled (§5). §11, added 2026-12-04, holds the fixes
 that the reviews of this release brought: `PRT-D-2` to `PRT-D-6` are ruled.
 §12, added 2026-12-05, bounds commas, answer variables and the names a
-validation refusal holds: `PRT-D-7` and `PRT-D-8` are ruled.
+validation refusal holds: `PRT-D-7` and `PRT-D-8` are ruled. §12.9, added
+2026-12-08, refuses a free scope variable that is neither the quantified
+variable nor an answer variable: `PRT-D-9` is ruled.
 **Version this was read at:** 0.23.0.
 **Target version:** 0.24.0. `Term` gains a case, `TypeCatalog.literalValidators`
 changes type, `TypeCheckError` gains a case, and a number written between
@@ -999,8 +1001,8 @@ sbt test                                             # expected: both platforms 
 - `docs/Architecture.md`: the record-table row of §6.2. No other passage is
   stale.
 
-**What register must do.** On approval this is written once into register's
-`docs/dev/TODO.md`:
+**What register must do.** `CHANGELOG.md` under 0.24.0 records the changes
+register meets:
 
 - adopt 0.24.0 in `PLAN-MITIGATION-DESIGN-VIEW.md` §12;
 - write each of the six entries of `RiskTreeKnowledgeBase.literalValidators`
@@ -1155,14 +1157,21 @@ existing signatures of this object show.
 
 ```scala
 case class ProportionEstimate(
-  proportion: Double,
   sampleSize: Int,
   successes: Int,
   confidenceInterval: (Double, Double),
-  marginOfError: Double,
-  mode: EvaluationMode)
+  mode: EvaluationMode):
+
+  /** The share `successes / sampleSize`, and 0 for an estimate of no elements. */
+  def proportion: Double
+
+  /** Half the width of the confidence interval. */
+  def marginOfError: Double
 
 object ProportionEstimate:
+  /** The share `successes / sampleSize`, and 0 for no elements. */
+  private[sampling] def share(successes: Int, sampleSize: Int): Double
+
   def empty(mode: EvaluationMode): ProportionEstimate
 
 object ProportionEstimator:
@@ -1174,6 +1183,16 @@ object ProportionEstimator:
     mode: EvaluationMode,
   ): ProportionEstimate
 ```
+
+The share and the margin are computed, not stored (approved 2026-12-08). An
+estimate that stored the share beside its counts could hold "1 of 10" and
+90%, and the verdict, read from the counts, then contradicted the printed
+share. The constructor's interval check now refuses such an estimate, because
+the computed share 0.1 lies outside an interval written around 0.9. `share` is
+the one place the division is written: the accessor, `estimate` and
+`estimateFromCount` call it. The check that the share lies in [0, 1] goes,
+because counts the class already requires to be in order cannot give another
+share.
 
 `ProportionEstimate.params` becomes `mode`, because an exact result has no
 sampling settings. `estimate`, `estimateWithSampling`, `adaptiveEstimate` and
@@ -1274,19 +1293,30 @@ result and judges with the rule of `object Quantifier`. Nothing is converted.
 `core/src/main/scala/vql/result/VagueQueryResult.scala`:
 
 ```scala
-case class VagueQueryResult(
+final case class VagueQueryResult private (
   satisfied: Boolean,
-  proportion: Double,
-  confidenceInterval: (Double, Double),
   quantifier: Quantifier,
   domainSize: Int,
-  sampleSize: Int,
-  satisfyingCount: Int,
-  estimate: ProportionEstimate)
+  estimate: ProportionEstimate):
+
+  def proportion: Double                   // estimate.proportion
+  def confidenceInterval: (Double, Double) // estimate.confidenceInterval
+  def sampleSize: Int                      // estimate.sampleSize
+  def satisfyingCount: Int                 // estimate.successes
 
 object VagueQueryResult:
   def fromEstimate(quantifier: Quantifier, estimate: ProportionEstimate, domainSize: Int): VagueQueryResult
 ```
+
+- The result stores no copy of what its estimate holds, and `fromEstimate` is
+  its only builder (approved 2026-12-08). The constructor is private, so
+  `satisfied` is always the verdict on the estimate's counts. The verdict stays
+  a stored field computed in the companion, because ADR-004 §1 allows a data
+  type no methods beyond structural accessors. The class is `final`, so no
+  subclass reaches the constructor. Every reader is unchanged:
+  `result.proportion`, `result.sampleSize`, `result.satisfyingCount` and
+  `result.confidenceInterval` return what they returned. A caller that built a
+  result by hand calls `fromEstimate`.
 
 - `fromEstimate` sets `satisfied` to
   `estimate.sampleSize > 0 && Quantifier.acceptsCount(quantifier, estimate.successes, estimate.sampleSize)`
@@ -1393,7 +1423,9 @@ the functions of `object NormalApprox` in
 
 It is `inverseCDF(1.0 - alpha / 2.0)`, the expression `SamplingParams.zScore`
 holds today. `zScore` calls it, and so does `significantDifference`, whose
-signature is unchanged. The constants `Alpha99`, `AlphaTolerance`,
+signature is unchanged. `significantDifference` computes the critical value
+on entry (approved 2026-12-08), so an alpha with no critical value is refused
+also for an empty estimate and for two estimates with no spread. The constants `Alpha99`, `AlphaTolerance`,
 `ZCritical95` and `ZCritical99` go. Family: the functions of `NormalApprox`,
 where `def inverseCDF(p: Double): Double` is an existing member.
 
@@ -1719,6 +1751,13 @@ Tests to add or change:
   with tolerance 0.1, and refuses a total of 0 and successes outside the total.
 - `VagueQueryResultSpec`: an empty population does not satisfy "at most 3/10",
   and an exact result at the edge of its range is satisfied and significant.
+- `VagueQueryResultSpec`: `VagueQueryResult(…)` does not compile outside the
+  class, and a result from `fromEstimate` reads its share, interval and counts
+  from the estimate.
+- `SamplingSpec`: an estimate's share and margin come from its counts and
+  interval, the empty estimate has the share 0 and the margin 0.5, and
+  "1 of 10" with the interval `(0.9, 0.9)` is refused. The hand-built estimates
+  drop their `proportion` and `marginOfError` arguments. No assertion changes.
 - `VagueSemanticsTypedSpec`, end to end: "at least 4/5" with tolerance 0.1
   over ten elements, seven of them matching, is satisfied and significant. A
   query whose range holds no element is not satisfied and not significant
@@ -1790,7 +1829,9 @@ sbt test                                             # expected: both platforms 
   `evaluateTyped` take
   `answerTuple`, `mode` and `hdrConfig` with no default; the interval's
   correction;
-  `ProportionEstimate.mode`; `LexFailure.TokenTooLong` and the two limits;
+  `ProportionEstimate.mode`; `ProportionEstimate` stores no share and no
+  margin; `VagueQueryResult` is built only by `fromEstimate`;
+  `LexFailure.TokenTooLong` and the two limits;
   `Extract[Double]`'s wider acceptance; `VagueQueryResult.quantifier` is a
   `Quantifier` and `VagueQuantifier` is removed; `rangeElements`,
   `satisfyingElements`, the result of `satisfyingSet` and of `Sampler.sample`
@@ -1799,8 +1840,8 @@ sbt test                                             # expected: both platforms 
   critical value of its level. The entry on a trailing-tokens refusal states
   the size bound that now holds.
 
-**What register must do.** This is written once into entry 72 of register's
-`docs/dev/TODO.md`:
+**What register must do.** `CHANGELOG.md` under 0.24.0 records the changes
+register meets:
 
 - `QueryServiceLive.scala` passes `mode = EvaluationMode.Exact` where it passes
   `samplingParams = SamplingParams.exact`;
@@ -1818,8 +1859,11 @@ sbt test                                             # expected: both platforms 
 - `MitigationScopeResolver.scala` receives a `Vector[Value]` from
   `satisfyingSet`, and adds `.toSet` where it needs a set of node identifiers;
 - `QueryResponseBuilderSpec.scala` builds `rangeElements` and
-  `satisfyingElements` as a `Vector`, and builds the result's quantifier with
-  `Quantifier.mkAtLeast` where it writes `AtLeast(0.5)`;
+  `satisfyingElements` as a `Vector`. It builds its estimate as
+  `ProportionEstimate(sampleSize, successes, confidenceInterval, mode)`, and
+  its result with `VagueQueryResult.fromEstimate` and a quantifier from
+  `Quantifier.mkAtLeast`, where it calls both constructors and writes
+  `AtLeast(0.5)`;
 - the four specs that compare `satisfyingElements.flatMap(…)` with a `Set`
   add `.toSet`;
 - `PLAN-TARGETING-SET-EVALUATION.md` quotes `satisfyingSet` with a `Set`
@@ -1848,8 +1892,7 @@ Outside the gated region: `README.md`, `CHANGELOG.md`,
 `docs/TODOS.md`, `docs/ADR-003.md`, `docs/ADR-004.md`, `docs/ADR-006.md`, `docs/ADR-007.md`,
 `docs/ADR-012.md`, `docs/ADR-015.md`, `docs/ADR-017.md`, `docs/ADR-022.md`,
 `docs/ADR-025.md`, `docs/PLAN-predicate-satisfying-set.md`,
-`.claude/skills/vql-adr-constraints/SKILL.md`, and `docs/dev/TODO.md` in the
-repository `register`.
+and `.claude/skills/vql-adr-constraints/SKILL.md`.
 
 ### 11.10 Phases of §11
 
@@ -2124,7 +2167,7 @@ No verdict is a deviation.
 
 ### 12.4 Open decisions
 
-None. `PRT-D-7` and `PRT-D-8` are ruled.
+None. `PRT-D-7`, `PRT-D-8` and `PRT-D-9` are ruled.
 
 ### 12.5 Verification
 
@@ -2185,8 +2228,8 @@ sbt test                                             # expected: both platforms 
 - `docs/TODOS.md`: T-015 is marked resolved, with the limit of 42 and the
   statement that `parseList` is unchanged.
 
-**What register must do.** This is written once into entry 72 of register's
-`docs/dev/TODO.md`:
+**What register must do.** `CHANGELOG.md` under 0.24.0 records the changes
+register meets:
 
 - `QueryProblem.scala`'s match over `NestingFailure` gains `TooManyCommas`,
   and `NestingProblem` gains the case it maps to;
@@ -2208,9 +2251,8 @@ and `core/src/main/scala/vql/error/QueryError.scala`.
 specs lie under `core/src/test/` and `core/.jvm/src/test/`.
 
 Outside the gated region: `CHANGELOG.md`, `docs/TODOS.md`, `docs/ADR-017.md`,
-`docs/ADR-022.md`, `docs/ADR-024.md`,
-`.claude/skills/vql-code-quality-review/SKILL.md`, and `docs/dev/TODO.md` in
-the repository `register`.
+`docs/ADR-022.md`, `docs/ADR-024.md` and
+`.claude/skills/vql-code-quality-review/SKILL.md`.
 
 ### 12.8 Phases of §12
 
@@ -2219,3 +2261,133 @@ the repository `register`.
 2. **The code.** §12.1, then §12.2, each with its tests. Then the documents of
    §12.6 and the commands of §12.5.
 3. **Release.** As §10 states. The version stays 0.24.0.
+
+### 12.9 `PRT-D-9`, ruled 2026-12-08: a free scope variable is the quantified variable or an answer variable
+
+The user ruled "DECISION 1 PARSE TIME", option A of the security review of
+the open changes, whose coverage entry is in `docs/reviews/REVIEW-main.md`.
+
+**The defect.** The paper's Definition 1 writes the scope as φ(x, y): its free
+variables are the quantified variable and the answer variables.
+`ParsedQuery.mk` tests the range alone. `QueryBinder.bind` gives an unmet
+variable the sort its position expects. So
+`Q[>=]^{1/2} x (leaf(x), has_loss(z))` parses and binds, and
+`TypedSemantics.evaluate` returns `UnboundVariableError(z, Set(x))`. Register's
+ADR-035 §5 treats an evaluation error as a defect, so a mistyped name gives an
+internal fault and a defect log line. When the answer tuple holds `z`, the
+same text evaluates, so a tuple key that is not an answer variable acts as a
+parameter.
+
+**The rule.** `fvFOL(scope) \ {x} ⊆ answerVars`. `ParsedQuery.mk` tests it
+after the two range rules, so a query that breaks a range rule keeps the
+refusal it has today.
+
+`core/src/main/scala/vql/error/QueryError.scala`, in `ValidationProblem`,
+after `RangeVariablesNotAnswered`:
+
+```scala
+/**
+ * `scopeVariables` holds at most [[ValidationProblem.NamesKept]] of the scope's free variables
+ * that are neither the quantified variable nor an answer variable, in name order, and `omitted`
+ * counts those cut.
+ */
+case ScopeVariablesNotAnswered(scopeVariables: List[VariableText], omitted: Int, answerVariables: List[VariableText])
+```
+
+- `field` is "answer_variables", as for `RangeVariablesNotAnswered`.
+- `message` is
+  `s"Scope variables $shown must be the quantified variable or answer variables ${answerVariables.map(_.value).mkString(",")}"`,
+  where `shown` is `FoundationParseError.andMore(scopeVariables.map(_.value).mkString(","), omitted)`.
+  For the example it reads
+  `Scope variables z must be the quantified variable or answer variables `.
+- **The list names the offending variables only.** `RangeVariablesNotAnswered`
+  lists every free range variable other than `x`, answered or not. This case
+  lists the variables the user must change. That choice is mine and
+  reversible: listing every free scope variable other than `x` is the same
+  case with a wider set.
+
+`core/src/main/scala/vql/logic/ParsedQuery.scala`, in `mk`, after the rule
+`y' ⊆ y`:
+
+```scala
+val strayScopeVariables = FOLUtil.fvFOL(phi).map(VariableText.of).toSet - x -- y
+if strayScopeVariables.nonEmpty then
+  val (kept, omitted) = ValidationProblem.keepNames(strayScopeVariables)
+  throw QueryException(
+    QueryError.ValidationError(
+      ValidationProblem.ScopeVariablesNotAnswered(kept, omitted, y),
+      SourcePosition.Unknown,
+    )
+  )
+```
+
+- `mk`'s scaladoc list of validations gains the fourth rule.
+- `VagueQueryParser.parse` already converts the `QueryException` to a `Left`,
+  so it is not edited.
+- The case-class constructor `ParsedQuery(…)` runs no test, as for the range
+  rules, so `UnboundVariableError` stays reachable through it.
+- `QueryBinder.bindSatisfyingFormula` keeps its own test,
+  `TypeCheckError.UnexpectedFreeVar`, which governs a satisfying-set formula
+  and not a query.
+- **Family.** `ScopeVariablesNotAnswered` joins `ValidationProblem`, the enum
+  of what `ParsedQuery.mk` and the answer tuple are refused for. An existing
+  member is
+  `case RangeVariablesNotAnswered(rangeVariables: List[VariableText], omitted: Int, answerVariables: List[VariableText])`.
+  No existing case states a rule on the scope. `TypeCheckError.UnexpectedFreeVar(name)`
+  states a free variable of a satisfying-set formula, is a binding error and
+  holds one name, so it does not denote the same concept.
+- **Primitives.** The names are `VariableText`. `omitted` is a count.
+
+**ADR alignment.**
+
+| Record | Relevant | Verdict | Basis |
+|---|---|---|---|
+| ADR-001 | yes | compliant | `ParsedQuery`'s fields are unchanged. A query that reaches the binder meets the rule. |
+| ADR-002 | yes | compliant | `mk` throws behind `VagueQueryParser.parse`, whose `QueryException` arm converts it. |
+| ADR-006 | yes | compliant | The case joins a pure-data `enum` with a derived `message`. |
+| ADR-012 | yes | compliant | A query that breaks the rule is a `Left` from the boundary. No `require` is added. |
+| ADR-017 | yes | amended | §4 lists the rules `ParsedQuery.mk` enforces. It gains the scope rule. |
+| ADR-022 | yes | amended | The case holds at most 8 names through `keepNames`, as the two range cases do. §1 names it, and states what bounds `BindError.details` and `UnboundVariableError.boundVariables`. |
+| ADR-023 | yes | compliant | `VariableText` is in `lexer`, which `vql.error` already imports. |
+| ADR-003, 004, 007, 014, 015, 018, 020, 024, 025, 026 | no | — | No sampling, layering, port, quantifiability, value, fragment, binder, bound, order or literal change. |
+| ADR-016 | — | Proposed | Not validated against. |
+
+No verdict is a deviation. **What this writes into the corpus:** ADR-017 §4
+gains a third rule, "Every free scope variable other than `x` must be an
+answer variable: `fvFOL(scope) \ {x} ⊆ answerVars`", and the enforcement
+paragraph names `ParsedQuery.mk` for it. ADR-022 §1's list of validation
+cases that hold at most `NamesKept` names gains `ScopeVariablesNotAnswered`.
+**Layer 4:** register's ADR-035 §5 lists the new refusal.
+
+**Verification.**
+
+- `ParsedQuerySpec`: `mk` with scope `has_loss(z)`, range `leaf(x)` and no
+  answer variable throws `ValidationError(ScopeVariablesNotAnswered(List(z), 0, Nil), SourcePosition.Unknown)`.
+  With `z` as an answer variable, `mk` returns the query. A scope
+  `exists z. has_loss(z)` is accepted, because `z` is bound. Nine stray names
+  give eight in name order, `omitted == 1`, and a message ending
+  "and 1 more".
+- `VagueQueryParserSpec`: `Q[>=]^{1/2} x (leaf(x), has_loss(z))` gives the
+  same refusal as a `Left`. This is the end-to-end case through the public
+  boundary.
+- A test that builds a query through `mk` or the parser whose scope names a
+  variable supplied only by the answer tuple is the behaviour this rule
+  refuses. Each such test is listed in the completion report, and its query
+  gains the variable as an answer variable.
+
+```bash
+sbt test   # expected: both platforms pass
+```
+
+**Consumer documents.** `docs/VagueQuantifiers.md`, "Variable Scoping Rules",
+gains the scope rule. `CHANGELOG.md` under 0.24.0: "Added"
+`ValidationProblem.ScopeVariablesNotAnswered`. "Changed (breaking)": a query
+whose scope has a free variable that is neither the quantified variable nor an
+answer variable is refused by `VagueQueryParser.parse`. It was accepted and
+failed at evaluation with `UnboundVariableError`. `README.md` and
+`docs/Architecture.md` state no validation rule, so neither becomes stale.
+
+**Files.** `core/src/main/scala/vql/error/QueryError.scala` and
+`core/src/main/scala/vql/logic/ParsedQuery.scala` are on the inventory.
+Outside the gated region: `CHANGELOG.md`, `docs/VagueQuantifiers.md`,
+`docs/ADR-017.md` and `docs/ADR-022.md`.

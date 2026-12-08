@@ -69,9 +69,9 @@ object QueryError:
   // ==================== Validation Errors ====================
 
   /**
-   * Why a well-formed query is refused: it breaks a rule `ParsedQuery.mk` enforces on the range or
-   * the answer variables (ADR-017 §4), or its answer tuple lacks a value or holds one of another
-   * sort.
+   * Why a well-formed query is refused: it breaks a rule `ParsedQuery.mk` enforces on the range,
+   * the scope or the answer variables (ADR-017 §4), or its answer tuple lacks a value or holds one
+   * of another sort.
    */
   enum ValidationProblem:
     /**
@@ -86,6 +86,13 @@ object QueryError:
      */
     case RangeVariablesNotAnswered(rangeVariables: List[VariableText], omitted: Int, answerVariables: List[VariableText])
 
+    /**
+     * `scopeVariables` holds at most [[ValidationProblem.NamesKept]] of the scope's free variables
+     * that are neither the quantified variable nor an answer variable, in name order, and `omitted`
+     * counts those cut.
+     */
+    case ScopeVariablesNotAnswered(scopeVariables: List[VariableText], omitted: Int, answerVariables: List[VariableText])
+
     /** More than `limit` answer variables. */
     case TooManyAnswerVariables(limit: Int)
     case MissingAnswerValue(variable: VariableText)
@@ -95,6 +102,7 @@ object QueryError:
     def field: String = this match
       case QuantifiedVariableNotInRange(_, _, _) => "quantified_variable"
       case RangeVariablesNotAnswered(_, _, _)    => "answer_variables"
+      case ScopeVariablesNotAnswered(_, _, _)    => "answer_variables"
       case TooManyAnswerVariables(_)             => "answer_variables"
       case MissingAnswerValue(_)                 => "answer_tuple"
       case AnswerSortMismatch(_, _, _)           => "answer_tuple"
@@ -105,6 +113,9 @@ object QueryError:
       case RangeVariablesNotAnswered(rangeVariables, omitted, answerVariables) =>
         val shown = FoundationParseError.andMore(rangeVariables.map(_.value).mkString(","), omitted)
         s"Range variables $shown must be subset of answer variables ${answerVariables.map(_.value).mkString(",")}"
+      case ScopeVariablesNotAnswered(scopeVariables, omitted, answerVariables) =>
+        val shown = FoundationParseError.andMore(scopeVariables.map(_.value).mkString(","), omitted)
+        s"Scope variables $shown must be the quantified variable or answer variables ${answerVariables.map(_.value).mkString(",")}"
       case TooManyAnswerVariables(limit)                                       =>
         s"A query holds at most $limit answer variables"
       case MissingAnswerValue(variable)                                        =>

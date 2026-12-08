@@ -84,7 +84,8 @@ object ParsedQuery:
    * Validation, in this order:
    *   1. `y` holds at most [[MaxAnswerVariables]] names;
    *   2. the quantified variable `x` must occur free in `r`;
-   *   3. every other free variable of `r` must be an answer variable (`y' ⊆ y`).
+   *   3. every other free variable of `r` must be an answer variable (`y' ⊆ y`);
+   *   4. every free variable of `phi` other than `x` must be an answer variable.
    *
    * @param q
    *   Quantifier Q[op]^{k/n}
@@ -133,6 +134,17 @@ object ParsedQuery:
       throw QueryException(
         QueryError.ValidationError(
           ValidationProblem.RangeVariablesNotAnswered(kept, omitted, y),
+          SourcePosition.Unknown,
+        )
+      )
+
+    // Paper constraint: the scope φ(x,y) has no free variable beyond x and y
+    val strayScopeVariables = FOLUtil.fvFOL(phi).map(VariableText.of).toSet - x -- y
+    if strayScopeVariables.nonEmpty then
+      val (kept, omitted) = ValidationProblem.keepNames(strayScopeVariables)
+      throw QueryException(
+        QueryError.ValidationError(
+          ValidationProblem.ScopeVariablesNotAnswered(kept, omitted, y),
           SourcePosition.Unknown,
         )
       )

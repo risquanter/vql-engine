@@ -265,7 +265,7 @@ critical_risk: [sql_injection, ransomware]
 3. **Proportion**: 2/4 = 0.5
 4. **Quantifier**: AtLeast(3/4) with ε=0.1 → check 0.5 ≥ 0.65 → **FALSE**
 
-Result: `VagueQueryResult(satisfied=false, proportion=0.5, domainSize=4, sampleSize=4, satisfyingCount=2)`
+Result: `satisfied` is false, `proportion` 0.5, `domainSize` 4, `sampleSize` 4 and `satisfyingCount` 2
 
 ---
 
@@ -276,6 +276,8 @@ Validation is stated over the **free** variables of the range formula
 
 - Quantified variable `x` must occur free in the range formula
 - Every other free range variable must be an answer variable (`y' ⊆ y`)
+- Every free scope variable other than `x` must be an answer variable, as the
+  scope is φ(x, y)
 - `forall`/`exists` in the range or scope formula bind their own variables
 
 ```
