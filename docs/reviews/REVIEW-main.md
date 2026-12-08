@@ -1670,3 +1670,141 @@ escalated:
     fromEstimate tying the two (wire contract, changed error-path semantics,
     design judgment) → complex
 ```
+
+```
+COVERAGE  tier=complex  scope=File scope source 1, named by the user: the four
+          items the routine entry above and the security entry at :1462
+          escalated, now commits b382677 and fc8e280 on main (`git show`
+          of each), read at fc8e280. The oracle is §11.2 and §12.9 of
+          docs/PLAN-printer-round-trip.md. The routine tier's conformance and
+          convention checks were not repeated. The approval token
+          .claude/protocol/approved was read with the Read tool. The three
+          incoming entries (:1361, :1462, :1591) were consumed under the three
+          rules; B9 of the entry at :1219 (isExact against estimate.mode) is
+          not re-run.
+read-in-full:
+  CLAUDE.md, docs/WORKING-INSTRUCTIONS.md, docs/PLAN-printer-round-trip-INVENTORY.md,
+    .claude/protocol/approved
+  .claude/skills/{vql-code-quality-review,vql-adr-constraints,vql-supply-chain}/SKILL.md
+  docs/PLAN-printer-round-trip.md:1082-1434 (§11.2), 1661-1725 (§11.6),
+    1808-1906 (§11.8-§11.10), 2121-2393 (§12.3-§12.9)
+  docs/ADR-{001,002,003,004,006,012,017,020,022,023,024,025}.md,
+    docs/TECHNICAL-DEBT.md, docs/TODOS.md:739-799 (T-019, T-020)
+  core/src/main/scala/vql/logic/ParsedQuery.scala,
+    core/src/main/scala/vql/error/QueryError.scala,
+    core/src/main/scala/vql/sampling/{ProportionEstimator,NormalApprox,
+    SamplingParams,SampleSizeCalculator,Sampler,HDRSampler}.scala,
+    core/src/main/scala/vql/result/{VagueQueryResult,EvaluationOutput}.scala,
+    core/src/main/scala/vql/parser/VagueQueryParser.scala,
+    core/src/main/scala/vql/typed/{QueryBinder,TypedSemantics}.scala,
+    core/src/main/scala/vql/semantics/VagueSemantics.scala,
+    core/src/main/scala/vql/quantifier/Quantifier.scala,
+    core/src/main/scala/logic/FOLUtil.scala
+  core/src/test/scala/vql/result/VagueQueryResultSpec.scala
+read-in-part:
+  CHANGELOG.md:1-245; core/src/main/scala/lexer/TokenText.scala:70-109;
+    core/src/main/scala/logic/Term.scala:20-41;
+    core/src/test/scala/vql/logic/ParsedQuerySpec.scala:1-80 and the diff's
+    215-235; core/src/test/scala/vql/parser/VagueQueryParserSpec.scala, the
+    diff's 720-732; core/src/test/scala/vql/sampling/SamplingSpec.scala, the
+    diff's hunks; core/src/test/scala/vql/semantics/VagueSemanticsTypedSpec.scala:
+    640-740; core/src/test/scala/vql/typed/CompoundRangeSpec.scala:105-134;
+    docs/reviews/REVIEW-main.md:905-916, 1160-1224, 1361-1672.
+    register: modules/server/.../foladapter/QueryResponseBuilder.scala,
+    modules/server/src/test/.../foladapter/QueryResponseBuilderSpec.scala:1-80,
+    modules/common/.../http/errors/QueryProblem.scala:300-330, 555-604;
+    modules/ searched for ProportionEstimate, VagueQueryResult,
+    significantDifference, marginOfError, ScopeVariablesNotAnswered,
+    RangeVariablesNotAnswered, UnboundVariableError, ValidationProblem,
+    fromEstimate, isExact, satisfyingCount, confidenceInterval, EvaluationMode,
+    answerTuple, evaluateTyped; build.sbt pins vql-engine 0.23.0
+discharged:
+  1 adversarial line scan — PASS — ParsedQuery.scala:142-150 (the set
+    difference `- x -- y` is left-associative; VariableText.of on a tree name
+    is total for every name Term.mkVar admits, Term.scala:39-41, and rangeVars
+    at :53-54 makes the same call; the rule runs after :112, :122 and :132, so
+    a query that also breaks a range rule keeps that refusal);
+    QueryError.scala:94, 105, 116-118 (the message's empty answer list prints
+    as the plan's §12.9 states); ProportionEstimator.scala:33-43, 117-119 (the
+    require reads a def over the two constructor Ints; share is one division
+    and 0 for no elements, so empty's share 0 lies in (0, 1)); :343 (the
+    critical value is computed once, before the two zero tests at :351 and
+    :359, with twoTailedCritical's own require and message, NormalApprox.
+    scala:87-92); VagueQueryResult.scala:21-40, 112-118 (apply and copy take
+    the private constructor's access, pinned at VagueQueryResultSpec.scala:
+    192-198; the four defs read the estimate)
+  2 removed-behaviour audit — PASS — the stored share is re-established as
+    share(successes, sampleSize) at ProportionEstimator.scala:40, 118-119, and
+    the removed require(proportion in [0, 1]) by the counts' require at :28-31,
+    which bounds every share the division can give; the stored margin as
+    (upper − lower)/2 at :43, the expression both builders computed; the four
+    result fields as defs at VagueQueryResult.scala:28-40, each returning what
+    fromEstimate copied before (estimate.proportion, confidenceInterval,
+    sampleSize, successes); significantDifference's `false` for an empty
+    estimate at an alpha with no critical value is removed by the ruling at
+    PLAN-printer-round-trip.md:1426-1428 and pinned at SamplingSpec.scala:
+    191-194; the evaluation-time refusal of a stray scope variable
+    (TypedSemantics.scala:326-331) is superseded at ParsedQuery.scala:141-150
+    for every query from mk or parse, and stays reachable for a
+    ParsedQuery(...) or a BoundQuery built by hand (VagueSemanticsTypedSpec.
+    scala:675-693)
+  3 cross-module tracing — 1 finding reported — ProportionEstimate(...) is
+    built at ProportionEstimator.scala:123, 175, 267 and in SamplingSpec;
+    VagueQueryResult is built at :112 only, reached from TypedSemantics.scala:
+    156 and :173, VagueQueryResultSpec.scala:23 and :201, CompoundRangeSpec.
+    scala:123; ScopeVariablesNotAnswered is built at ParsedQuery.scala:147 and
+    matched at QueryError.scala:105 and :116 only; register reads satisfied,
+    proportion and the two Vectors' sizes (QueryResponseBuilder.scala:60-64),
+    passes answerTuple = Map.empty (QueryServiceLive.scala:127) and refuses
+    every answer variable before the engine (QueryProblem.scala:304-307), so
+    no register query used a tuple key as a parameter; register's
+    QueryResponseBuilderSpec.scala:46-71 builds both changed shapes by their
+    0.23.0 constructors, and its ParseProblem.fromValidation (QueryProblem.
+    scala:308-322) matches ValidationProblem exhaustively, so both stop
+    compiling at 0.24.0, as plan §11.8:1861-1866 and CHANGELOG.md:81-88,
+    127-136 record; significantDifference has no caller in core main or
+    register. Controls on the parser path for the security tier: unchanged
+    from the entry at :1429-1437, plus the scope rule at ParsedQuery.scala:
+    141-150, reached from VagueQueryParser.scala:117 behind the boundary at
+    :56-76. Finding: fromEstimate(quantifier, estimate, domainSize) at
+    VagueQueryResult.scala:107-118 ties domainSize to estimate.sampleSize by
+    no require; both pipeline callers pass rangeElements.size, which
+    estimateFromCount also receives (TypedSemantics.scala:170, 173)
+  4 state and interleaving — discharged: the library holds no shared mutable
+    state
+  5 invariant reconstruction — the finding of item 3 — held: 0 ≤ successes ≤
+    sampleSize (ProportionEstimator.scala:28-31); the share lies in the
+    interval ± 1e-4 for every builder (:33-37; Exact gives (p, p) at :264 and
+    SampleSizeCalculator.scala:102; Sampled gives the Wilson interval at
+    m ≥ n, which contains p); satisfied is Definition 2 on the counts with
+    sampleSize > 0 guarding acceptsCount's require (VagueQueryResult.scala:
+    113-114, Quantifier.scala:161); isSignificant's point-interval test holds
+    for every exact estimate because the accessor at :40 and the builder at
+    :262 compute share from the same two Ints; fvFOL(scope) \ {x} ⊆ y for
+    every ParsedQuery mk returns (ParsedQuery.scala:142-152), so the binder's
+    environment after the scope holds no name outside x, y and the range's
+    names, and the evaluation environment (TypedSemantics.scala:44, 107)
+    holds every VarRef the scope meets. Not held: sampleSize ≤ domainSize on
+    a VagueQueryResult, and sampleSize == domainSize under Exact
+  6 design altitude — PASS — parse time for the scope rule is the ruling
+    PRT-D-9 (PLAN-printer-round-trip.md:2267); the rule reuses keepNames and
+    the shape of RangeVariablesNotAnswered; the if at ParsedQuery.scala:143,
+    ProportionEstimator.scala:119, :351 and :359 are predicates, and no
+    if/else in scope branches on a value's cases. "exact" names a request in
+    EvaluationMode.Exact and an outcome in isExact; B9 at :1219 recorded them
+    as two facts, and that stands
+  7 terminology freshness (meaning level) — discharged: no glossary
+  8 inline verification — 1 finding kept, PLAUSIBLE: constructible now by a
+    direct call to fromEstimate, not reachable through evaluate; dropped: a
+    VariableText.of throw from the new line (every tree name passed
+    Term.mkVar's admits test; a Term.Var built by its private[logic]
+    constructor is the pre-existing exposure of rangeVars); a changed
+    refusal for a query that breaks both a range rule and the scope rule (the
+    range rules run first); a register query that used a tuple key as a
+    parameter (register passes Map.empty); copy rewriting satisfied (pinned).
+    No test added. Boyscout: VagueQueryParser.scala:53 "breaks a range rule"
+    brought to "breaks a range or scope rule"; `sbt -batch compile` pass, JVM
+    and Node
+escalated:
+  none
+```

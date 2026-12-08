@@ -1159,6 +1159,7 @@ existing signatures of this object show.
 case class ProportionEstimate(
   sampleSize: Int,
   successes: Int,
+  populationSize: Int,                     // §12.10
   confidenceInterval: (Double, Double),
   mode: EvaluationMode):
 
@@ -1296,16 +1297,16 @@ result and judges with the rule of `object Quantifier`. Nothing is converted.
 final case class VagueQueryResult private (
   satisfied: Boolean,
   quantifier: Quantifier,
-  domainSize: Int,
   estimate: ProportionEstimate):
 
+  def domainSize: Int                      // estimate.populationSize, §12.10
   def proportion: Double                   // estimate.proportion
   def confidenceInterval: (Double, Double) // estimate.confidenceInterval
   def sampleSize: Int                      // estimate.sampleSize
   def satisfyingCount: Int                 // estimate.successes
 
 object VagueQueryResult:
-  def fromEstimate(quantifier: Quantifier, estimate: ProportionEstimate, domainSize: Int): VagueQueryResult
+  def fromEstimate(quantifier: Quantifier, estimate: ProportionEstimate): VagueQueryResult
 ```
 
 - The result stores no copy of what its estimate holds, and `fromEstimate` is
@@ -1355,7 +1356,7 @@ object VagueQueryResult:
   a whole percent lies at least `1/total` of a percent away from one.
 - `TypedSemantics.evaluate` passes `query.quantifier` on. The private
   `evaluateOverRange` takes a `Quantifier`. For an empty range it returns
-  `VagueQueryResult.fromEstimate(quantifier, ProportionEstimate.empty(mode), domainSize = 0)`,
+  `VagueQueryResult.fromEstimate(quantifier, ProportionEstimate.empty(mode))`,
   and `emptyResult` is removed (approved 2026-12-08).
 
 No new type: `Quantifier` is the existing type for the concept, in
@@ -2391,3 +2392,171 @@ failed at evaluation with `UnboundVariableError`. `README.md` and
 `core/src/main/scala/vql/logic/ParsedQuery.scala` are on the inventory.
 Outside the gated region: `CHANGELOG.md`, `docs/VagueQuantifiers.md`,
 `docs/ADR-017.md` and `docs/ADR-022.md`.
+
+### 12.10 The estimate holds the size of its population (ruled 2026-12-08)
+
+The complex review of `b382677` and `fc8e280` found that
+`VagueQueryResult.fromEstimate(quantifier, estimate, domainSize)` checks
+nothing between `domainSize` and the estimate. The user ruled on the two
+interval paths below: "in either case it is to be corrected. this makes it not
+a decision but a straightforward".
+
+**The defect.** An interval under `Sampled` is computed from the share, the
+sample size n, the population size N and alpha. The estimate stores the
+interval and drops N. Two things follow.
+
+- A result can be built with a `domainSize` its estimate contradicts.
+  `fromEstimate(q, ProportionEstimate(4, 2, (0.5, 0.5), Exact), 2)` builds, and
+  its `summary` prints "sampled 4 of 2".
+- `ProportionEstimator` computes the interval in two ways.
+  `estimateFromCount`, which the typed pipeline calls, uses
+  `SampleSizeCalculator.confidenceInterval(proportion, sampleSize, populationSize, params)`.
+  `estimate`, which `estimateWithSampling`, `adaptiveEstimate` and
+  `batchEstimate` call, uses the form without N, although each of the three
+  holds `population.size` and draws without repeats. For 25 of 50 elements
+  drawn from 100 at alpha 0.05, the first gives (0.4034, 0.5966) and the second
+  (0.3664, 0.6336). `calculateSampleSize(100, SamplingParams(0.1, 0.05))` is
+  50, chosen so that the margin is at most 0.1. The first interval's margin is
+  0.0966 and the second's is 0.1336, so `estimateWithSampling` returns an
+  estimate that misses the error bound its own sample size was computed for.
+
+**The shapes.** `core/src/main/scala/vql/sampling/ProportionEstimator.scala`:
+
+```scala
+/**
+ * @param populationSize
+ *   Number of elements the sample was drawn from (N)
+ */
+final case class ProportionEstimate private[sampling] (
+  sampleSize: Int,
+  successes: Int,
+  populationSize: Int,
+  confidenceInterval: (Double, Double),
+  mode: EvaluationMode)
+
+object ProportionEstimate:
+  /** The estimate over no elements: every count is 0. */
+  def empty(mode: EvaluationMode): ProportionEstimate           // signature unchanged
+
+object ProportionEstimator:
+  /** The estimate of `predicate` on `sample`, drawn without repeats from `populationSize` elements. */
+  def estimate[A](
+    sample: IndexedSeq[A],
+    predicate: A => Boolean,
+    populationSize: Int,
+    params: SamplingParams,
+  ): ProportionEstimate
+
+  def estimateFromCount(successes: Int, sampleSize: Int, populationSize: Int, mode: EvaluationMode): ProportionEstimate   // unchanged
+```
+
+- **The interval is built only by `estimateFromCount` (ruled 2026-12-08:
+  "apply the same principle then").** With N stored, the interval follows from
+  the other four fields, as the share follows from the counts. The
+  constructor is `private[sampling]` and the class is `final`, so a caller
+  outside the package builds an estimate with `estimateFromCount` or
+  `empty`, and the interval is always the one those counts give. The interval
+  stays a stored field, as `VagueQueryResult.satisfied` does, because it is
+  computed by an operation of `SampleSizeCalculator` and ADR-004 §1 allows a
+  data type "No methods on data types beyond structural accessors". The
+  `require` that the share lies in the interval stays, for code inside the
+  package.
+- The constructor requires `sampleSize <= populationSize`, and
+  `sampleSize == populationSize` under `Exact`, with the messages
+  `estimateFromCount` has today. `estimateFromCount` drops its own two
+  `require`s, which the constructor now states.
+- `estimate` is
+  `estimateFromCount(sample.count(predicate), sample.size, populationSize, EvaluationMode.Sampled(params))`.
+  `estimateWithSampling`, `adaptiveEstimate` and `batchEstimate` pass
+  `population.size`. So every interval of the package is computed by
+  `estimateFromCount`.
+- `estimateFromCount` with no element evaluated returns the whole interval
+  `(0, 1)` and keeps `populationSize`. `empty(mode)` is that estimate for a
+  population of 0.
+- `SampleSizeCalculator.confidenceInterval(proportion, sampleSize, params)` and
+  `marginOfError` stay. They answer for a sample whose population size is not
+  known, and no estimate is built from them.
+
+`core/src/main/scala/vql/result/VagueQueryResult.scala`:
+
+```scala
+final case class VagueQueryResult private (
+  satisfied: Boolean,
+  quantifier: Quantifier,
+  estimate: ProportionEstimate):
+
+  /** Number of elements in the query's range. */
+  def domainSize: Int = estimate.populationSize
+
+object VagueQueryResult:
+  def fromEstimate(quantifier: Quantifier, estimate: ProportionEstimate): VagueQueryResult
+```
+
+- `TypedSemantics.evaluateOverRange` calls `fromEstimate(quantifier, estimate)`
+  at both sites. `result.domainSize`, `isExact` and `summary` return what they
+  returned.
+- **Family.** `populationSize` joins the fields of `ProportionEstimate`, beside
+  `sampleSize: Int`. No field of the class or of `VagueQueryResult` holds N
+  once `domainSize` is a reader. `domainSize` joins the result's readers,
+  beside `def sampleSize: Int = estimate.sampleSize`.
+- **Primitives.** Each `Int` is a count, as in the existing fields.
+
+**Behaviour a caller notices.** The interval of `estimateWithSampling`,
+`adaptiveEstimate` and `batchEstimate` is the interval without repeats, which
+is narrower. A sample that is the whole population gives `(p, p)`.
+`adaptiveEstimate` then meets its error bound at the first sample size in most
+cases; T-019 of `docs/TODOS.md` stays open. No code in `core/src/main` or in
+register calls the three functions.
+
+**ADR alignment.**
+
+| Record | Relevant | Verdict | Basis |
+|---|---|---|---|
+| ADR-003 | yes | compliant | §4 states `estimateFromCount`'s signature, which is unchanged, and that the pipeline's interval carries the finite population correction. Every interval now does. |
+| ADR-004 | yes | compliant | `domainSize` is a structural accessor of a data type. No import is added. |
+| ADR-006 | yes | compliant | §3 has a derivable value computed. `domainSize` is read from the estimate. |
+| ADR-012 | yes | compliant | The two rules are `require`s for what an estimate is (§1). |
+| ADR-017 | yes | compliant | §3 has `domainSize` hold the size of the range's satisfying set. It still does. |
+| ADR-001, 002, 007, 014, 015, 018, 020, 022, 023, 024, 025, 026 | no | — | No binder, boundary, port, quantifiability, value, fragment, refusal, layering, bound, order or literal change. |
+| ADR-016 | — | Proposed | Not validated against. |
+
+No verdict is a deviation, and no record is edited.
+
+**Verification.**
+
+- `VagueQueryResultSpec`, which is outside the package:
+  `ProportionEstimate(10, 1, 10, (0.9, 0.9), EvaluationMode.Exact)` and a
+  `copy` of an estimate with another interval do not compile.
+- `SamplingSpec`: the hand-built estimates of the `significantDifference`
+  tests are built with `estimateFromCount` from the same counts.
+- `SamplingSpec`: `ProportionEstimate(4, 2, 2, (0.5, 0.5), Exact)` and
+  `ProportionEstimate(4, 2, 2, (0.2, 0.8), Sampled(params))` throw.
+  `estimateWithSampling` over 100 elements at `SamplingParams(0.1, 0.05)`
+  returns the estimate `estimateFromCount` returns for the same counts, and
+  its margin is at most 0.1. `estimate` on a sample that is the whole
+  population gives `(p, p)`.
+- `VagueQueryResultSpec`: `fromEstimate(q, estimate)` reads `domainSize` from
+  the estimate.
+- Existing calls gain the population size: the hand-built estimates of
+  `SamplingSpec`, its calls of `estimate`, and the calls of `fromEstimate` in
+  `VagueQueryResultSpec` and `CompoundRangeSpec`. A test that passes its whole
+  population to `estimate` as the sample and asserts an interval around the
+  share names a larger population. Each is listed in the completion report.
+  No assertion is removed or weakened.
+- The pipeline's end-to-end tests in `VagueSemanticsTypedSpec` run unchanged.
+
+```bash
+sbt test   # expected: both platforms pass
+```
+
+**Consumer documents.** `CHANGELOG.md` under 0.24.0: `ProportionEstimate`
+holds `populationSize`; `fromEstimate` takes two arguments; `estimate` takes
+`populationSize`; the three sampling entries return the interval without
+repeats. `docs/VagueQuantifiers.md`, "Check quantifier", names
+`fromEstimate(quantifier, estimate)`. `docs/Architecture.md` names
+`fromEstimate` without its arguments, and `README.md` does not name it.
+
+**Files.** `core/src/main/scala/vql/sampling/ProportionEstimator.scala`,
+`core/src/main/scala/vql/result/VagueQueryResult.scala` and
+`core/src/main/scala/vql/typed/TypedSemantics.scala` are on the inventory.
+Outside the gated region: `CHANGELOG.md` and `docs/VagueQuantifiers.md`.

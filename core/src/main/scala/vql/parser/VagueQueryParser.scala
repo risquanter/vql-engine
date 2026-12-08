@@ -50,7 +50,7 @@ object VagueQueryParser:
    *
    * `Left(QueryError.ParseError)` when the text is no query, or when its tokens cross a limit of
    * [[NestingBound]] before any parsing. `Left(QueryError.ValidationError)` when a parsed query
-   * breaks a range rule. An exception that is neither the parsers' own failure
+   * breaks a range or scope rule. An exception that is neither the parsers' own failure
    * nor a `QueryException` propagates.
    */
   def parse(s: String): Either[QueryError, ParsedQuery] =
