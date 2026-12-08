@@ -1,4 +1,5 @@
-val scala3Version = "3.9.0"
+
+val scala3Version = "3.10.1"
 
 ThisBuild / organization := "com.risquanter"
 ThisBuild / version      := "0.24.0"
