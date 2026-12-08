@@ -16,6 +16,16 @@ bind: a rule kept only in a document nothing loads binds no session.
   plan is ready.** It routes to the decision records in `docs/` that bear on the
   kind of work in hand. The records are then read in full; the skill holds none of
   their content.
+- The global skill `algebraic-structure`, with `vql-algebraic-structure`
+  (`.claude/skills/vql-algebraic-structure/SKILL.md`) — **before writing the
+  signatures of a plan, before writing a signature echo, and before editing an
+  operation under `core/`.** The global skill holds the structures a plan and an
+  echo must name, their laws, the check, and the four outcomes the check states.
+  The project skill holds this library's instance of each.
+- The global skill `family-search`, with the "Family search" section of
+  `vql-code-quality-review` — **before writing the signatures of a plan, before
+  writing a signature echo, and before adding a type or a member.** The global skill
+  holds the search and its four outcomes. The section holds this library's families.
 
 The global instructions (`~/.claude/CLAUDE.md`) and the global skills bind here as
 in every repository. Three of them are named because a step below depends on them:
@@ -96,9 +106,14 @@ fails one is a draft, however it is titled and however it was approved in chat.
 
 1. **Exact signatures.** Every new or changed function, type and public entry point
    is written out as copy-pasteable Scala, not described in prose. Every new type,
-   case or object carries its family: the existing family it joins, the file that
-   family lives in with one existing member quoted, and either the existing type it
-   reuses or the statement that none denotes the same concept. Every `String` or
+   case, field, object or method carries its family-search outcome in the words of
+   the global skill `family-search`: reuse, generalise, replace or keep, with the
+   existing member quoted or the difference stated. A plan proposes only members
+   whose outcome is replace or keep. Every new or changed
+   operation carries its structure outcome, one line in the words of the global
+   skill `algebraic-structure`: holds, none, recast or repair. A recast or a repair is
+   resolved in the plan, so the signature written is the one that follows from it.
+   Every `String` or
    other raw primitive in a signature carries either the opaque type that replaces it
    (`TypeId`, `SymbolName`, or a new one) or the reason none applies. A sort or a
    symbol name in `vql.error` is a `TypeId` or a `SymbolName` from `vql.id` (ADR-023).
@@ -150,10 +165,12 @@ In its own turn, before the edit:
 4. **Halt** — no edits until an accepted signal. An echo answered in the turn it was
    written authorizes nothing.
 
-The echo carries three findings: the algebraic structure the operation takes part in
-(aggregation, validation, transformation, sequencing, traversal), the reachability of
-every type it names from the package being edited under ADR-004's import direction,
-and the family search for every new type.
+The echo carries three findings: the algebraic structure each operation takes part
+in, the reachability of every type it names from the package being edited under
+ADR-004's import direction, and the family-search outcome of every new member, in the
+words of the global skill `family-search`. The structure names are structures with
+laws, not descriptions. The global skill `algebraic-structure` holds what each one is, how
+to test it, and the outcome line the echo states for each operation.
 
 ## Mechanical enforcement
 
@@ -223,6 +240,9 @@ They are repointed at `docs/archive/plans/DONE_$P.md` in the same pass.
 | `docs/PLAN-*-INVENTORY.md` | Each approved plan's file inventory; written only by the user |
 | `docs/WORKING-INSTRUCTIONS.md` | The phase protocol, code standards, ADR lifecycle, report formats |
 | `.claude/skills/vql-adr-constraints/SKILL.md` | Which decision records bear on a change, and where records meet |
+| `~/.claude/skills/algebraic-structure/SKILL.md` (global) | The algebraic structures, their laws, the structure check and its four outcomes; run for a plan, an echo and a review |
+| `~/.claude/skills/family-search/SKILL.md` (global) | The family search and its four outcomes; run for a plan, an echo and a review |
+| `.claude/skills/vql-algebraic-structure/SKILL.md` | This library's instance of each structure, and its meanings of "validation" |
 | `.claude/skills/vql-code-quality-review/SKILL.md` | The criteria the review tiers apply, including the library's security checklist |
 | `.claude/skills/vql-supply-chain/SKILL.md` | Dependency pins, the adoption cooldown, the trust policy, what is verified |
 | `docs/reviews/` | The coverage entries the review tiers write, one file per branch |

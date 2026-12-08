@@ -74,6 +74,9 @@ For every new field, parameter, case or function parameter in scope:
 
 ### Family search
 
+The search, its four outcomes and the form of an outcome line are in the
+global skill `family-search`. This section holds vql-engine's families for it.
+
 The answers come from the repository, never from this table. A table goes stale
 as the code moves, and the code does not. The table names where each family
 lived when it was written, and the command that finds its members now. Run
@@ -113,6 +116,16 @@ and `TooManyOperators(limit: Int)`. The answers follow from it:
 The refusal is therefore `case TooManyCommas(limit: Int)` in
 `NestingFailure`, not a new enum. It is named for what the pass counts. Every
 consumer that already matches `NestingFailure` meets it as one more case.
+
+### Algebraic structure
+
+For every operation the change adds or alters, run the check of the global
+skill `algebraic-structure` against the code as written, and state its outcome
+in that document's words: **holds**, **none**, **recast** or **repair**. That
+document holds the structures, their laws, the check and the severities.
+This library's instance of each structure is in
+`.claude/skills/vql-algebraic-structure/SKILL.md`. An outcome that differs from the line the plan
+or the echo stated is a **MUST-FIX** of plan conformance.
 
 ### `if`/`else` checklist — every `if` in a file in scope
 
