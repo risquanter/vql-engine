@@ -177,8 +177,8 @@ class SamplingSpec extends FunSuite:
 
   test("an alpha with no critical value is refused by both of its readers") {
     val mode     = EvaluationMode.Sampled(SamplingParams.default)
-    val half     = ProportionEstimate(0.5, 100, 50, (0.4, 0.6), 0.1, mode)
-    val oneThird = ProportionEstimate(0.37, 100, 37, (0.27, 0.47), 0.1, mode)
+    val half     = ProportionEstimate(100, 50, (0.4, 0.6), mode)
+    val oneThird = ProportionEstimate(100, 37, (0.27, 0.47), mode)
 
     assert(NormalApprox.hasCriticalValue(0.05))
     assert(!NormalApprox.hasCriticalValue(1e-17))
@@ -187,6 +187,11 @@ class SamplingSpec extends FunSuite:
       ProportionEstimator.significantDifference(half, oneThird, 1e-17)
     }
     assert(refused.getMessage.contains("alpha"), refused.getMessage)
+
+    val empty = ProportionEstimate.empty(mode)
+    intercept[IllegalArgumentException](ProportionEstimator.significantDifference(empty, half, 1e-17))
+    val none = ProportionEstimate(10, 0, (0.0, 0.0), EvaluationMode.Exact)
+    intercept[IllegalArgumentException](ProportionEstimator.significantDifference(none, none, 1e-17))
   }
 
   test("every alpha at an end of the admitted range gives a finite critical value, sample size and interval") {
@@ -527,29 +532,23 @@ class SamplingSpec extends FunSuite:
     val params = SamplingParams.default
 
     val estimate1 = ProportionEstimate(
-      proportion = 0.3,
       sampleSize = 100,
       successes = 30,
       confidenceInterval = (0.21, 0.39),
-      marginOfError = 0.09,
       mode = EvaluationMode.Sampled(params),
     )
 
     val estimate2 = ProportionEstimate(
-      proportion = 0.7,
       sampleSize = 100,
       successes = 70,
       confidenceInterval = (0.61, 0.79),
-      marginOfError = 0.09,
       mode = EvaluationMode.Sampled(params),
     )
 
     val estimate3 = ProportionEstimate(
-      proportion = 0.35,
       sampleSize = 100,
       successes = 35,
       confidenceInterval = (0.26, 0.44),
-      marginOfError = 0.09,
       mode = EvaluationMode.Sampled(params),
     )
 
@@ -571,12 +570,24 @@ class SamplingSpec extends FunSuite:
     intercept[IllegalArgumentException](NormalApprox.twoTailedCritical(1.0))
   }
 
+  test("an estimate's share and margin come from its counts and interval, so a contradicting interval is refused") {
+    val exact = ProportionEstimate(10, 1, (0.1, 0.1), EvaluationMode.Exact)
+    assertEquals(exact.proportion, 0.1)
+    assertEquals(exact.marginOfError, 0.0)
+
+    val empty = ProportionEstimate.empty(EvaluationMode.Exact)
+    assertEquals(empty.proportion, 0.0)
+    assertEquals(empty.marginOfError, 0.5)
+
+    intercept[IllegalArgumentException](ProportionEstimate(10, 1, (0.9, 0.9), EvaluationMode.Exact))
+  }
+
   test("a difference is judged at the critical value of the level asked for") {
     val mode = EvaluationMode.Sampled(SamplingParams.default)
 
     // Pooled share 0.435, standard error 0.0701, z = 0.13 / 0.0701 = 1.85: between 1.645 and 1.960.
-    val half      = ProportionEstimate(0.5, 100, 50, (0.4, 0.6), 0.1, mode)
-    val oneThird  = ProportionEstimate(0.37, 100, 37, (0.27, 0.47), 0.1, mode)
+    val half      = ProportionEstimate(100, 50, (0.4, 0.6), mode)
+    val oneThird  = ProportionEstimate(100, 37, (0.27, 0.47), mode)
 
     assert(ProportionEstimator.significantDifference(half, oneThird, 0.10))
     assert(!ProportionEstimator.significantDifference(half, oneThird, 0.05))

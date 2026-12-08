@@ -1,10 +1,13 @@
 package vql.sampling
 
 /**
- * Result of proportion estimation with confidence interval.
+ * Result of proportion estimation with confidence interval. The share and the margin are computed
+ * from the counts and the interval, so an estimate cannot state a share its counts contradict.
+ * {{{
+ * ProportionEstimate(10, 1, (0.1, 0.1), EvaluationMode.Exact).proportion  // 0.1
+ * ProportionEstimate(10, 1, (0.9, 0.9), EvaluationMode.Exact)             // throws: 0.1 is outside the interval
+ * }}}
  *
- * @param proportion
- *   Estimated proportion (p̂) in [0, 1]
  * @param sampleSize
  *   Number of samples used (n)
  * @param successes
@@ -12,19 +15,14 @@ package vql.sampling
  * @param confidenceInterval
  *   (lower, upper) bounds at the confidence level of `mode`; `(proportion, proportion)` under
  *   `Exact` for a range that holds an element
- * @param marginOfError
- *   Half-width of confidence interval (ε)
  * @param mode
  *   Whether every element was evaluated, or a sample and under which settings
  */
 case class ProportionEstimate(
-  proportion: Double,
   sampleSize: Int,
   successes: Int,
   confidenceInterval: (Double, Double),
-  marginOfError: Double,
   mode: EvaluationMode):
-  require(proportion >= 0 && proportion <= 1, s"Proportion must be in [0,1], got $proportion")
   require(sampleSize >= 0, s"Sample size must be non-negative, got $sampleSize")
 
   require(
@@ -37,6 +35,12 @@ case class ProportionEstimate(
       proportion <= confidenceInterval._2 + ProportionEstimate.IntervalTolerance,
     s"Proportion $proportion not in confidence interval $confidenceInterval",
   )
+
+  /** The share `successes / sampleSize` (p̂), and 0 for an estimate of no elements. */
+  def proportion: Double = ProportionEstimate.share(successes, sampleSize)
+
+  /** Half the width of the confidence interval. */
+  def marginOfError: Double = (upper - lower) / 2.0
 
   /** Lower bound of confidence interval. */
   def lower: Double = confidenceInterval._1
@@ -110,14 +114,16 @@ object ProportionEstimate:
   /** The interval that holds every share. */
   private val WholeInterval: (Double, Double) = (0.0, 1.0)
 
+  /** The share `successes / sampleSize`, and 0 for no elements. */
+  private[sampling] def share(successes: Int, sampleSize: Int): Double =
+    if sampleSize == 0 then 0.0 else successes.toDouble / sampleSize.toDouble
+
   /** The estimate of no elements: the proportion 0 with the whole of [0, 1] as its interval. */
   def empty(mode: EvaluationMode): ProportionEstimate =
     ProportionEstimate(
-      proportion = 0.0,
       sampleSize = 0,
       successes = 0,
       confidenceInterval = WholeInterval,
-      marginOfError = (WholeInterval._2 - WholeInterval._1) / 2.0,
       mode = mode,
     )
 
@@ -159,22 +165,17 @@ object ProportionEstimator:
 
     if sampleSize == 0 then ProportionEstimate.empty(EvaluationMode.Sampled(params))
     else
-      val successes  = sample.count(predicate)
-      val proportion = successes.toDouble / sampleSize.toDouble
-
-      val ci  = SampleSizeCalculator.confidenceInterval(
-        proportion,
+      val successes = sample.count(predicate)
+      val ci        = SampleSizeCalculator.confidenceInterval(
+        ProportionEstimate.share(successes, sampleSize),
         sampleSize,
         params,
       )
-      val moe = (ci._2 - ci._1) / 2.0
 
       ProportionEstimate(
-        proportion = proportion,
         sampleSize = sampleSize,
         successes = successes,
         confidenceInterval = ci,
-        marginOfError = moe,
         mode = EvaluationMode.Sampled(params),
       )
     end if
@@ -258,18 +259,15 @@ object ProportionEstimator:
       case EvaluationMode.Sampled(_) => ()
     if sampleSize == 0 then ProportionEstimate.empty(mode)
     else
-      val proportion = successes.toDouble / sampleSize.toDouble
+      val proportion = ProportionEstimate.share(successes, sampleSize)
       val ci         = mode match
         case EvaluationMode.Exact           => (proportion, proportion)
         case EvaluationMode.Sampled(params) =>
           SampleSizeCalculator.confidenceInterval(proportion, sampleSize, populationSize, params)
-      val moe        = (ci._2 - ci._1) / 2.0
       ProportionEstimate(
-        proportion = proportion,
         sampleSize = sampleSize,
         successes = successes,
         confidenceInterval = ci,
-        marginOfError = moe,
         mode = mode,
       )
     end if
@@ -332,7 +330,8 @@ object ProportionEstimator:
    * @param estimate2
    *   Second proportion estimate
    * @param alpha
-   *   Significance level (default: 0.05)
+   *   Significance level (default: 0.05). Requires `NormalApprox.hasCriticalValue(alpha)`, also when
+   *   an estimate is empty.
    * @return
    *   true if the two-proportion z statistic exceeds the two-tailed critical value of `alpha`
    */
@@ -341,6 +340,8 @@ object ProportionEstimator:
     estimate2: ProportionEstimate,
     alpha: Double = Alpha95,
   ): Boolean =
+    val critical = NormalApprox.twoTailedCritical(alpha)
+
     // Two-proportion z-test
     val p1 = estimate1.proportion
     val p2 = estimate2.proportion
@@ -358,7 +359,7 @@ object ProportionEstimator:
       if se == 0.0 then p1 != p2
       else
         val z = math.abs(p1 - p2) / se
-        z > NormalApprox.twoTailedCritical(alpha)
+        z > critical
     end if
 
   end significantDifference

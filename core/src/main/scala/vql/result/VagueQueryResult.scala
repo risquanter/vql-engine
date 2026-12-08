@@ -4,36 +4,40 @@ import vql.quantifier.Quantifier
 import vql.sampling.ProportionEstimate
 
 /**
- * The result of evaluating a vague query, exact or sampled.
+ * The result of evaluating a vague query, exact or sampled. It is built only by
+ * [[VagueQueryResult.fromEstimate]], so `satisfied` is always the verdict on the estimate's counts.
+ * The share, the interval and the counts are read from `estimate`.
  *
  * @param satisfied
  *   Whether the quantifier accepts `satisfyingCount` of `sampleSize` (paper Definition 2); false
  *   when no element was examined
- * @param proportion
- *   Observed or estimated proportion in [0, 1]
- * @param confidenceInterval
- *   Wilson score interval of a sampled evaluation; `(proportion, proportion)` for an exact one
- *   over a range that holds an element, and `(0, 1)` for an empty range
  * @param quantifier
  *   The query's quantifier, as parsed
  * @param domainSize
  *   Number of elements in the query's range
- * @param sampleSize
- *   Number of elements actually examined (= domainSize for exact)
- * @param satisfyingCount
- *   Number of elements satisfying the predicate
  * @param estimate
- *   Full ProportionEstimate with margin of error and evaluation mode
+ *   The counts, the interval and the evaluation mode the verdict was judged on
  */
-case class VagueQueryResult(
+final case class VagueQueryResult private (
   satisfied: Boolean,
-  proportion: Double,
-  confidenceInterval: (Double, Double),
   quantifier: Quantifier,
   domainSize: Int,
-  sampleSize: Int,
-  satisfyingCount: Int,
   estimate: ProportionEstimate):
+
+  /** Observed or estimated proportion in [0, 1]. */
+  def proportion: Double = estimate.proportion
+
+  /**
+   * Wilson score interval of a sampled evaluation; `(proportion, proportion)` for an exact one
+   * over a range that holds an element, and `(0, 1)` for an empty range.
+   */
+  def confidenceInterval: (Double, Double) = estimate.confidenceInterval
+
+  /** Number of elements actually examined (= domainSize for exact). */
+  def sampleSize: Int = estimate.sampleSize
+
+  /** Number of examined elements satisfying the scope. */
+  def satisfyingCount: Int = estimate.successes
 
   /**
    * Whether the verdict holds for every proportion in the confidence interval: the whole interval
@@ -108,12 +112,8 @@ object VagueQueryResult:
     VagueQueryResult(
       satisfied = estimate.sampleSize > 0 &&
         Quantifier.acceptsCount(quantifier, estimate.successes, estimate.sampleSize),
-      proportion = estimate.proportion,
-      confidenceInterval = estimate.confidenceInterval,
       quantifier = quantifier,
       domainSize = domainSize,
-      sampleSize = estimate.sampleSize,
-      satisfyingCount = estimate.successes,
       estimate = estimate,
     )
 

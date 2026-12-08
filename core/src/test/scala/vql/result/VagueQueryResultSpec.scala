@@ -2,7 +2,7 @@ package vql.result
 
 import munit.FunSuite
 import vql.quantifier.Quantifier
-import vql.sampling.{EvaluationMode, HDRConfig, ProportionEstimator, SamplingParams}
+import vql.sampling.{EvaluationMode, HDRConfig, ProportionEstimate, ProportionEstimator, SamplingParams}
 
 /** A quantifier's verdict on a proportion measured over a population, exactly and by sampling. */
 class VagueQueryResultSpec extends FunSuite:
@@ -186,6 +186,24 @@ class VagueQueryResultSpec extends FunSuite:
     assert(lowResult.satisfied, "20% should be at most 3/10")
     assert(midResult.satisfied, "50% should be about half")
     assert(highResult.satisfied, "80% should be at least 7/10")
+  }
+
+  test("a result is built only by fromEstimate, and reads its share, interval and counts from the estimate") {
+    assert(compileErrors("VagueQueryResult(true, Quantifier.mkAtLeast(1, 2), 10, null)").nonEmpty)
+    // `copy` takes the constructor's access, so a verdict cannot be rewritten after the fact either.
+    assert(
+      compileErrors(
+        "VagueQueryResult.fromEstimate(Quantifier.mkAtLeast(1, 2), ProportionEstimate.empty(EvaluationMode.Exact), 0).copy(satisfied = true)"
+      ).nonEmpty
+    )
+
+    val estimate = ProportionEstimator.estimateFromCount(1, 10, 10, EvaluationMode.Exact)
+    val result   = VagueQueryResult.fromEstimate(Quantifier.mkAtLeast(1, 2), estimate, 10)
+    assert(!result.satisfied)
+    assertEquals(result.proportion, 0.1)
+    assertEquals(result.confidenceInterval, (0.1, 0.1))
+    assertEquals(result.sampleSize, 10)
+    assertEquals(result.satisfyingCount, 1)
   }
 
 end VagueQueryResultSpec
