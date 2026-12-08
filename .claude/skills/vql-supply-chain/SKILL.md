@@ -56,8 +56,13 @@ The release pipeline and the bots are described in `docs/RELEASE.md`.
   sbt on the 1.x line, because the Scala.js plugins do not load under sbt 2.
 - **Dependabot** opens pull requests for the GitHub Actions.
 - `pr-build.yml` runs the full suite on every pull request. Merging is manual.
-- **The cooldown and the trust policy apply to a bot's pull request** as to
-  any other change. A review of a bot's pull request checks the publish date.
+- **Both bots enforce the 14-day wait.** `.github/.scala-steward.conf` sets
+  `updates.cooldown.minimumAge = "14 days"`, counted from the first time
+  Steward saw the version, which is never before its publish date.
+  `.github/dependabot.yml` sets `cooldown.default-days: 14`. Neither delays an
+  update that fixes a known vulnerability, as the waiver in rule 3 allows.
+- **The trust policy applies to a bot's pull request** as to any other change.
+  The cooldown is checked by hand only on a pull request a person opens.
 
 ## Versions and releases
 
