@@ -238,6 +238,33 @@ class QuantifierSpec extends FunSuite:
     assert(!accepts(q, 0.7, tolerance(q)))
   }
 
+  test("acceptsCount reads a tolerance whose Double prints with an exponent") {
+    // The tolerance prints as 1.0E-7 on the JVM and as 1e-7 on Scala.js. Against 1/2 over
+    // 20 000 000 elements the allowance is 1e-7 * 2 * 20 000 000 = 4.
+    val q = mkAtLeast(1, 2, 1e-7)
+    assert(acceptsCount(q, 9999998, 20000000))
+    assert(!acceptsCount(q, 9999997, 20000000))
+  }
+
+  test("acceptsCount is exact at the largest counts and at the smallest tolerance") {
+    val max = Int.MaxValue
+    assert(acceptsCount(mkAbout(max, max, 0.0), max, max))
+    assert(!acceptsCount(mkAtLeast(max, max, 0.0), max - 1, max))
+    assert(!acceptsCount(mkAbout(0, max, 0.0), max, max))
+    assert(!acceptsCount(mkAtLeast(max, max, 0.0), 0, max))
+    assert(acceptsCount(mkAtMost(0, max, 1.0), max, max))
+
+    // (max - 2) / (max - 1) is below (max - 1) / max by 1 / (max * (max - 1)), which two Double
+    // shares do not show.
+    assert(!acceptsCount(mkAtLeast(max - 1, max, 0.0), max - 2, max - 1))
+
+    // The smallest tolerance prints as 4.9E-324 on the JVM and as 5e-324 on Scala.js. Its allowance
+    // is below 1, so it admits no count short of the threshold.
+    val smallest = mkAtLeast(1, 2, Double.MinPositiveValue)
+    assert(acceptsCount(smallest, 1, 2))
+    assert(!acceptsCount(smallest, (max - 1) / 2, max))
+  }
+
   test("acceptsCount requires a positive total and successes within it") {
     val q = mkAbout(1, 2, 0.1)
     intercept[IllegalArgumentException](acceptsCount(q, 0, 0))

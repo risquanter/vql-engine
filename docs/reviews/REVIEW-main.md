@@ -1356,3 +1356,104 @@ escalated:
     lexer, a parser or a binder that receives a caller's text, or the fields of
     a refusal that reports on it) → security
 ```
+
+```
+COVERAGE  tier=complex  scope=File scope source 1, named by the user: the five
+          complex items the routine entry above escalated for commits 082f5c0
+          and 1805207 (`git diff d9a3480 1805207`), read at commit 1c5bb9b. The
+          oracle is §4.6, §11 and §12 of docs/PLAN-printer-round-trip.md. The
+          routine tier's conformance and convention checks were not repeated.
+          The approval token .claude/protocol/approved was not read.
+          docs/PLAN-default-tolerance.md changed in the working tree during the
+          review. This tier did not write it and did not review it.
+read-in-full:
+  docs/PLAN-printer-round-trip.md, docs/PLAN-printer-round-trip-INVENTORY.md,
+    CLAUDE.md, docs/WORKING-INSTRUCTIONS.md
+  .claude/skills/{vql-code-quality-review,vql-adr-constraints,vql-supply-chain}/SKILL.md
+  docs/ADR-{003,012,017,022,024,025}.md
+  core/src/main/scala/vql/quantifier/Quantifier.scala,
+    core/src/main/scala/vql/result/VagueQueryResult.scala,
+    core/src/main/scala/vql/parser/VagueQueryParser.scala,
+    core/src/main/scala/vql/typed/TypedSemantics.scala
+  core/src/main/scala/vql/sampling/{NormalApprox,ProportionEstimator,
+    SampleSizeCalculator,SamplingParams}.scala
+read-in-part:
+  docs/TODOS.md:735-799 (T-019, T-020) with every item's status line,
+    docs/reviews/REVIEW-main.md:1249-1358, CHANGELOG.md:100-125 and 205-218,
+    core/src/main/scala/vql/error/ParseRefusal.scala:31-66,
+    core/src/main/scala/lexer/TokenKind.scala:94-105,
+    core/src/test/scala/vql/quantifier/QuantifierSpec.scala:1-30 and 205-262,
+    core/src/test/scala/vql/sampling/SamplingSpec.scala:1-30, 150-195, 500-535
+    and 585-600, core/src/test/scala/vql/result/VagueQueryResultSpec.scala:
+    70-170. The other outstanding plans were searched for acceptanceRange,
+    isSignificant, significantDifference, BigDecimal, percent, acceptsCount
+    and ProportionEstimate( and hold no passage on the findings. register's
+    modules/ were searched for callers of the changed symbols. ADR-001, 002,
+    004, 006, 007, 014, 015, 018, 020, 023 and 026 were not read: no item of
+    the five is a typed-pipeline, layering or encoding change
+discharged:
+  1 adversarial line scan — 1 finding reported — Quantifier.scala:168-176 (the
+    two Long products are each at most 2^62 and the BigDecimal product is
+    unrounded; the JVM and Scala.js print one Double with different text and
+    the same decimal value, except below 1e-320, where the allowance is under
+    1 and no whole-number excess but 0 meets it); VagueQueryResult.scala:47-53,
+    87-88, 109-110; SampleSizeCalculator.scala:120-128 (centre and half-width
+    are equal at p = 0 and sum to 1 at p = 1, because the critical value is
+    not negative); ProportionEstimator.scala:95-96; NormalApprox.scala:83-92
+    with inverseCDF at :27-77 (an admitted alpha gives 1 − alpha/2 in
+    [0.5, 1 − 2^-53], so the logarithm's argument is at least 2^-53; the
+    largest Double below 1 gives the critical value 0); VagueQueryParser.scala:
+    187-227. Finding: VagueQueryResult.scala:109-111 judges the counts of a
+    ProportionEstimate whose proportion ProportionEstimator.scala:27-39 does
+    not tie to them
+  2 removed-behaviour audit — PASS — the isIdentifier guard is at
+    VagueQueryParser.scala:189, reached from :217 and :224; the empty list is
+    :222; the written order is the prepend at :218 and :225 with the reverse
+    at :220; the refusal of `(,y)`, `(y, 1)` and `(y,` is the throw at :191
+    with the same Found as before; emptyResult's eight fields equal
+    fromEstimate(quantifier, ProportionEstimate.empty(mode), 0) at
+    TypedSemantics.scala:156 with VagueQueryResult.scala:108-118 and
+    ProportionEstimator.scala:114-122; the sample-of-one arms removed at
+    SampleSizeCalculator.scala:80 and :102 were approved in §11.2; the bound
+    SamplingParams held inline is NormalApprox.scala:84, the same expression
+  3 cross-module tracing — PASS — acceptsCount: one caller,
+    VagueQueryResult.scala:110, behind `estimate.sampleSize > 0` at :109, with
+    successes within the sample by ProportionEstimator.scala:30-33.
+    fromEstimate: TypedSemantics.scala:156 and :173. acceptanceRange: one
+    caller, VagueQueryResult.scala:48. hasCriticalValue: SamplingParams.scala:
+    25 and NormalApprox.scala:89. twoTailedCritical: SamplingParams.scala:35
+    and ProportionEstimator.scala:361. zScore: SampleSizeCalculator.scala:47
+    and :113. parseVariable: VagueQueryParser.scala:96, :217, :224. register
+    calls none of accepts, acceptsCount, acceptanceRange, isSignificant,
+    summary, hasCriticalValue, twoTailedCritical or significantDifference.
+    Controls on the parser path, for the security tier: the Either boundary
+    and its four catch arms, VagueQueryParser.scala:56-76, the only caller of
+    parseTokens (:62) in main code; NestingBound.check before parsing, :59,
+    with the comma limit at NestingBound.scala:72; the identifier guard of
+    every variable name, :189 with isIdentifier at :262-263, reached from :96,
+    :217 and :224; the refusal built from the token's kind alone,
+    Found.of at lexer/TokenKind.scala:103-105, thrown at :191; the
+    answer-variable limit, ParsedQuery.scala:111-113, reached from
+    VagueQueryParser.scala:117
+  4 state and interleaving — discharged: the library holds no shared mutable
+    state
+  5 invariant reconstruction — 1 finding reported — a verdict is Definition 2
+    on the counts (Quantifier.scala:173-176); an empty range is not satisfied
+    and not significant (VagueQueryResult.scala:109, :51-53); an interval end
+    point is in [0, 1] (SampleSizeCalculator.scala:127-128); the names of an
+    answer list are in written order (VagueQueryParser.scala:220). Not held:
+    proportion == successes / sampleSize, the finding of pass 1. Pre-existing:
+    ProportionEstimator.scala:350-361 tests alpha only on the path that
+    reaches twoTailedCritical
+  6 design altitude — PASS — the percentage rule serves the share and both
+    interval end points through one function, VagueQueryResult.scala:68-69, so
+    an exact result prints its share and its end points alike; the if/else at
+    VagueQueryResult.scala:51-53, SampleSizeCalculator.scala:127-128 and
+    VagueQueryParser.scala:177-181 are comparisons
+  7 terminology freshness (meaning level) — discharged: no glossary
+  8 inline verification — 2 findings kept, both constructible from the code as
+    read. Tests added: QuantifierSpec.scala:241-266, SamplingSpec.scala:
+    192-211. `sbt -batch test` pass, JVM and Node
+escalated:
+  none
+```

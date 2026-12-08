@@ -189,6 +189,27 @@ class SamplingSpec extends FunSuite:
     assert(refused.getMessage.contains("alpha"), refused.getMessage)
   }
 
+  test("every alpha at an end of the admitted range gives a finite critical value, sample size and interval") {
+    // 2^-53 is the largest alpha whose half leaves 1 − alpha/2 at 1, and the next Double is admitted.
+    assert(!NormalApprox.hasCriticalValue(1.1102230246251565e-16))
+
+    // The last alpha is the largest Double below 1. Its 1 − alpha/2 rounds to 0.5, so its critical
+    // value is 0.
+    for alpha <- List(1.1102230246251568e-16, 2.220446049250313e-16, 1e-10, 0.05, 0.5, 0.9999999999999999) do
+      assert(NormalApprox.hasCriticalValue(alpha), s"alpha $alpha")
+
+      val z = NormalApprox.twoTailedCritical(alpha)
+      assert(z >= 0.0 && z < 10.0, s"alpha $alpha gives the critical value $z")
+
+      val params = SamplingParams(0.1, alpha)
+      for population <- List(1, 1000) do
+        val n = SampleSizeCalculator.calculateSampleSize(population, params)
+        assert(n >= 1 && n <= population, s"alpha $alpha gives the sample size $n of $population")
+
+      val (lower, upper) = SampleSizeCalculator.confidenceInterval(0.5, 50, 1000, params)
+      assert(0.0 <= lower && lower <= 0.5 && 0.5 <= upper && upper <= 1.0, s"alpha $alpha gives ($lower, $upper)")
+  }
+
   test("a sample larger than its population is refused") {
     intercept[IllegalArgumentException] {
       SampleSizeCalculator.confidenceInterval(0.5, 101, 100, SamplingParams.default)
