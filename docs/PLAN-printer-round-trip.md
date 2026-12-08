@@ -1182,7 +1182,12 @@ sampling settings. `estimate`, `estimateWithSampling`, `adaptiveEstimate` and
 where it took a `Set[A]`, because the sampler of §11.5 returns a `Vector`
 (echoed and approved 2026-12-04). Their intervals are unchanged, with one
 exception approved on 2026-12-07: a sample of one has its Wilson interval in
-both forms of `confidenceInterval`, where it had `(p, p)`.
+both forms of `confidenceInterval`, where it had `(p, p)`. A second
+exception was approved on 2026-12-08: the interval of a share of 0 starts at
+exactly 0, and the interval of a share of 1 ends at exactly 1. In exact
+arithmetic the Wilson centre and half-width are equal at a share of 0, and
+they sum to 1 at a share of 1. The `Double` sum can miss either value by one
+rounding step, so `wilsonScoreInterval` returns the value itself.
 `ProportionEstimate.toString` prints the confidence level its mode holds, and
 no level under `Exact`. It prints "95%" for every estimate today.
 
@@ -1310,6 +1315,14 @@ object VagueQueryResult:
 - `summary` prints `Quantifier.prettyPrint(quantifier)` where it printed
   `quantifier.describe`. A summary line then names the quantifier in the
   paper's notation, `Q[≤]^{1/3}[tol=0.0]`.
+- `summary` prints a share as a whole percentage. The share is rounded to a
+  hundredth of a percent and then cut to the whole percent below (approved
+  2026-12-08). The rounding removes the binary error of the multiplication:
+  `0.29 * 100` is `28.999999999999996` in a `Double`, and the summary printed
+  28% for 29 of 100. A share within 0.005 of a percent below a whole percent
+  prints as that percent: 2 of 201 is 0.995% and prints as 1%. Two counts
+  give such a share only from a total above 200, because a share that is not
+  a whole percent lies at least `1/total` of a percent away from one.
 - `TypedSemantics.evaluate` passes `query.quantifier` on. The private
   `evaluateOverRange` takes a `Quantifier`. For an empty range it returns
   `VagueQueryResult.fromEstimate(quantifier, ProportionEstimate.empty(mode), domainSize = 0)`,
@@ -1358,9 +1371,25 @@ A call at level 0.10 is judged at 0.05.
 `core/src/main/scala/vql/sampling/NormalApprox.scala`:
 
 ```scala
-/** The z with `P(|Z| > z) = alpha` for a standard normal Z. Requires `alpha` in (0, 1). */
+/**
+ * Whether `alpha` has a two-tailed critical value: it lies in (0, 1), and `1 − alpha/2` is below
+ * 1 as a `Double`. An alpha so small that `1 − alpha/2` rounds to 1 has none.
+ */
+def hasCriticalValue(alpha: Double): Boolean
+
+/** The z with `P(|Z| > z) = alpha` for a standard normal Z. Requires `hasCriticalValue(alpha)`. */
 def twoTailedCritical(alpha: Double): Double
 ```
+
+`hasCriticalValue` was approved on 2026-12-08. An alpha below about `2.2e-16`
+makes `1 − alpha/2` equal to 1 in a `Double`, and `inverseCDF(1.0)` takes the
+logarithm of 0. `SamplingParams` and `twoTailedCritical` are the two readers
+of alpha, and both require `hasCriticalValue(alpha)`. The `Double` parameter is
+a probability and the result is a verdict, so no opaque type applies. Family:
+the functions of `object NormalApprox` in
+`core/src/main/scala/vql/sampling/NormalApprox.scala`, beside
+`inverseCDF(p: Double): Double`. No member states this bound, which
+`SamplingParams` held as its own `require`.
 
 It is `inverseCDF(1.0 - alpha / 2.0)`, the expression `SamplingParams.zScore`
 holds today. `zScore` calls it, and so does `significantDifference`, whose
@@ -1607,7 +1636,7 @@ Nothing in §11.2 to §11.4 depends on this section.
 | ADR-004 | yes | amended | `EvaluationMode` is inert data in `vql.sampling`. The limit and its failure sit in `lexer`, which imports only `util`. No rule changes. The package diagram names `VagueQuantifier`, which is removed. |
 | ADR-006 | yes | amended | `EvaluationMode` is a pure-data `enum`. `TokenTooLong` joins a pure-data `enum` with a derived `message`. The rule of §2 is unchanged. Its two code samples and one row of its implementation table show `VagueQuantifier`, which is removed. |
 | ADR-007 | yes | amended | `Lexer.lex` is a port of `intro.ml`, and its alphanumeric branch gains a length test and a `throw`. The user ruled this on 2026-12-04. The review criterion records it. C2, C10 and every lexer signature hold. `TokenText.scala` and `LexFailure.scala` are not ports. |
-| ADR-012 | yes | amended | The length is part of what a `WordText` is, so it is a `require`. A too-long token in query text is a `Left` from the boundary. `twoTailedCritical` requires its level in (0, 1). The rule is unchanged. One row of its table names the `VagueQuantifier` case classes. |
+| ADR-012 | yes | amended | The length is part of what a `WordText` is, so it is a `require`. A too-long token in query text is a `Left` from the boundary. `twoTailedCritical` requires `hasCriticalValue` of its level. The rule is unchanged. One row of its table names the `VagueQuantifier` case classes. |
 | ADR-014 | no | — | No sort partition and no quantifiability check changes. |
 | ADR-015 | yes | amended | §2 states the `Double` instance as "widens Long -> Double". `PRT-D-5` widens it. The carrier test stays inside the `Extract` instance. |
 | ADR-017 | yes | amended | Range extraction stays exhaustive. §2 quotes ADR-003 §3's sentence, and that quotation is brought to the new wording. §6 states that `satisfyingSet` "returns a set". `PRT-D-6` makes it the set's elements in the domain's order. The user approved the amendment on 2026-12-04. |
@@ -1710,6 +1739,10 @@ Tests to add or change:
   `twoTailedCritical(0.10)` is 1.645, each within 0.001. Two estimates whose z
   lies between 1.645 and 1.960 differ significantly at level 0.10 and not at
   0.05.
+- `SamplingSpec`: an alpha with no critical value is refused by
+  `SamplingParams` and by `twoTailedCritical`. The interval of a share of 0
+  starts at 0, and of a share of 1 ends at 1.
+- `VagueQueryResultSpec`: the summary prints 29 of 100 as 29%.
 - `LexerSpec`: a word of 64 characters lexes, and one of 65 throws
   `LexerError(TokenTooLong(64), remaining)` with `remaining` counted from the
   word's first character. The same holds for a quoted literal, counted from
@@ -1953,6 +1986,18 @@ val MaxAnswerVariables: Int = 4
   and runs no test, so a caller that writes `ParsedQuery(…)` is not covered. It also makes the
   `answerVariables` field of §12.2 hold at most four names in every refusal
   `mk` throws. `VagueQueryParser.scala` is then not edited.
+- **An answer list that ends in a comma is refused (approved 2026-12-08).**
+  `VagueQueryParser.parseVariableList` reads a name after every comma, so
+  `(y,)` gives `ParseRefusal.AnswerVariableExpected`. The parser accepted it
+  and read the list as `(y)`. `parseVariable` takes the refusal it throws,
+  `refusal: Found => ParseRefusal`, and the list reuses it:
+
+  ```scala
+  private def parseVariable(tokens: List[Token], refusal: Found => ParseRefusal): (VariableText, List[Token])
+  ```
+
+  `VagueQueryParser.scala` is edited for this, and it is on the plan's
+  inventory.
 - **Family.** `TooManyAnswerVariables` joins `ValidationProblem`, the enum of
   what `ParsedQuery.mk` and the answer tuple are refused for. An existing
   member is `case MissingAnswerValue(variable: VariableText)`. No existing
@@ -2098,6 +2143,8 @@ Tests to add or change:
   five it throws `ValidationError(TooManyAnswerVariables(4), SourcePosition.Unknown)`.
 - `VagueQueryParserSpec`: a query text with five answer variables gives the
   same `ValidationError` as a `Left`.
+- `VagueQueryParserSpec`: an answer list that ends in a comma gives
+  `ParseRefusal.AnswerVariableExpected`.
 - `ParsedQuerySpec`: a range with nine free variables beside the quantified
   one, none answered, gives `RangeVariablesNotAnswered` with the first eight
   in name order, `omitted == 1` and a message that ends its list with

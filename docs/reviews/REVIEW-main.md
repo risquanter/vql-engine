@@ -1244,3 +1244,115 @@ escalated:
     from the routine entry above, unjudged here: a pre-parse check on a
     caller's text and the fields of refusals that report on it → security
 ```
+
+```
+COVERAGE  tier=routine  scope=File scope source 1, named by the user: the work of
+          PLAN-printer-round-trip that no entry above records, resolved by the
+          invoking session to `git diff d9a3480 HEAD` (commit 082f5c0, 17 files,
+          and commit 1805207, 12 files) and the open edit of docs/ADR-012.md.
+          The resolution holds: no entry above names 082f5c0 or 1805207, and the
+          last two entries end at d9a3480 and 5fad74f. The ADR-012 edit was
+          committed as 9598fda during the review, with the same diff. The oracle
+          is §4.6, §11 and §12 of docs/PLAN-printer-round-trip.md. The approval
+          token .claude/protocol/approved was not read.
+read-in-full:
+  docs/PLAN-printer-round-trip.md, docs/PLAN-printer-round-trip-INVENTORY.md,
+    CLAUDE.md, docs/WORKING-INSTRUCTIONS.md
+  .claude/skills/{vql-code-quality-review,vql-adr-constraints,vql-supply-chain}/SKILL.md
+  docs/ADR-{001,002,003,004,006,007,012,017,020,022,023,024,025,026}.md
+  core/src/main/scala/lexer/TokenText.scala, core/src/main/scala/parser/TermParser.scala
+  core/src/main/scala/vql/error/QueryError.scala,
+    core/src/main/scala/vql/parser/VagueQueryParser.scala,
+    core/src/main/scala/vql/quantifier/Quantifier.scala,
+    core/src/main/scala/vql/result/VagueQueryResult.scala,
+    core/src/main/scala/vql/typed/TypedSemantics.scala
+  core/src/main/scala/vql/sampling/{NormalApprox,ProportionEstimator,
+    SampleSizeCalculator,SamplingParams}.scala
+  core/src/test/scala/{lexer/TokenKindSpec,logic/TermSpec,parser/TermParserSpec,
+    vql/parser/VagueQueryParserSpec,vql/quantifier/QuantifierSpec,
+    vql/result/VagueQueryResultSpec,vql/sampling/SamplingSpec,
+    vql/semantics/VagueSemanticsTypedSpec}.scala
+read-in-part:
+  docs/reviews/REVIEW-main.md:1015-1246, CHANGELOG.md:1-240 (0.24.0),
+    docs/Architecture.md:130-147 and docs/VagueQuantifiers.md:225-270 with both
+    searched, core/src/main/scala/util/StringUtil.scala:75-100. ADR-014, 015
+    and 018 were not read: Layer 1 names none of them for this work
+discharged:
+  1 plan conformance — 1 finding reported — every signature and behaviour
+    1805207 adds matches §11.2 and §4.6 verbatim: Quantifier.scala:160,
+    VagueQueryResult.scala:47-53, 109-110, TypedSemantics.scala:156,
+    TermParser.scala:40-41; 082f5c0's two approved changes match §11.2 and
+    §11.3: SampleSizeCalculator.scala:80, 102, TokenText.scala:44-46; every
+    gated file is on PLAN-printer-round-trip-INVENTORY.md:15, 19, 42, 43, 44,
+    53, 61, 62, 63, 64, 71. Finding: no plan passage records
+    NormalApprox.scala:83-92 (hasCriticalValue; §11.2 at line 1361 and §11.6
+    at line 1610 still state "alpha in (0, 1)"), SampleSizeCalculator.scala:
+    125-128, VagueQueryResult.scala:87-88 or VagueQueryParser.scala:203-225
+  2 family search — PASS — acceptsCount keep, accepts (Quantifier.scala:125)
+    judges a share; hasCriticalValue generalise taken, the bound
+    SamplingParams.scala:25 held, called there and at NormalApprox.scala:89;
+    parseVariable's refusal parameter generalise taken
+    (VagueQueryParser.scala:187, called at :96, :217, :224); isConstName reuse
+    taken (StringUtil.isNumeral, TermParser.scala:41); emptyResult replaced by
+    fromEstimate (TypedSemantics.scala:156); PercentScale reuse taken
+    (VagueQueryResult.scala:88); Hundredths, WholeInterval,
+    DefaultMaxIterations and RefinementGrowth keep, one use each. Commands,
+    under core/src/main/scala: `grep -rn "successes\b.*total\|def
+    accepts\|acceptsCount\|BigDecimal" .`, `grep -rn "alpha /
+    2\|hasCriticalValue\|twoTailedCritical" .`, `grep -rn "PercentScale\|\*
+    100\|100\.0\|Hundredths\|percent" .`, `grep -rn "(0.0,
+    1.0)\|WholeInterval" vql`, `grep -rn "1\.5\|maxIterations" vql`, `grep -rn
+    "isIdentifier\|def parseVariable\|VariableText.of(" vql/parser`, `grep -rn
+    "forall(numeric)\|isNumeral\|isNumeric(" .`
+  3 mechanical bug scan — PASS — Quantifier.scala:168-176 (each comparison is
+    Definition 2 multiplied by n × total); VagueQueryResult.scala:51, 88, 109;
+    VagueQueryParser.scala:214-225 (both exits reverse, so written order
+    holds); TokenText.scala:45-46; SampleSizeCalculator.scala:127-128;
+    NormalApprox.scala:84; ProportionEstimator.scala:95-96
+  4 convention conformance — PASS — named top-level imports at
+    Quantifier.scala:3 and SampleSizeCalculator.scala:3; no if/else in scope
+    meets an item of vql-code-quality-review's if/else checklist; edits made:
+    QueryError.scala:71-75 states the rules it cited as ADR-017 §4,
+    VagueQueryResult.scala:9-11 states what `satisfied` now holds
+  5 test presence — PASS — QuantifierSpec.scala:216-246,
+    VagueQueryResultSpec.scala:78-101, 162-169, SamplingSpec.scala:157-190,
+    594-595, TokenKindSpec.scala:46-47, TermSpec.scala:114,
+    TermParserSpec.scala:278-280, VagueQueryParserSpec.scala:581-585,
+    VagueSemanticsTypedSpec.scala:1038-1057; no assertion removed. sbt -batch
+    compile pass, JVM and Node, after the two comment edits; the suite was not
+    run, because the review changed no executable code
+  6 drive-by changes — PASS — ProportionEstimator.scala:111, 136, 139,
+    SampleSizeCalculator.scala:3 and TermParser.scala:3-6 are boyscout edits;
+    docs/ADR-003.md:97-99, 153, 166 names the function NormalApprox holds;
+    QueryError.scala:207, 216 is the edit the routine entry above made
+  7 boyscout pass — 1 finding reported — three consumer documents state the
+    interval (p, p) for every exact result: CHANGELOG.md:112,
+    docs/Architecture.md:136-137, docs/VagueQuantifiers.md:233; §11.2 of the
+    plan states (0, 1) for an empty range
+  8 terminology freshness (name level) — discharged: no glossary
+escalated:
+  core/src/main/scala/vql/quantifier/Quantifier.scala:170-171 — the tolerance
+    is read as the decimal Double.toString prints, on the JVM and on Scala.js
+    (numeric correctness) → complex
+  core/src/main/scala/vql/result/VagueQueryResult.scala:47-53 — `satisfied` is
+    decided on exact counts while a sampled result's significance reads
+    Quantifier.acceptanceRange in Double (numeric correctness) → complex
+  core/src/main/scala/vql/sampling/SampleSizeCalculator.scala:125-128,
+    core/src/main/scala/vql/result/VagueQueryResult.scala:87-88,
+    core/src/main/scala/vql/sampling/ProportionEstimator.scala:95-96 — interval
+    end points set to 0 and 1, rounding to a hundredth of a percent, the level
+    in decimal arithmetic (numeric correctness; code no plan passage
+    specifies) → complex
+  core/src/main/scala/vql/sampling/NormalApprox.scala:83-92 — a new public
+    function, and twoTailedCritical refuses an alpha it passed to inverseCDF
+    (changed error-path semantics; code no plan passage specifies) → complex
+  core/src/main/scala/vql/parser/VagueQueryParser.scala:203-225 — a text the
+    parser accepted is refused (changed error-path semantics; code no plan
+    passage specifies) → complex; a parser that receives a caller's text →
+    security
+  core/src/main/scala/lexer/TokenText.scala:44-46,
+    core/src/main/scala/parser/TermParser.scala:40-41 — a text type a refusal
+    carries is narrowed, and the parser's constant test reads caller text (a
+    lexer, a parser or a binder that receives a caller's text, or the fields of
+    a refusal that reports on it) → security
+```

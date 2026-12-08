@@ -230,7 +230,7 @@ range elements the scope is evaluated on:
 
 | Mode | Value | Behavior |
 |---|---|---|
-| Exact | `EvaluationMode.Exact` | n = N whatever the size of the range. The interval is `(p, p)` |
+| Exact | `EvaluationMode.Exact` | n = N whatever the size of the range. The interval is `(p, p)`, or `(0, 1)` for an empty range |
 | Sampled | `EvaluationMode.Sampled(SamplingParams.default)` (ε = 0.1) | n = ⌈n₀ × N / (n₀ + N − 1)⌉ with n₀ = z² / (4ε²), HDR Fisher-Yates, Wilson interval at n(N − 1)/(N − n) |
 
 The paper's formula (2) gives n₀, for a sample drawn with repeats. The engine

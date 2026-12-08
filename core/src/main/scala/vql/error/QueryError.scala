@@ -68,7 +68,11 @@ object QueryError:
 
   // ==================== Validation Errors ====================
 
-  /** A well-formed query, or the answer tuple it is evaluated with, breaks a rule of ADR-017 §4. */
+  /**
+   * Why a well-formed query is refused: it breaks a rule `ParsedQuery.mk` enforces on the range or
+   * the answer variables (ADR-017 §4), or its answer tuple lacks a value or holds one of another
+   * sort.
+   */
   enum ValidationProblem:
     /**
      * `rangeVariables` holds at most [[ValidationProblem.NamesKept]] of the range's free variables,

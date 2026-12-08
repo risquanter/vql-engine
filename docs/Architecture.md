@@ -134,7 +134,7 @@ domain D_R. Extraction is always exact (never sampled).
 **Sampling:**
 An `EvaluationMode` states how many range elements the scope is evaluated on.
 Under `EvaluationMode.Exact` it is every element, and the result's interval is
-the proportion itself. Under `EvaluationMode.Sampled(params)` `HDRSampler`
+the proportion itself, or `(0, 1)` for an empty range. Under `EvaluationMode.Sampled(params)` `HDRSampler`
 (Fisher-Yates + counter-based PRNG) draws a sample, returned in the range's
 order, and the interval is the Wilson interval of a draw without repeats. See
 [ADR-003](ADR-003.md).

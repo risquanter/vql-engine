@@ -109,7 +109,8 @@ version.
 - **The interval of a sampled result carries the finite population
   correction**, so it is narrower when the sample is a large part of the
   range. `SampleSizeCalculator.confidenceInterval` gains a form that takes the
-  population size. An exact result's interval is `(p, p)` and its margin is 0.
+  population size. An exact result over a range that holds an element has the
+  interval `(p, p)` and the margin 0, and an empty range has `(0, 1)`.
 - **`ProportionEstimate.params` is `mode: EvaluationMode`.**
   `ProportionEstimate.empty` takes the mode and has no default.
   `ProportionEstimator.estimateFromCount` is

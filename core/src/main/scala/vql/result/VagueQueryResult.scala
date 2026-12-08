@@ -7,7 +7,8 @@ import vql.sampling.ProportionEstimate
  * The result of evaluating a vague query, exact or sampled.
  *
  * @param satisfied
- *   Whether the quantifier accepts the observed proportion
+ *   Whether the quantifier accepts `satisfyingCount` of `sampleSize` (paper Definition 2); false
+ *   when no element was examined
  * @param proportion
  *   Observed or estimated proportion in [0, 1]
  * @param confidenceInterval
