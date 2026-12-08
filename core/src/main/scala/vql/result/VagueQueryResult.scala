@@ -38,15 +38,17 @@ case class VagueQueryResult(
    * Whether the verdict holds for every proportion in the confidence interval: the whole interval
    * lies inside the quantifier's acceptance range when satisfied, and outside it when not.
    *
-   * An exact evaluation over a range that holds an element has a one-value interval, so its result
-   * is significant. An empty range is not satisfied and has the interval `(0, 1)`, which is outside
-   * no acceptance range, so its result is not significant.
+   * An interval that is the one value `proportion` holds no other proportion, so its result is
+   * significant. That is every exact evaluation over a range that holds an element. An empty range
+   * is not satisfied and has the interval `(0, 1)`, which is outside no acceptance range, so its
+   * result is not significant.
    */
   def isSignificant: Boolean =
     val (qLower, qUpper) = Quantifier.acceptanceRange(quantifier)
     val (lower, upper)   = confidenceInterval
 
-    if satisfied then lower >= qLower && upper <= qUpper
+    if lower == proportion && upper == proportion then true
+    else if satisfied then lower >= qLower && upper <= qUpper
     else upper < qLower || lower > qUpper
 
   /** Whether every element of the range was examined. */
@@ -86,8 +88,9 @@ object VagueQueryResult:
 
   /**
    * The result of judging `estimate` with `quantifier`: `satisfied` is
-   * `Quantifier.accepts(quantifier, estimate.proportion, Quantifier.tolerance(quantifier))`, the
-   * paper's Definition 2 on the threshold the query states.
+   * `Quantifier.acceptsCount(quantifier, estimate.successes, estimate.sampleSize)`, the paper's
+   * Definition 2 on the counts and on the threshold the query states. An estimate of no elements
+   * is not satisfied, because Definition 2 requires a range that holds an element.
    *
    * @param quantifier
    *   The query's quantifier
@@ -102,7 +105,8 @@ object VagueQueryResult:
     domainSize: Int,
   ): VagueQueryResult =
     VagueQueryResult(
-      satisfied = Quantifier.accepts(quantifier, estimate.proportion, Quantifier.tolerance(quantifier)),
+      satisfied = estimate.sampleSize > 0 &&
+        Quantifier.acceptsCount(quantifier, estimate.successes, estimate.sampleSize),
       proportion = estimate.proportion,
       confidenceInterval = estimate.confidenceInterval,
       quantifier = quantifier,

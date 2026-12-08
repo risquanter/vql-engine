@@ -211,6 +211,40 @@ class QuantifierSpec extends FunSuite:
     assert(accepts(mkAtMost(1, 3, 0.0), 2.0 / 6.0, 0.0))
   }
 
+  // ==================== Acceptance on counts ====================
+
+  test("acceptsCount agrees with Definition 2 in whole-number arithmetic for every count up to 30") {
+    // Each tolerance beside the fraction it denotes.
+    val tolerances: List[(Double, Long, Long)] = List((0.0, 0L, 1L), (0.05, 1L, 20L), (0.1, 1L, 10L), (0.2, 1L, 5L))
+    for
+      n                   <- 1 to 10
+      k                   <- 0 to n
+      (tol, num, den)     <- tolerances
+      total               <- 1 to 30
+      successes           <- 0 to total
+    do
+      // successes/total - k/n and the tolerance, both multiplied by n * total * den.
+      val excess    = (successes.toLong * n - k.toLong * total) * den
+      val allowance = num * n * total
+      val clue      = s"$successes of $total against $k/$n with tolerance $tol"
+      assertEquals(acceptsCount(mkAbout(k, n, tol), successes, total), math.abs(excess) <= allowance, clue)
+      assertEquals(acceptsCount(mkAtLeast(k, n, tol), successes, total), -excess <= allowance, clue)
+      assertEquals(acceptsCount(mkAtMost(k, n, tol), successes, total), excess <= allowance, clue)
+  }
+
+  test("acceptsCount accepts 7 of 10 for at least 4/5 with tolerance 0.1, which the Double share misses") {
+    val q = mkAtLeast(4, 5, 0.1)
+    assert(acceptsCount(q, 7, 10))
+    assert(!accepts(q, 0.7, tolerance(q)))
+  }
+
+  test("acceptsCount requires a positive total and successes within it") {
+    val q = mkAbout(1, 2, 0.1)
+    intercept[IllegalArgumentException](acceptsCount(q, 0, 0))
+    intercept[IllegalArgumentException](acceptsCount(q, -1, 10))
+    intercept[IllegalArgumentException](acceptsCount(q, 11, 10))
+  }
+
   test("an acceptance range is clamped to [0, 1]") {
     val (nearZeroLower, nearZeroUpper) = acceptanceRange(mkAbout(1, 20, 0.1)) // [0, 0.15]
     assertEquals(nearZeroLower, 0.0)

@@ -83,6 +83,21 @@ class VagueQueryResultSpec extends FunSuite:
 
     assert(!result.satisfied, "empty population should not satisfy at least 1/10")
     assertEquals(result.proportion, 0.0)
+
+    val atMost = exactly(few, population, predicate)
+
+    assert(!atMost.satisfied, "empty population should not satisfy at most 3/10")
+    assert(!atMost.isSignificant)
+  }
+
+  test("an exact result at the edge of its quantifier's range is satisfied and significant") {
+    val population = (1 to 10).toVector
+    val predicate  = (x: Int) => x <= 7
+
+    val result = exactly(Quantifier.mkAtLeast(4, 5, 0.1), population, predicate)
+
+    assert(result.satisfied, "7 of 10 is at least 4/5 - 1/10")
+    assert(result.isSignificant)
   }
 
   test("an exact result's interval is its proportion, and a sampled result's interval contains it") {

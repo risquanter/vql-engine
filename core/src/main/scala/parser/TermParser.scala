@@ -4,7 +4,6 @@ import lexer.{Found, Token}
 import logic.Term
 import parser.Combinators.*
 import util.StringUtil
-import util.StringUtil.*
 
 /**
  * Term parser from fol.ml
@@ -34,9 +33,12 @@ object TermParser:
    *   - The special name "nil"
    *   - A decimal literal (e.g., "0.05", "3.14") — intentional deviation from Harrison OCaml;
    *     a decimal arrives as a single [[lexer.Token.Word]] from `Lexer.lexWithDecimals`.
+   *
+   * The numeric test is `StringUtil.isNumeral`, the test `Term.mkNumeral` requires. It differs
+   * from the OCaml on the empty string, which `forall numeric` accepts and `isNumeral` refuses.
    */
   private def isConstName(s: String): Boolean =
-    s.forall(numeric) || s == NilName || StringUtil.isDecimalLiteral(s)
+    StringUtil.isNumeral(s) || s == NilName
 
   /** Harrison's list terminator, a constant name in `is_const_name`. */
   private val NilName: String = "nil"

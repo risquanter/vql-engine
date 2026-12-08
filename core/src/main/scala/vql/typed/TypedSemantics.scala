@@ -153,7 +153,7 @@ object TypedSemantics:
     if rangeElements.isEmpty then
       Right(
         EvaluationOutput(
-          result = emptyResult(quantifier, mode),
+          result = VagueQueryResult.fromEstimate(quantifier, ProportionEstimate.empty(mode), domainSize = 0),
           rangeElements = Vector.empty,
           satisfyingElements = Vector.empty,
         )
@@ -356,18 +356,5 @@ object TypedSemantics:
             .left
             .map(msg => QueryError.EvaluationError(EvaluationFailure.FunctionRefused(name, msg)))
         yield Value(sort, result)
-
-  /** The result of a query whose range holds no element: not satisfied, over a domain of size 0. */
-  private def emptyResult(quantifier: Quantifier, mode: EvaluationMode): VagueQueryResult =
-    VagueQueryResult(
-      satisfied = false,
-      proportion = 0.0,
-      confidenceInterval = (0.0, 1.0),
-      quantifier = quantifier,
-      domainSize = 0,
-      sampleSize = 0,
-      satisfyingCount = 0,
-      estimate = ProportionEstimate.empty(mode),
-    )
 
 end TypedSemantics

@@ -218,7 +218,7 @@ boundary. See [ADR-017](ADR-017.md) §6.
 | Evaluate scope | `vql.typed.TypedSemantics` | `holds(scope, env, model)` |
 | Sample S ⊆ D_R | `vql.sampling.HDRSampler` | `sample(population: IndexedSeq[A], n): Vector[A]`, in the population's order |
 | Calculate Prop_D | `vql.sampling.ProportionEstimator` | `estimateFromCount(successes, n, N, mode)` |
-| Check quantifier | `vql.result.VagueQueryResult` | `fromEstimate(quantifier, estimate, N)`, through `Quantifier.accepts` |
+| Check quantifier | `vql.result.VagueQueryResult` | `fromEstimate(quantifier, estimate, N)`, through `Quantifier.acceptsCount` on the two counts |
 | Full pipeline | `vql.semantics.VagueSemantics` | `evaluateTyped(q, folModel, …)` |
 
 ---

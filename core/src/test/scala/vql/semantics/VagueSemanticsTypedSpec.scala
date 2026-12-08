@@ -1035,6 +1035,27 @@ class VagueSemanticsTypedSpec extends FunSuite:
     assertEquals(result.quantifier, Quantifier.mkAtMost(1, 3, 0.0))
   }
 
+  test("e2e: at least 4/5 with tolerance 0.1 is satisfied by a share of exactly 7/10") {
+    val names  = (1 to 10).map(i => s"e$i").toList
+    val model  = modeModel(names, names.take(7).toSet)
+    val result = evaluateIn("Q[>=]^{4/5}[0.1] x (inRange(x), matching(x))", model, EvaluationMode.Exact).result
+
+    assertEquals(result.satisfyingCount, 7)
+    assertEquals(result.domainSize, 10)
+    assert(result.satisfied, "7 of 10 is at least 4/5 - 1/10")
+    assert(result.isSignificant)
+  }
+
+  test("e2e: an empty range satisfies no quantifier, and its result is not significant") {
+    val model  = modeModel(List("e0"), Set.empty)
+    val result = evaluateIn("Q[<=]^{3/10}[0.0] x (inRange(x), matching(x))", model, EvaluationMode.Exact).result
+
+    assertEquals(result.domainSize, 0)
+    assert(!result.satisfied, "Definition 2 requires a range that holds an element")
+    assert(!result.isSignificant)
+    assertEquals(result.confidenceInterval, (0.0, 1.0))
+  }
+
   test("e2e: a result lists its elements in the domain's order, whatever order they were declared in") {
     val model   = modeModel(List("e7", "e2", "e5", "e0", "e3", "e6", "e1", "e4"), Set("e6", "e1", "e4", "e0"))
     val output  = evaluateIn("Q[~]^{1/2} x (inRange(x), matching(x))", model, EvaluationMode.Exact)

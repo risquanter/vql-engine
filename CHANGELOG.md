@@ -173,6 +173,9 @@ version.
 - `NormalApprox.hasCriticalValue`. `twoTailedCritical` requires it, so
   `ProportionEstimator.significantDifference` refuses an alpha with no
   critical value in the words `SamplingParams` uses.
+- `Quantifier.acceptsCount(q, successes, total)`, the paper's Definition 2 on
+  two counts in exact arithmetic. `Quantifier.accepts` stays for a caller that
+  holds a share alone.
 
 ### Fixed
 
@@ -209,6 +212,14 @@ version.
   tested, so a numeral was accepted that no query text can produce.
 - `VagueQueryParser.parse` refuses an answer list that ends in a comma, as in
   `(y,)`. It read the list as `(y)`.
+- A verdict is judged on the two counts, in exact arithmetic. The share was
+  compared as a `Double`, so "at least 4/5" with tolerance 0.1 was not
+  satisfied by 7 of 10, and an exact result at the edge of its range could
+  read as not significant. `VagueQueryResult.fromEstimate` calls
+  `Quantifier.acceptsCount`.
+- `VagueQueryResult.fromEstimate` returns not satisfied for an estimate of no
+  elements. It returned satisfied for an "at most" quantifier and for
+  "about 0". `evaluateTyped` already returned not satisfied for an empty range.
 
 ## 0.23.0
 

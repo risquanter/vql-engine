@@ -140,8 +140,9 @@ order, and the interval is the Wilson interval of a draw without repeats. See
 [ADR-003](ADR-003.md).
 
 **The verdict and the results:**
-`VagueQueryResult.fromEstimate` judges the proportion with
-`Quantifier.accepts` on the quantifier the query states. `rangeElements`,
+`VagueQueryResult.fromEstimate` judges the two counts with
+`Quantifier.acceptsCount` on the quantifier the query states, in exact
+arithmetic. An empty range satisfies no quantifier. `rangeElements`,
 `satisfyingElements` and the result of `satisfyingSet` are each a `Vector` in
 the domain's order (see [ADR-025](ADR-025.md)).
 

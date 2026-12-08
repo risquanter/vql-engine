@@ -275,6 +275,10 @@ class TermParserSpec extends FunSuite:
     assertEquals(e.failure, SyntaxFailure.TermExpected(Found.EndOfInput))
   }
 
+  test("an empty word, which no query text produces, is refused as a variable name") {
+    intercept[IllegalArgumentException](parse(List(Token.Word(""))))
+  }
+
   test("a token after a complete term is left unparsed") {
     val (result, rest) = parse(tokens("x + y )"))
     assertEquals(result, mkFn("+", List(mkVar("x"), mkVar("y"))))

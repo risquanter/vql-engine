@@ -365,8 +365,8 @@ def isNumeral(s: String): Boolean =
 
 Family: the string predicates of `StringUtil`, beside
 `def isDecimalLiteral(s: String): Boolean`. Generalise: `isNumeral` is the
-numeric part of `TermParser.isConstName`, which keeps its own body under
-ADR-007 C11.
+numeric part of `TermParser.isConstName`, which calls it (approved
+2026-12-08, §4.6).
 
 ### 4.2 `core/src/main/scala/lexer/Lexer.scala`
 
@@ -439,7 +439,12 @@ case Token.Word(a) :: rest =>
   else (Term.mkVar(a), rest)
 ```
 
-`isConstName` and every OCaml block stay verbatim (ADR-007 C11). The
+Every OCaml block stays verbatim (ADR-007 C11). The body of `isConstName` is
+`StringUtil.isNumeral(s) || s == NilName` (approved 2026-12-08), so the parser
+picks the numeral arm for exactly the text `Term.mkNumeral` requires. It
+differs from `forall numeric (explode s) or s = "nil"` on the empty string
+alone, and its scaladoc says so. A hand-built empty word is refused by
+`Term.mkVar` where `Term.mkNumeral` refused it. The
 "Scala extensions" paragraph of `parseAtomicTerm` gains the numeral sentence.
 
 ### 4.7 `core/src/main/scala/parser/FOLParser.scala`
@@ -1209,7 +1214,7 @@ Today `answerTuple` defaults to `Map.empty`, `samplingParams` to
 a caller choose the mode and the seed of the sample without writing either, so
 the choice is visible nowhere. Every caller now writes all three: `Map.empty`
 for a query with no answer variable, the mode, and `HDRConfig.default` or its
-own seed. The private `evaluateOverRange` and `emptyResult` take the mode.
+own seed. The private `evaluateOverRange` takes the mode.
 `core/src/main/scala/examples/VagueDemo.scala` passes `Map.empty`,
 `EvaluationMode.Exact` and `HDRConfig.default`.
 
@@ -1239,7 +1244,8 @@ own seed. The private `evaluateOverRange` and `emptyResult` take the mode.
 - A result under `Exact` over a range that holds an element has the interval
   `(p, p)` and the margin 0. An empty range has the interval `(0, 1)`. A sampled
   result's interval is narrower than before whenever n is a large part of N.
-  `satisfied` is decided from the share alone, as before.
+  `satisfied` is decided from the two counts, in exact arithmetic (approved
+  2026-12-08, below). An empty range is not satisfied under any quantifier.
 
 **The verdict is judged on the parsed quantifier (ruled 2026-12-04).**
 
@@ -1257,7 +1263,7 @@ then calls `toQuantifier`, which writes the `Double` back as
 exactly 1/3, the verdict is "not satisfied".
 
 The ruling: the pipeline keeps the parsed `Quantifier` from the query to the
-result and judges with `Quantifier.accepts`. Nothing is converted.
+result and judges with the rule of `object Quantifier`. Nothing is converted.
 `VagueQuantifier` is removed.
 
 `core/src/main/scala/vql/result/VagueQueryResult.scala`:
@@ -1278,13 +1284,36 @@ object VagueQueryResult:
 ```
 
 - `fromEstimate` sets `satisfied` to
-  `Quantifier.accepts(quantifier, estimate.proportion, Quantifier.tolerance(quantifier))`.
-- `isSignificant` reads `Quantifier.acceptanceRange(quantifier)`.
+  `estimate.sampleSize > 0 && Quantifier.acceptsCount(quantifier, estimate.successes, estimate.sampleSize)`
+  (approved 2026-12-08). It replaces
+  `Quantifier.accepts(quantifier, estimate.proportion, Quantifier.tolerance(quantifier))`,
+  which judged the share as a `Double`. `0.8 - 0.1` is `0.7000000000000001` in
+  a `Double`, so "at least 4/5" with tolerance 0.1 refused 7 of 10.
+
+  ```scala
+  def acceptsCount(q: Quantifier, successes: Int, total: Int): Boolean
+  ```
+
+  It requires `total > 0` and `0 <= successes <= total`. It compares
+  `successes × n − k × total` with `tolerance × n × total`, the first in `Long`
+  and the second in `java.math.BigDecimal`, where the tolerance is the decimal
+  its `Double` prints as. The two `Int` parameters are counts and the result is
+  a verdict, so no opaque type applies. Family: the functions of
+  `object Quantifier` in `core/src/main/scala/vql/quantifier/Quantifier.scala`,
+  beside `accepts(q, prop, epsilon)`. `accepts` judges a `Double` share and no
+  member judges counts. `accepts` stays for a caller that holds a share alone.
+- An estimate of no elements is not satisfied, because Definition 2 requires a
+  range that holds an element. `fromEstimate` accepted it for an "at most"
+  quantifier and for "about 0".
+- `isSignificant` is true for an interval that is the one value `proportion`.
+  Otherwise it reads `Quantifier.acceptanceRange(quantifier)`.
 - `summary` prints `Quantifier.prettyPrint(quantifier)` where it printed
   `quantifier.describe`. A summary line then names the quantifier in the
   paper's notation, `Q[≤]^{1/3}[tol=0.0]`.
 - `TypedSemantics.evaluate` passes `query.quantifier` on. The private
-  `evaluateOverRange` and `emptyResult` take a `Quantifier`.
+  `evaluateOverRange` takes a `Quantifier`. For an empty range it returns
+  `VagueQueryResult.fromEstimate(quantifier, ProportionEstimate.empty(mode), domainSize = 0)`,
+  and `emptyResult` is removed (approved 2026-12-08).
 
 No new type: `Quantifier` is the existing type for the concept, in
 `core/src/main/scala/vql/quantifier/Quantifier.scala`.
@@ -1655,6 +1684,16 @@ Tests to add or change:
   `QuantifierSpec` is presented before the deletion.
 - `QuantifierSpec`: `Quantifier.accepts(Quantifier.mkAtMost(1, 3, 0.0), 2.0 / 6.0, 0.0)`
   is true.
+- `QuantifierSpec`: `acceptsCount` agrees with Definition 2 computed in `Long`
+  for all three kinds, every `k/n` with `n` up to 10, the tolerances 0, 0.05,
+  0.1 and 0.2, and every count up to 30. It accepts 7 of 10 for "at least 4/5"
+  with tolerance 0.1, and refuses a total of 0 and successes outside the total.
+- `VagueQueryResultSpec`: an empty population does not satisfy "at most 3/10",
+  and an exact result at the edge of its range is satisfied and significant.
+- `VagueSemanticsTypedSpec`, end to end: "at least 4/5" with tolerance 0.1
+  over ten elements, seven of them matching, is satisfied and significant. A
+  query whose range holds no element is not satisfied and not significant
+  under "at most 3/10".
 - `VagueSemanticsTypedSpec`, end to end: "at most 1/3" with tolerance 0 over
   six elements, two of them matching, is satisfied and significant, and
   `result.quantifier` equals `Quantifier.mkAtMost(1, 3, 0.0)`.

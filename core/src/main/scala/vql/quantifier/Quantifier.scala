@@ -1,5 +1,7 @@
 package vql.quantifier
 
+import java.math.BigDecimal as JBigDecimal
+
 /**
  * Vague quantifier types from paper Section 5.2
  *
@@ -144,6 +146,37 @@ object Quantifier:
 
   end accepts
 
+  /**
+   * Whether `q` accepts the share `successes / total` (paper Definition 2), judged in exact
+   * decimal arithmetic on the two counts and on the tolerance `q` holds. The tolerance is read as
+   * the decimal its `Double` prints as, so `0.1` is one tenth.
+   *
+   * Requires `total > 0` and `0 <= successes <= total`.
+   * {{{
+   * acceptsCount(mkAtLeast(4, 5, 0.1), 7, 10)  // true: 7/10 is 4/5 - 1/10
+   * accepts(mkAtLeast(4, 5, 0.1), 0.7, 0.1)    // false: 0.8 - 0.1 is 0.7000000000000001
+   * }}}
+   */
+  def acceptsCount(q: Quantifier, successes: Int, total: Int): Boolean =
+    require(total > 0, s"Total must be positive: got $total")
+    require(
+      successes >= 0 && successes <= total,
+      s"Successes must be in [0, total]: got successes=$successes, total=$total",
+    )
+
+    // successes/total - k/n and the tolerance, both multiplied by n * total.
+    def excess(k: Int, n: Int): JBigDecimal          =
+      JBigDecimal.valueOf(successes.toLong * n - k.toLong * total)
+    def allowance(n: Int, tol: Double): JBigDecimal =
+      BigDecimal.decimal(tol).bigDecimal.multiply(JBigDecimal.valueOf(n.toLong * total))
+
+    q match
+      case About(k, n, tol)   => excess(k, n).abs.compareTo(allowance(n, tol)) <= 0
+      case AtLeast(k, n, tol) => excess(k, n).negate.compareTo(allowance(n, tol)) <= 0
+      case AtMost(k, n, tol)  => excess(k, n).compareTo(allowance(n, tol)) <= 0
+
+  end acceptsCount
+
   /** Get tolerance parameter from quantifier */
   def tolerance(q: Quantifier): Double = q match
     case About(_, _, tol)   => tol
@@ -153,7 +186,8 @@ object Quantifier:
   /**
    * Acceptance range [lower, upper] for a quantifier.
    *
-   * Returns the proportion interval within which `accepts` returns true. Clamped to [0, 1].
+   * Returns the proportion interval within which `accepts` returns true, computed in `Double`.
+   * Clamped to [0, 1].
    *
    *   - About(k,n,ε): [k/n - ε, k/n + ε]
    *   - AtLeast(k,n,ε): [k/n - ε, 1.0]
