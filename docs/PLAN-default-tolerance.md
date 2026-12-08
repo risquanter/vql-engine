@@ -75,33 +75,30 @@ bracket from a stated 0.1.
 The paper's tolerance allows for a proportion estimated from a sample. The
 same number is also the width of a vague word: "about half" needs one under
 any evaluation. `SamplingParams` holds a separate precision for the sample
-itself, `epsilon`, whose default is also 0.1. Under `SamplingParams.exact`
+itself, `epsilon`, whose default is also 0.1. Under `EvaluationMode.Exact`
 every member is evaluated, so only the second job is left.
 
 Whether evaluation is exact is known when `evaluateTyped` is called. It is not
 known when the text is parsed. So a default that depends on exact evaluation
 cannot be applied by the parser as it stands.
 
-### 2.4 A second default
+### 2.4 One default
 
-`core/src/main/scala/vql/quantifier/VagueQuantifier.scala` holds a second
-family of classes. There `Approximately` defaults to `DefaultTolerance`, and
-`AtLeast(threshold: Double, tolerance: Double = 0.0)` and `AtMost` default to
-0. `docs/ADR-006.md` shows the same two defaults. So the two families disagree
-on `>=` and `<=` with no tolerance stated: 0.1 on the parsed path, 0 here.
+The first draft of this stub described a second family of quantifier classes,
+`vql.quantifier.VagueQuantifier`, whose `AtLeast` and `AtMost` defaulted to a
+tolerance of 0. Version 0.24.0 removed that family. `Quantifier` is the only
+quantifier type, and `DefaultTolerance` is the only default.
 
 ## 3. What the investigation has to establish
 
-1. Whether the disagreement of 2.4 is intended, and which family a consumer is
-   meant to use.
-2. What a printed query would write for the tolerance. No printer for a whole
+1. What a printed query would write for the tolerance. No printer for a whole
    query exists today. `docs/PLAN-printer-round-trip.md` §3.7 states its law
    for formulas, and covers "the printed formula part of a vague query" only.
    `ParsedQuery.toString` is the case class's own, and register writes it into
    a trace attribute. If a query printer is added, an absent tolerance and a
    stated one have to read back as they were written, which options A, B and D
    cannot give and option C can.
-3. Which tests and examples in this repository change under each option of
+2. Which tests and examples in this repository change under each option of
    `DT-D-1`.
 
 ## 4. Open decisions
@@ -119,14 +116,12 @@ None is ruled.
   quantifier is stated or absent, and the absent case is resolved when the
   query is evaluated, where the sampling mode is known. This changes
   `Quantifier`'s cases, so every consumer recompiles.
-- **D) The engine's default becomes 0 for `>=` and `<=`.** It then agrees with
-  the second family of 2.4. `~` keeps 0.1. Every consumer's unbracketed `>=`
-  and `<=` queries change meaning.
+- **D) The engine's default becomes 0 for `>=` and `<=`.** `~` keeps 0.1.
+  Every consumer's unbracketed `>=` and `<=` queries change meaning.
 
-### DT-D-2 — the second family's defaults — OPEN
-
-- **A) Leave them.**
-- **B) Make the two families agree,** in the direction `DT-D-1` rules.
+The first draft's `DT-D-2` asked whether the second family of 2.4 should agree
+with the first. Version 0.24.0 removed that family, so the question is closed,
+and the label is not reused.
 
 ## 5. What register must do
 
@@ -138,6 +133,6 @@ evaluation. Under D it re-reads every documented example.
 ## 6. ADR alignment, file inventory, verification plan, consumer-document impact
 
 Not yet written. The records known to bear on it: ADR-006 (the quantifier
-types, and its code sample of the defaults) and ADR-012. The consumer
+types) and ADR-012. The consumer
 documents it may make stale: the "Tolerance" line and the syntax table of
 `docs/VagueQuantifiers.md`, and the quantifier sentence of `README.md`.

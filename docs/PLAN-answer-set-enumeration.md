@@ -246,6 +246,95 @@ This plan is correct without that call: the candidates are then found by one
 - under sampled evaluation, how many of the returned tuples are answers by
   chance when many tuples are tested, each at the same confidence (`ASE-D-9`).
 
+### 3.5 Task: compare the design with how SQL databases evaluate `GROUP BY`
+
+**Why.** A unary answer-set query is a grouped count. SQL databases have
+evaluated grouped counts for decades, and this plan is designing the same
+evaluation from the start: where candidates come from, a listing call, a limit
+on candidates. The task is to take from their methods what applies, and to
+record what does not and why, before the plan is elevated. It was derived from
+the review recorded in the repository `register`,
+`docs/scratch/FREE-TEXT-QUERY-TRANSLATOR.md` §2.2, which names this as the
+place where a language of its own costs most.
+
+**The correspondence.** With the data of §3.2, the query
+
+```
+Q[>=]^{2/3} x (leaf_descendant_of(x, y), high_loss(x))(y)
+```
+
+is, over a relation `leaf_descendant_of(x, y)` and a flag `high_loss(x)`, the
+SQL
+
+```sql
+SELECT y
+FROM   leaf_descendant_of r
+GROUP  BY y
+HAVING 3 * COUNT(*) FILTER (WHERE high_loss(r.x)) >= 2 * COUNT(*);
+```
+
+`GROUP BY` produces no group without rows, which matches Definition 2's
+non-empty range ("S ≠ ∅") and the first rule of §3.2. The second rule of §3.2,
+where a proportion of zero passes, corresponds to an outer join from a table of
+all candidates. `ASE-D-6` refuses that shape, so it needs no counterpart.
+
+**A worked run of hash aggregation**, the method that keeps one counter pair
+per group in a table and reads the input once:
+
+```
+pairs read:  (a,P1) (b,P1) (c,P1) (d,P2) (e,P2)
+counters:    P1: range 3, scope 2      P2: range 2, scope 1
+verdict:     P1: acceptsCount(2, 3) satisfied    P2: acceptsCount(1, 2) not satisfied
+answer set:  {P1}
+```
+
+One pass over five pairs and five scope tests. The per-candidate method of §3.1
+evaluates the query once per candidate. Reading the pairs as a relation needs a
+listing of pairs, which is option C of `ASE-D-7`.
+
+**Methods to examine**, each against this plan's evaluation:
+
+1. **Hash aggregation**, as above: counters per group in one pass.
+2. **Sort aggregation**, and **streaming aggregation** over input already
+   ordered by the group key. A domain is walked in its declared order
+   (ADR-025), so the candidates may already arrive in an order that makes
+   streaming apply.
+3. **Pushing a selection below the grouping.** The kind atom `ASE-D-6`
+   requires, such as `portfolio(y)`, filters candidates before any range is
+   built, as a database applies a `WHERE` before `GROUP BY`.
+4. **Unnesting a correlated subquery.** Evaluating the query once per
+   candidate is a subquery evaluated once per outer row. Databases rewrite that
+   into one join followed by one grouping. Whether the same rewrite applies to
+   a range and a scope is the central question of this task.
+5. **Choosing the access path.** A database decides per atom between a lookup
+   through an index and a full scan. `satisfyingCarriers` returning `None`, and
+   the fallback to one `evalPredicate` per element, is the same choice made at
+   run time.
+6. **`LIMIT` and early stopping**, as they bear on `ASE-D-8`.
+
+**Where the methods may not apply**, to be stated for each:
+
+- The engine holds no relation. Facts come from the consumer's dispatcher, one
+  atom at a time, or one open place at a time once
+  `docs/PLAN-predicate-satisfying-set.md` lands. Hash aggregation over pairs
+  needs a call that lists pairs.
+- A dispatcher refusal is an unknown truth value under three-valued logic
+  (ADR-025). SQL's `NULL` in a grouped count follows other rules, so a refused
+  atom inside a group needs its own treatment, which bears on `ASE-D-3`.
+- Sampled evaluation has no general counterpart in `GROUP BY`. `TABLESAMPLE`
+  samples rows before grouping, not elements within each group (`ASE-D-4`,
+  `ASE-D-9`).
+- A scope may hold a quantifier or a function of the consumer's, such as a
+  figure computed on demand, which a database would see as a user-defined
+  function it cannot look inside.
+
+**Output.** A section in this plan stating, per method: applies, applies with a
+stated change, or does not apply, with the reason. Where a method applies, the
+section states which of `ASE-D-1`, `ASE-D-3`, `ASE-D-4`, `ASE-D-7` and
+`ASE-D-8` it changes, and what the cost table of the strategy document's §4.2
+becomes. The sources read are database documentation and literature on query
+evaluation. None is in this repository, and each is cited where it is used.
+
 ## 4. Open decisions
 
 `ASE-D-6` is ruled. The other seven are open.
