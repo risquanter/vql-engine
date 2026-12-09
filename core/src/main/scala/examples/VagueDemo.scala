@@ -41,7 +41,10 @@ import vql.typed.TypeDecl.DomainType
   // 1. Declare sorts and predicate signatures.
   val catalog = TypeCatalog.unsafe(
     types = Set(DomainType(asset)),
+    constants = Map.empty,
+    functions = Map.empty,
     predicates = extensions.keys.map(name => SymbolName(name) -> PredicateSig(List(asset))).toMap,
+    literalValidators = Map.empty,
   )
 
   // 2. Provide the runtime data: the domain of each sort plus a dispatcher.

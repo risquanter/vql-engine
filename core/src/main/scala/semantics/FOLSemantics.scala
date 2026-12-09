@@ -315,12 +315,12 @@ object FOLSemantics:
    * Domain: Integers Functions: +, -, *, / (arithmetic operations) Predicates: =, <, <=, >, >=
    * (comparisons)
    *
-   * This is useful for examples and testing.
+   * This is useful for examples and testing. `range` is the domain, such as `-10 to 10`.
    *
    * Note: Numeric constants are handled dynamically - any numeric string can be used in formulas,
    * but quantification only ranges over the domain.
    */
-  def integerModel(range: Range = -10 to 10): Model[Int] =
+  def integerModel(range: Range): Model[Int] =
     val domain = Domain(range.toSet)
 
     // Create a function interpreter that handles numeric constants dynamically

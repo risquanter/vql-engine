@@ -76,7 +76,7 @@ core/src/main/scala/
 │                            ▼                                    │
 │  FOLSemantics.holds(formula, model, valuation) → Boolean        │
 │  FormulaParser.parse(atomParser)(tokens) → (Formula, remaining) │
-│  FOLPrinter.printFormula(formula) → String                      │
+│  FOLPrinter.print(formula) → String                             │
 │  Model[D](domain, interpretation)                               │
 └─────────────────────────────────────────────────────────────────┘
 ```

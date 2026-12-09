@@ -11,15 +11,15 @@ package vql.sampling
  *
  * @param epsilon
  *   Maximum error tolerance (ε) for proportion estimates. Smaller values require larger sample
- *   sizes. Default: 0.1 (10% error bound)
+ *   sizes. [[SamplingParams.default]] holds 0.1.
  *
  * @param alpha
  *   Significance level (α) for confidence intervals. Probability that true proportion falls outside
- *   confidence interval. Default: 0.05 (95% confidence)
+ *   confidence interval. [[SamplingParams.default]] holds 0.05, for 95% confidence.
  */
 case class SamplingParams(
-  epsilon: Double = 0.1,
-  alpha: Double = 0.05):
+  epsilon: Double,
+  alpha: Double):
   require(epsilon > 0 && epsilon < 1, s"Epsilon must be in (0,1), got $epsilon")
   require(
     NormalApprox.hasCriticalValue(alpha),
@@ -37,8 +37,11 @@ case class SamplingParams(
 end SamplingParams
 
 object SamplingParams:
-  /** Default: 10% error, 95% confidence. */
-  val default: SamplingParams = SamplingParams()
+  /** 10% error, 95% confidence. */
+  val default: SamplingParams = SamplingParams(
+    epsilon = 0.1,
+    alpha = 0.05,
+  )
 
   /** Conservative: 5% error, 99% confidence. */
   val conservative: SamplingParams = SamplingParams(
@@ -116,16 +119,16 @@ enum EvaluationMode:
  *   variation.
  */
 case class HDRConfig(
-  entityId: Long = 0L,
-  varId: Long = 0L,
-  seed3: Long = 0L,
-  seed4: Long = 0L)
+  entityId: Long,
+  varId: Long,
+  seed3: Long,
+  seed4: Long)
 
 object HDRConfig:
-  /**
-   * Default: all zeros. Suitable for tests or when caller doesn't need entity/variable isolation.
-   */
-  val default: HDRConfig = new HDRConfig()
-
-  /** Testing config — deterministic, all zeros. */
-  val forTesting: HDRConfig = new HDRConfig()
+  /** All four seeds zero, for a caller that needs no entity or variable isolation. */
+  val default: HDRConfig = HDRConfig(
+    entityId = 0L,
+    varId = 0L,
+    seed3 = 0L,
+    seed4 = 0L,
+  )

@@ -74,7 +74,7 @@ object FOLPrinter:
    * @param prec Current precedence level (for parenthesization)
    * @return String representation
    */
-  def printTerm(tm: Term, prec: Int = 0): String =
+  def printTerm(tm: Term, prec: Int): String =
     tm match
       case Term.Var(x)      => x
       case Term.Numeral(n)  => n
@@ -173,9 +173,9 @@ object FOLPrinter:
   def printAtom(atom: FOL): String =
     val FOL(pred, args) = atom
     args match
-      case List(left, right) if isInfixRel(pred) => s"${printTerm(left)} $pred ${printTerm(right)}"
+      case List(left, right) if isInfixRel(pred) => s"${printTerm(left, 0)} $pred ${printTerm(right, 0)}"
       case Nil                                   => pred
-      case _                                     => s"$pred(${args.map(printTerm(_)).mkString(", ")})"
+      case _                                     => s"$pred(${args.map(printTerm(_, 0)).mkString(", ")})"
 
   /** Infix relations for formulas: the relations `FOLAtomParser.parseInfixAtom` names an atom by. */
   private val formulaInfixRels: Set[String] = SymbolText.predicateOperators.map(_.text)
@@ -219,7 +219,7 @@ object FOLPrinter:
    * @param prec Current precedence level
    * @return String representation
    */
-  def printFormula(fm: Formula[FOL], prec: Int = 0): String =
+  def printFormula(fm: Formula[FOL], prec: Int): String =
     fm match
       case Formula.False        => "false"
       case Formula.True         => "true"
@@ -362,10 +362,10 @@ object FOLPrinter:
 
   // ==================== Convenience Methods ====================
 
-  /** Print a formula to string (default precedence) */
+  /** A formula as text, at the outermost precedence. */
   def print(fm: Formula[FOL]): String = printFormula(fm, 0)
 
-  /** Print a term to string (default precedence) */
+  /** A term as text, at the outermost precedence. */
   def print(tm: Term): String = printTerm(tm, 0)
 
 end FOLPrinter

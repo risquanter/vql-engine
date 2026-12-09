@@ -20,6 +20,7 @@ class NestingBoundStackSpec extends FunSuite:
   private val model =
     val catalog    = TypeCatalog.unsafe(
       types = Set(DomainType(asset)),
+      constants = Map.empty,
       functions = Map(SymbolName("f") -> FunctionSig(List(asset), asset)),
       predicates = Map(SymbolName("p") -> PredicateSig(List(asset))),
       literalValidators = Map.empty,

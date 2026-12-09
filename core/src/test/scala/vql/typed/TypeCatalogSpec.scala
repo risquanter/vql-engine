@@ -44,6 +44,7 @@ class TypeCatalogSpec extends FunSuite:
       constants = Map.empty,
       functions = Map(SymbolName("foo") -> FunctionSig(List(asset), loss)),
       predicates = Map(SymbolName("foo") -> PredicateSig(List(loss))),
+      literalValidators = Map.empty,
     )
 
     assert(result.isLeft)
@@ -54,10 +55,13 @@ class TypeCatalogSpec extends FunSuite:
 
     val result = TypeCatalog(
       types = Set(DomainType(asset), ValueType(loss)), // Loss present but not quantifiable
+      constants = Map.empty,
+      functions = Map.empty,
       predicates = Map(
         SymbolName("leaf")    -> PredicateSig(List(asset)),
         SymbolName("hasloss") -> PredicateSig(List(loss)),
       ),
+      literalValidators = Map.empty,
     )
 
     assert(result.isRight)
@@ -68,10 +72,13 @@ class TypeCatalogSpec extends FunSuite:
 
     val catalog = TypeCatalog(
       types = Set(DomainType(asset), ValueType(loss)),
+      constants = Map.empty,
+      functions = Map.empty,
       predicates = Map(
         SymbolName("leaf")    -> PredicateSig(List(asset)),
         SymbolName("hasloss") -> PredicateSig(List(loss)),
       ),
+      literalValidators = Map.empty,
     ).getOrElse(fail("catalog must be valid"))
 
     assertEquals(catalog.domainTypes, Set(asset))
@@ -85,6 +92,7 @@ class TypeCatalogSpec extends FunSuite:
 
     val result = TypeCatalog(
       types = Set(DomainType(asset), ValueType(loss)),
+      constants = Map.empty,
       functions = Map(SymbolName("foo") -> FunctionSig(List(asset), loss)),
       predicates = Map(SymbolName("foo") -> PredicateSig(List(loss))),
       literalValidators = Map(loss -> LiteralValidator(LiteralKind.Numeral, s => s.toLongOption.map(_ => s))),
@@ -104,6 +112,7 @@ class TypeCatalogSpec extends FunSuite:
         SymbolName("aa") -> FunctionSig(List(asset), asset),
       ),
       predicates = Map(SymbolName("zz") -> PredicateSig(List(asset)), SymbolName("aa") -> PredicateSig(List(asset))),
+      literalValidators = Map.empty,
     )
 
     assertEquals(
@@ -124,6 +133,9 @@ class TypeCatalogSpec extends FunSuite:
 
     val result = TypeCatalog(
       types = Set(DomainType(asset), ValueType(loss)),
+      constants = Map.empty,
+      functions = Map.empty,
+      predicates = Map.empty,
       literalValidators = Map(loss -> LiteralParser.asValidator[Long]),
     )
 
@@ -135,7 +147,10 @@ class TypeCatalogSpec extends FunSuite:
 
     TypeCatalog(
       types = Set(DomainType(asset)),
+      constants = Map.empty,
       functions = Map(SymbolName("p95") -> FunctionSig(List(asset), ghost)),
+      predicates = Map.empty,
+      literalValidators = Map.empty,
     ) match
       case Left(List(TypeCatalogError.UnknownType(typeId, site))) =>
         assertEquals(typeId, ghost)
@@ -150,8 +165,10 @@ class TypeCatalogSpec extends FunSuite:
 
     TypeCatalog(
       types = Set(DomainType(asset)),
+      constants = Map.empty,
       functions = Map(SymbolName("f") -> FunctionSig(List(ghost), asset)),
       predicates = Map(SymbolName("p") -> PredicateSig(List(ghost))),
+      literalValidators = Map.empty,
     ) match
       case Left(errors) =>
         assertEquals(
@@ -178,6 +195,8 @@ class TypeCatalogSpec extends FunSuite:
     TypeCatalog(
       types = Set(DomainType(asset)),
       constants = Map(LiteralText("root") -> ghost),
+      functions = Map.empty,
+      predicates = Map.empty,
       literalValidators = Map(ghost -> LiteralValidator(LiteralKind.Text, s => Some(s))),
     ) match
       case Left(errors) =>
@@ -197,7 +216,10 @@ class TypeCatalogSpec extends FunSuite:
 
     val result = TypeCatalog(
       types = Set(DomainType(asset), DomainType(node)),
+      constants = Map.empty,
       functions = Map(SymbolName("node_id") -> FunctionSig(List(asset), node)),
+      predicates = Map.empty,
+      literalValidators = Map.empty,
     )
     assert(result.isRight, s"DomainType return should be accepted, got $result")
 
@@ -207,7 +229,10 @@ class TypeCatalogSpec extends FunSuite:
 
     val result = TypeCatalog(
       types = Set(DomainType(asset), ValueType(loss)),
+      constants = Map.empty,
       functions = Map(SymbolName("p95") -> FunctionSig(List(asset), loss)),
+      predicates = Map.empty,
+      literalValidators = Map.empty,
     )
     assert(result.isRight, s"ValueType return should be accepted, got $result")
 
@@ -217,10 +242,13 @@ class TypeCatalogSpec extends FunSuite:
     val catalog = TypeCatalog
       .unsafe(
         types = Set(DomainType(asset), ValueType(loss)),
+        constants = Map.empty,
         functions = Map(
           SymbolName("node_id") -> FunctionSig(List(loss), asset),
           SymbolName("p95")     -> FunctionSig(List(asset), loss),
         ),
+        predicates = Map.empty,
+        literalValidators = Map.empty,
       )
 
     assertEquals(catalog.domainReturningFunctions, Set(SymbolName("node_id")))
@@ -254,7 +282,10 @@ class TypeCatalogSpec extends FunSuite:
     val thrown = intercept[IllegalArgumentException](
       TypeCatalog.unsafe(
         types = Set(DomainType(asset)),
+        constants = Map.empty,
         functions = Map(SymbolName("p95") -> FunctionSig(List(asset), ghost)),
+        predicates = Map.empty,
+        literalValidators = Map.empty,
       )
     )
     assertEquals(
@@ -274,6 +305,8 @@ class TypeCatalogSpec extends FunSuite:
           SymbolName("foo") -> FunctionSig(List(asset), asset),
         ),
         predicates = Map(SymbolName("foo") -> PredicateSig(List(asset))),
+        constants = Map.empty,
+        literalValidators = Map.empty,
       )
     )
     assertEquals(

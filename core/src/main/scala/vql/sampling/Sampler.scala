@@ -52,18 +52,6 @@ end Sampler
 object Sampler:
 
   /**
-   * Create an HDR-based sampler.
-   *
-   * Uses Fisher-Yates shuffle with HDR PRNG for reproducibility. This is the primary (and only)
-   * sampler factory.
-   *
-   * @param config
-   *   HDR PRNG configuration (4-layer seed hierarchy)
-   */
-  def apply[A](config: HDRConfig = HDRConfig.default): HDRSampler[A] =
-    HDRSampler[A](config)
-
-  /**
    * Sample with automatic sample size calculation.
    *
    * Convenience method that combines SampleSizeCalculator and HDRSampler.
@@ -79,8 +67,8 @@ object Sampler:
    */
   def autoSample[A](
     population: IndexedSeq[A],
-    params: SamplingParams = SamplingParams(),
-    config: HDRConfig = HDRConfig.default,
+    params: SamplingParams,
+    config: HDRConfig,
   ): (Vector[A], Int) =
     val sampleSize = SampleSizeCalculator.calculateSampleSize(
       population.size,

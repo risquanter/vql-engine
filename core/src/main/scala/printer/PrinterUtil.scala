@@ -66,7 +66,7 @@ object PrinterUtil:
    * @param contextPrec
    *   Precedence of surrounding context
    * @param rightAssoc
-   *   Is this operator right-associative? (default: true)
+   *   Whether this operator is right-associative
    * @return
    *   String representation with proper parenthesization
    */
@@ -76,7 +76,7 @@ object PrinterUtil:
     leftPrinter: Int => String,
     rightPrinter: Int => String,
     contextPrec: Int,
-    rightAssoc: Boolean = true,
+    rightAssoc: Boolean,
   ): String =
     // For right-associative: left needs higher prec, right uses same prec
     // For left-associative: left uses same prec, right needs higher prec

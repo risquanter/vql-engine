@@ -66,10 +66,10 @@ object TypeCatalog:
    */
   def apply(
     types: Set[TypeDecl],
-    constants: Map[LiteralText, TypeId] = Map.empty,
-    functions: Map[SymbolName, FunctionSig] = Map.empty,
-    predicates: Map[SymbolName, PredicateSig] = Map.empty,
-    literalValidators: Map[TypeId, LiteralValidator] = Map.empty,
+    constants: Map[LiteralText, TypeId],
+    functions: Map[SymbolName, FunctionSig],
+    predicates: Map[SymbolName, PredicateSig],
+    literalValidators: Map[TypeId, LiteralValidator],
   ): Either[List[TypeCatalogError], TypeCatalog] =
     collectErrors(types, constants, functions, predicates, literalValidators) match
       case Nil    => Right(new TypeCatalog(types, constants, functions, predicates, literalValidators))
@@ -85,10 +85,10 @@ object TypeCatalog:
    */
   def unsafe(
     types: Set[TypeDecl],
-    constants: Map[LiteralText, TypeId] = Map.empty,
-    functions: Map[SymbolName, FunctionSig] = Map.empty,
-    predicates: Map[SymbolName, PredicateSig] = Map.empty,
-    literalValidators: Map[TypeId, LiteralValidator] = Map.empty,
+    constants: Map[LiteralText, TypeId],
+    functions: Map[SymbolName, FunctionSig],
+    predicates: Map[SymbolName, PredicateSig],
+    literalValidators: Map[TypeId, LiteralValidator],
   ): TypeCatalog =
     apply(types, constants, functions, predicates, literalValidators)
       .fold(

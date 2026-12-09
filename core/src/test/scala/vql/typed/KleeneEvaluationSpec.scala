@@ -55,7 +55,7 @@ class KleeneEvaluationSpec extends FunSuite:
 
   /** The elements satisfying `scope` over the whole domain, or the evaluation's failure. */
   private def satisfying(scope: BoundFormula): Either[QueryError, Vector[String]] =
-    val query = BoundQuery(Quantifier.mkAbout(1, 2, 0.01), x, BoundFormula.True, scope)
+    val query = BoundQuery(Quantifier.mkAbout(1, 2, 0.01), x, BoundFormula.True, scope, Nil)
     TypedSemantics
       .evaluate(query, model, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default)
       .map(_.satisfyingElements.flatMap(_.extract[String].toOption))
@@ -109,7 +109,7 @@ class KleeneEvaluationSpec extends FunSuite:
       functions = Map.empty,
     )
     val ordered  = RuntimeModel(domains = Map(asset -> OrderedDomain.of(names)), dispatcher = refusing)
-    val query    = BoundQuery(Quantifier.mkAbout(1, 2, 0.01), x, BoundFormula.True, atom(q, x))
+    val query    = BoundQuery(Quantifier.mkAbout(1, 2, 0.01), x, BoundFormula.True, atom(q, x), Nil)
     assertEquals(
       TypedSemantics.evaluate(query, ordered, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default).map(_.satisfyingElements),
       Left(QueryError.EvaluationError(EvaluationFailure.PredicateRefused(q, "q is unknown for e0"))),
@@ -124,7 +124,7 @@ class KleeneEvaluationSpec extends FunSuite:
       functions = Map.empty,
     )
     val ordered   = RuntimeModel(domains = Map(asset -> OrderedDomain.of(names)), dispatcher = recording)
-    val query     = BoundQuery(Quantifier.mkAbout(1, 2, 0.01), x, BoundFormula.True, atom(q, x))
+    val query     = BoundQuery(Quantifier.mkAbout(1, 2, 0.01), x, BoundFormula.True, atom(q, x), Nil)
     val output    = TypedSemantics.evaluate(query, ordered, answerTuple = Map.empty, mode = EvaluationMode.Sampled(SamplingParams.default), hdrConfig = HDRConfig.default)
     val order     = asked.result()
     assertEquals(output.map(_.result.sampleSize), Right(order.size))

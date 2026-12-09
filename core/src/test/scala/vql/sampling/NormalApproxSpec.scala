@@ -229,19 +229,19 @@ class NormalApproxSpec extends FunSuite:
 
   test("SamplingParams.zScore uses NormalApprox and matches expected values") {
     // These are the values the existing SamplingSpec tests assert
-    val params95 = SamplingParams(alpha = 0.05)
+    val params95 = SamplingParams(epsilon = 0.1, alpha =0.05)
     assert(
       math.abs(params95.zScore - 1.96) < 0.001,
       s"95% z-score ${params95.zScore} should be ≈ 1.96",
     )
 
-    val params99 = SamplingParams(alpha = 0.01)
+    val params99 = SamplingParams(epsilon = 0.1, alpha =0.01)
     assert(
       math.abs(params99.zScore - 2.576) < 0.001,
       s"99% z-score ${params99.zScore} should be ≈ 2.576",
     )
 
-    val params90 = SamplingParams(alpha = 0.10)
+    val params90 = SamplingParams(epsilon = 0.1, alpha =0.10)
     assert(
       math.abs(params90.zScore - 1.645) < 0.001,
       s"90% z-score ${params90.zScore} should be ≈ 1.645",

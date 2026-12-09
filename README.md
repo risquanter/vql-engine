@@ -27,10 +27,13 @@ import vql.typed.TypeDecl.DomainType
 val asset = TypeId("Asset")
 val catalog = TypeCatalog.unsafe(
   types = Set(DomainType(asset)),
+  constants = Map.empty,
+  functions = Map.empty,
   predicates = Map(
     SymbolName("monitored") -> PredicateSig(List(asset)),
     SymbolName("critical")  -> PredicateSig(List(asset))
-  )
+  ),
+  literalValidators = Map.empty
 )
 
 // 2. Provide the runtime data: the domain of each sort, sorted by an Ordering of its carrier, plus a dispatcher.

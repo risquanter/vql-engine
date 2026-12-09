@@ -548,7 +548,7 @@ class VagueQueryParserSpec extends munit.FunSuite:
   }
 
   test("a fraction and a tolerance on the bounds parse") {
-    assertEquals(parseOk("Q[>=]^{0/4} x (country(x), large(x))").quantifier, Quantifier.mkAtLeast(0, 4))
+    assertEquals(parseOk("Q[>=]^{0/4} x (country(x), large(x))").quantifier, Quantifier.mkAtLeast(0, 4, Quantifier.DefaultTolerance))
     assertEquals(parseOk("Q[~]^{1/1}[1] x (country(x), large(x))").quantifier, Quantifier.mkAbout(1, 1, 1.0))
   }
 

@@ -24,53 +24,53 @@ class FOLPrinterSpec extends FunSuite:
 
   test("print variable") {
     val tm = Term.mkVar("x")
-    assertEquals(printTerm(tm), "x")
+    assertEquals(printTerm(tm, 0), "x")
   }
 
   test("print constant") {
     val tm = Term.mkConst("42")
-    assertEquals(printTerm(tm), "\"42\"")
+    assertEquals(printTerm(tm, 0), "\"42\"")
   }
 
   test("print numeral") {
-    assertEquals(printTerm(Term.mkNumeral("42")), "42")
-    assertEquals(printTerm(Term.mkNumeral("0.05")), "0.05")
+    assertEquals(printTerm(Term.mkNumeral("42"), 0), "42")
+    assertEquals(printTerm(Term.mkNumeral("0.05"), 0), "0.05")
   }
 
   test("print constants between quotes, the empty one included") {
-    assertEquals(printTerm(Term.mkConst("IT Risk")), "\"IT Risk\"")
-    assertEquals(printTerm(Term.mkConst("0.05")), "\"0.05\"")
-    assertEquals(printTerm(Term.mkConst("")), "\"\"")
+    assertEquals(printTerm(Term.mkConst("IT Risk"), 0), "\"IT Risk\"")
+    assertEquals(printTerm(Term.mkConst("0.05"), 0), "\"0.05\"")
+    assertEquals(printTerm(Term.mkConst(""), 0), "\"\"")
   }
 
   test("print nullary function") {
     val tm = Term.mkFn("c", Nil)
-    assertEquals(printTerm(tm), "c()")
+    assertEquals(printTerm(tm, 0), "c()")
   }
 
   test("print unary function") {
     val tm = Term.mkFn("f", List(Term.mkVar("x")))
-    assertEquals(printTerm(tm), "f(x)")
+    assertEquals(printTerm(tm, 0), "f(x)")
   }
 
   test("print binary function") {
     val tm = Term.mkFn("f", List(Term.mkVar("x"), Term.mkVar("y")))
-    assertEquals(printTerm(tm), "f(x, y)")
+    assertEquals(printTerm(tm, 0), "f(x, y)")
   }
 
   test("print nested function") {
     val tm = Term.mkFn("f", List(Term.mkFn("g", List(Term.mkVar("x")))))
-    assertEquals(printTerm(tm), "f(g(x))")
+    assertEquals(printTerm(tm, 0), "f(g(x))")
   }
 
   test("print infix plus") {
     val tm = Term.mkFn("+", List(Term.mkVar("x"), Term.mkVar("y")))
-    assertEquals(printTerm(tm), "x + y")
+    assertEquals(printTerm(tm, 0), "x + y")
   }
 
   test("print infix multiply") {
     val tm = Term.mkFn("*", List(Term.mkVar("x"), Term.mkVar("y")))
-    assertEquals(printTerm(tm), "x * y")
+    assertEquals(printTerm(tm, 0), "x * y")
   }
 
   test("print nested infix operators") {
@@ -81,12 +81,12 @@ class FOLPrinterSpec extends FunSuite:
         Term.mkFn("*", List(Term.mkVar("y"), Term.mkVar("z"))),
       ),
     )
-    assertEquals(printTerm(tm), "x + y * z")
+    assertEquals(printTerm(tm, 0), "x + y * z")
   }
 
   test("print cons operator") {
     val tm = Term.mkFn("::", List(Term.mkVar("x"), Term.mkVar("xs")))
-    assertEquals(printTerm(tm), "x :: xs")
+    assertEquals(printTerm(tm, 0), "x :: xs")
   }
 
   // ==================== Atom Printing Tests ====================
@@ -140,21 +140,21 @@ class FOLPrinterSpec extends FunSuite:
   // ==================== Formula Printing Tests ====================
 
   test("print false") {
-    assertEquals(printFormula(Formula.False), "false")
+    assertEquals(printFormula(Formula.False, 0), "false")
   }
 
   test("print true") {
-    assertEquals(printFormula(Formula.True), "true")
+    assertEquals(printFormula(Formula.True, 0), "true")
   }
 
   test("print atomic formula") {
     val fm = Formula.Atom(FOL("P", List(Term.mkVar("x"))))
-    assertEquals(printFormula(fm), "P(x)")
+    assertEquals(printFormula(fm, 0), "P(x)")
   }
 
   test("print negation") {
     val fm = Formula.Not(Formula.Atom(FOL("P", List(Term.mkVar("x")))))
-    assertEquals(printFormula(fm), "~P(x)")
+    assertEquals(printFormula(fm, 0), "~P(x)")
   }
 
   test("print conjunction") {
@@ -162,7 +162,7 @@ class FOLPrinterSpec extends FunSuite:
       Formula.Atom(FOL("P", List(Term.mkVar("x")))),
       Formula.Atom(FOL("Q", List(Term.mkVar("y")))),
     )
-    assertEquals(printFormula(fm), "P(x) /\\ Q(y)")
+    assertEquals(printFormula(fm, 0), "P(x) /\\ Q(y)")
   }
 
   test("print disjunction") {
@@ -170,7 +170,7 @@ class FOLPrinterSpec extends FunSuite:
       Formula.Atom(FOL("P", List(Term.mkVar("x")))),
       Formula.Atom(FOL("Q", List(Term.mkVar("y")))),
     )
-    assertEquals(printFormula(fm), "P(x) \\/ Q(y)")
+    assertEquals(printFormula(fm, 0), "P(x) \\/ Q(y)")
   }
 
   test("print implication") {
@@ -178,7 +178,7 @@ class FOLPrinterSpec extends FunSuite:
       Formula.Atom(FOL("P", List(Term.mkVar("x")))),
       Formula.Atom(FOL("Q", List(Term.mkVar("x")))),
     )
-    assertEquals(printFormula(fm), "P(x) ==> Q(x)")
+    assertEquals(printFormula(fm, 0), "P(x) ==> Q(x)")
   }
 
   test("print iff") {
@@ -186,17 +186,17 @@ class FOLPrinterSpec extends FunSuite:
       Formula.Atom(FOL("P", List(Term.mkVar("x")))),
       Formula.Atom(FOL("Q", List(Term.mkVar("x")))),
     )
-    assertEquals(printFormula(fm), "P(x) <=> Q(x)")
+    assertEquals(printFormula(fm, 0), "P(x) <=> Q(x)")
   }
 
   test("print forall") {
     val fm = Formula.mkForall("x", Formula.Atom(FOL("P", List(Term.mkVar("x")))))
-    assertEquals(printFormula(fm), "forall x. P(x)")
+    assertEquals(printFormula(fm, 0), "forall x. P(x)")
   }
 
   test("print exists") {
     val fm = Formula.mkExists("x", Formula.Atom(FOL("P", List(Term.mkVar("x")))))
-    assertEquals(printFormula(fm), "exists x. P(x)")
+    assertEquals(printFormula(fm, 0), "exists x. P(x)")
   }
 
   test("print nested quantifiers") {
@@ -204,7 +204,7 @@ class FOLPrinterSpec extends FunSuite:
       "x",
       Formula.mkForall("y", Formula.Atom(FOL("P", List(Term.mkVar("x"), Term.mkVar("y"))))),
     )
-    assertEquals(printFormula(fm), "forall x y. P(x, y)")
+    assertEquals(printFormula(fm, 0), "forall x y. P(x, y)")
   }
 
   test("print mixed quantifiers") {
@@ -212,7 +212,7 @@ class FOLPrinterSpec extends FunSuite:
       "x",
       Formula.mkExists("y", Formula.Atom(FOL("<", List(Term.mkVar("x"), Term.mkVar("y"))))),
     )
-    assertEquals(printFormula(fm), "forall x. exists y. x < y")
+    assertEquals(printFormula(fm, 0), "forall x. exists y. x < y")
   }
 
   // ==================== Precedence Tests ====================
@@ -225,7 +225,7 @@ class FOLPrinterSpec extends FunSuite:
       ),
       Formula.Atom(FOL("R", Nil)),
     )
-    assertEquals(printFormula(fm), "P /\\ Q \\/ R")
+    assertEquals(printFormula(fm, 0), "P /\\ Q \\/ R")
   }
 
   test("print precedence: or over imp") {
@@ -236,7 +236,7 @@ class FOLPrinterSpec extends FunSuite:
       ),
       Formula.Atom(FOL("R", Nil)),
     )
-    assertEquals(printFormula(fm), "P \\/ Q ==> R")
+    assertEquals(printFormula(fm, 0), "P \\/ Q ==> R")
   }
 
   test("print precedence: imp over iff") {
@@ -250,7 +250,7 @@ class FOLPrinterSpec extends FunSuite:
         Formula.Atom(FOL("P", Nil)),
       ),
     )
-    assertEquals(printFormula(fm), "P ==> Q <=> Q ==> P")
+    assertEquals(printFormula(fm, 0), "P ==> Q <=> Q ==> P")
   }
 
   test("print precedence: not binds tightest") {
@@ -258,7 +258,7 @@ class FOLPrinterSpec extends FunSuite:
       Formula.Not(Formula.Atom(FOL("P", Nil))),
       Formula.Atom(FOL("Q", Nil)),
     )
-    assertEquals(printFormula(fm), "~P /\\ Q")
+    assertEquals(printFormula(fm, 0), "~P /\\ Q")
   }
 
   // ==================== Round-trip Tests ====================
@@ -266,7 +266,7 @@ class FOLPrinterSpec extends FunSuite:
   test("round-trip: simple atom") {
     val input    = "P(x)"
     val parsed   = parseOk(input)
-    val printed  = printFormula(parsed)
+    val printed  = printFormula(parsed, 0)
     val reparsed = parseOk(printed)
     assertEquals(parsed, reparsed)
   }
@@ -274,7 +274,7 @@ class FOLPrinterSpec extends FunSuite:
   test("round-trip: conjunction") {
     val input    = "P(x) /\\ Q(y)"
     val parsed   = parseOk(input)
-    val printed  = printFormula(parsed)
+    val printed  = printFormula(parsed, 0)
     val reparsed = parseOk(printed)
     assertEquals(parsed, reparsed)
   }
@@ -282,7 +282,7 @@ class FOLPrinterSpec extends FunSuite:
   test("round-trip: implication") {
     val input    = "P(x) ==> Q(x)"
     val parsed   = parseOk(input)
-    val printed  = printFormula(parsed)
+    val printed  = printFormula(parsed, 0)
     val reparsed = parseOk(printed)
     assertEquals(parsed, reparsed)
   }
@@ -290,7 +290,7 @@ class FOLPrinterSpec extends FunSuite:
   test("round-trip: quantifiers") {
     val input    = "forall x. exists y. x < y"
     val parsed   = parseOk(input)
-    val printed  = printFormula(parsed)
+    val printed  = printFormula(parsed, 0)
     val reparsed = parseOk(printed)
     assertEquals(parsed, reparsed)
   }
@@ -298,7 +298,7 @@ class FOLPrinterSpec extends FunSuite:
   test("round-trip: complex formula") {
     val input    = "forall x. P(x) ==> exists y. Q(x, y) /\\ R(y)"
     val parsed   = parseOk(input)
-    val printed  = printFormula(parsed)
+    val printed  = printFormula(parsed, 0)
     val reparsed = parseOk(printed)
     assertEquals(parsed, reparsed)
   }
@@ -306,7 +306,7 @@ class FOLPrinterSpec extends FunSuite:
   test("round-trip: nested implications") {
     val input    = "(P ==> Q) ==> R"
     val parsed   = parseOk(input)
-    val printed  = printFormula(parsed)
+    val printed  = printFormula(parsed, 0)
     val reparsed = parseOk(printed)
     assertEquals(parsed, reparsed)
   }
@@ -314,7 +314,7 @@ class FOLPrinterSpec extends FunSuite:
   test("round-trip: equality with functions") {
     val input    = "f(x) = g(y, z)"
     val parsed   = parseOk(input)
-    val printed  = printFormula(parsed)
+    val printed  = printFormula(parsed, 0)
     val reparsed = parseOk(printed)
     assertEquals(parsed, reparsed)
   }
@@ -322,7 +322,7 @@ class FOLPrinterSpec extends FunSuite:
   test("round-trip: negation") {
     val input    = "~(P(x) /\\ Q(x))"
     val parsed   = parseOk(input)
-    val printed  = printFormula(parsed)
+    val printed  = printFormula(parsed, 0)
     val reparsed = parseOk(printed)
     assertEquals(parsed, reparsed)
   }
@@ -346,7 +346,7 @@ class FOLPrinterSpec extends FunSuite:
         ),
       ),
     )
-    val printed = printFormula(fm)
+    val printed = printFormula(fm, 0)
     assert(printed.contains("forall"))
     assert(printed.contains("exists"))
     assert(printed.contains("==>"))
@@ -363,7 +363,7 @@ class FOLPrinterSpec extends FunSuite:
         ),
       ),
     )
-    assertEquals(printFormula(fm), "forall x y z. P(x, y, z)")
+    assertEquals(printFormula(fm, 0), "forall x y z. P(x, y, z)")
   }
 
   test("print multiple consecutive exists") {
@@ -377,7 +377,7 @@ class FOLPrinterSpec extends FunSuite:
         ),
       ),
     )
-    assertEquals(printFormula(fm), "exists x y z. P(x, y, z)")
+    assertEquals(printFormula(fm, 0), "exists x y z. P(x, y, z)")
   }
 
   test("convenience method: print formula") {
@@ -393,7 +393,7 @@ class FOLPrinterSpec extends FunSuite:
   // ==================== The parser's precedence and the negation spacing ====================
 
   /** The text the printer writes for `source`, parsed. */
-  private def reprinted(source: String): String = printFormula(parseOk(source))
+  private def reprinted(source: String): String = printFormula(parseOk(source), 0)
 
   test("subtraction and division print with exactly the brackets the parser needs") {
     val cases = List(
@@ -460,7 +460,7 @@ class FOLPrinterSpec extends FunSuite:
   test("every source parses back to itself after printing") {
     lawSources.foreach { source =>
       val parsed = parseOk(source)
-      assertEquals(FOLParser.parse(printFormula(parsed)), Right(parsed), s"source: $source")
+      assertEquals(FOLParser.parse(printFormula(parsed, 0)), Right(parsed), s"source: $source")
     }
   }
 
@@ -468,7 +468,7 @@ class FOLPrinterSpec extends FunSuite:
     // 256 negations are 256 operators, and `p(` with 63 `f(`s nests 64 parentheses: both of ADR-024's limits
     val source = "~ " * 256 + "p(" + "f(" * 63 + "x" + ")" * 63 + ")"
     val parsed = parseOk(source)
-    assertEquals(FOLParser.parse(printFormula(parsed)), Right(parsed))
+    assertEquals(FOLParser.parse(printFormula(parsed, 0)), Right(parsed))
   }
 
 end FOLPrinterSpec

@@ -67,8 +67,9 @@ For every new field, parameter, case or function parameter in scope:
   `enum`. A single constant is a named value in the companion of the type that
   owns it, with a note saying where the number comes from. ADR-024's
   `MaxParenthesisDepth` and `MaxOperators` are the precedent. **SHOULD-FIX.**
-- **`Option[T] = None` as a default parameter.** The `Option` stays and the
-  default goes. **MUST-FIX.**
+- **A default value on a parameter or a case class field.** The default goes,
+  and the caller passes the value. An ordinary value shared by several callers
+  is a named constant in the companion of the type that owns it. **MUST-FIX.**
 - **`TypeCatalog.unsafe` outside a test or an application's startup.** The
   catalog's validated factory returns `Either` (ADR-001 §1). **MUST-FIX.**
 

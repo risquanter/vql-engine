@@ -64,6 +64,7 @@ class CompoundRangeSpec extends FunSuite:
       variable = x,
       range = range,
       scope = BoundFormula.True,
+      answerVars = Nil,
     )
 
   private def rangeElementsOf(range: BoundFormula): Vector[Value] =
@@ -109,6 +110,7 @@ class CompoundRangeSpec extends FunSuite:
       variable = x,
       range = px, // a single-atom range, as BoundFormula.Atom
       scope = qx,
+      answerVars = Nil,
     )
     val output     = TypedSemantics
       .evaluate(boundQuery, model, answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default)

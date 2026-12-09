@@ -32,6 +32,9 @@ class CompoundRangeE2ESpec extends FunSuite:
       SymbolName("q")   -> PredicateSig(List(item)),
       SymbolName("sat") -> PredicateSig(List(item)),
     ),
+    constants = Map.empty,
+    functions = Map.empty,
+    literalValidators = Map.empty,
   )
 
   /** Dispatcher over the `Item` sort with predicates `p`, `q`, `sat`. */

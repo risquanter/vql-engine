@@ -12,7 +12,7 @@ import vql.typed.OrderedDomain
 class HDRSamplerSpec extends FunSuite:
 
   test("HDR sampler with reproducible results") {
-    val config  = HDRConfig(seed3 = 42)
+    val config  = HDRConfig.default.copy(seed3 = 42)
     val sampler = HDRSampler[Int](config)
 
     val population = (1 to 100).toVector
@@ -26,8 +26,8 @@ class HDRSamplerSpec extends FunSuite:
   }
 
   test("HDR sampler with different entity IDs produces different sequences") {
-    val config1 = HDRConfig(entityId = 1, seed3 = 42)
-    val config2 = HDRConfig(entityId = 2, seed3 = 42)
+    val config1 = HDRConfig.default.copy(entityId = 1, seed3 = 42)
+    val config2 = HDRConfig.default.copy(entityId = 2, seed3 = 42)
 
     val sampler1 = HDRSampler[Int](config1)
     val sampler2 = HDRSampler[Int](config2)
@@ -40,8 +40,8 @@ class HDRSamplerSpec extends FunSuite:
   }
 
   test("HDR sampler with different variable IDs produces different sequences") {
-    val config1 = HDRConfig(varId = 100, seed3 = 42)
-    val config2 = HDRConfig(varId = 200, seed3 = 42)
+    val config1 = HDRConfig.default.copy(varId = 100, seed3 = 42)
+    val config2 = HDRConfig.default.copy(varId = 200, seed3 = 42)
 
     val sampler1 = HDRSampler[Int](config1)
     val sampler2 = HDRSampler[Int](config2)
@@ -54,7 +54,7 @@ class HDRSamplerSpec extends FunSuite:
   }
 
   test("HDR sampling without replacement") {
-    val config  = HDRConfig(seed3 = 42)
+    val config  = HDRConfig.default.copy(seed3 = 42)
     val sampler = HDRSampler[Int](config)
 
     val population = (1 to 100).toVector
@@ -65,7 +65,7 @@ class HDRSamplerSpec extends FunSuite:
   }
 
   test("HDR sampling more than population returns entire population") {
-    val config  = HDRConfig(seed3 = 42)
+    val config  = HDRConfig.default.copy(seed3 = 42)
     val sampler = HDRSampler[Int](config)
 
     val population = (1 to 10).toVector
@@ -75,7 +75,7 @@ class HDRSamplerSpec extends FunSuite:
   }
 
   test("HDR sampling empty population") {
-    val config  = HDRConfig(seed3 = 42)
+    val config  = HDRConfig.default.copy(seed3 = 42)
     val sampler = HDRSampler[String](config)
 
     val sample = sampler.sample(Vector.empty, 10)
@@ -83,7 +83,7 @@ class HDRSamplerSpec extends FunSuite:
   }
 
   test("HDR sampling zero elements") {
-    val config  = HDRConfig(seed3 = 42)
+    val config  = HDRConfig.default.copy(seed3 = 42)
     val sampler = HDRSampler[Int](config)
 
     val population = (1 to 100).toVector
@@ -97,6 +97,7 @@ class HDRSamplerSpec extends FunSuite:
       entityId = 123,
       varId = 456,
       seed3 = 42,
+      seed4 = 0L,
     )
 
     val population = (1 to 100).toVector
@@ -106,7 +107,7 @@ class HDRSamplerSpec extends FunSuite:
   }
 
   test("HDR integration with ProportionEstimator") {
-    val config = HDRConfig(entityId = 1, varId = 100, seed3 = 42)
+    val config = HDRConfig.default.copy(entityId = 1, varId = 100, seed3 = 42)
 
     val population = (1 to 1000).toVector
     val predicate  = (x: Int) => x <= 500 // 50% of elements
@@ -114,6 +115,7 @@ class HDRSamplerSpec extends FunSuite:
     val estimate = ProportionEstimator.estimateWithSampling(
       population,
       predicate,
+      params = SamplingParams.default,
       config = config,
       sampler = None,
     )
@@ -126,7 +128,7 @@ class HDRSamplerSpec extends FunSuite:
   }
 
   test("HDR produces consistent results across multiple samples") {
-    val config = HDRConfig(entityId = 999, varId = 888, seed3 = 12345)
+    val config = HDRConfig.default.copy(entityId = 999, varId = 888, seed3 = 12345)
 
     val population = (1 to 100).toVector
 
@@ -152,7 +154,7 @@ class HDRSamplerSpec extends FunSuite:
 
     def handles: List[Handle]                   = List.tabulate(200)(i => Handle(f"h$i%03d"))
     def sampledKeys(input: List[Handle]): Vector[String] =
-      HDRSampler[Any](HDRConfig(seed3 = 42))
+      HDRSampler[Any](HDRConfig.default.copy(seed3 = 42))
         .sample(OrderedDomain.of(input).carriers, 50)
         .collect { case h: Handle => h.key }
 

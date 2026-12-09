@@ -20,7 +20,7 @@ import vql.typed.FolModel
  *   - evalPredicate and evalFunction dispatch to correct lambdas
  *   - Unknown symbol returns Left (not exception)
  *   - Lambda returning Left propagates as Either.Left through the pipeline
- *   - Default empty functions map
+ *   - An empty functions map
  *   - validateAgainst integration: MapDispatcher symbol sets are used correctly
  *   - Full evaluateTyped pipeline with MapDispatcher and non-empty domains (this test class is the
  *     library-side proof that raw type handling works end-to-end; register-side tests must mirror
@@ -51,12 +51,13 @@ class MapDispatcherSpec extends FunSuite:
 
   test("predicateSymbols derived from predicates map keys"):
     val d = MapDispatcher(
-      predicates = Map(symLeaf -> (_ => Right(true)), symGtProb -> (_ => Right(false)))
+      predicates = Map(symLeaf -> (_ => Right(true)), symGtProb -> (_ => Right(false))),
+      functions = Map.empty,
     )
     assertEquals(d.predicateSymbols, Set(symLeaf, symGtProb))
 
-  test("functionSymbols is empty when functions map omitted (default)"):
-    val d = MapDispatcher(predicates = Map(symLeaf -> (_ => Right(true))))
+  test("functionSymbols is empty for an empty functions map"):
+    val d = MapDispatcher(predicates = Map(symLeaf -> (_ => Right(true))), functions = Map.empty)
     assertEquals(d.functionSymbols, Set.empty[SymbolName])
 
   // ─── primitive Any returns + value.extract[A] ────────────────────────────
@@ -81,7 +82,8 @@ class MapDispatcherSpec extends FunSuite:
             b <- args(1).extract[Long]
           yield a > b
         }
-      )
+      ),
+      functions = Map.empty,
     )
     assertEquals(
       d.evalPredicate(symGtLoss, List(Value(tLoss, 10L), Value(tLoss, 3L))),
@@ -103,7 +105,8 @@ class MapDispatcherSpec extends FunSuite:
             b <- args(1).extract[Long]
           yield a > b
         }
-      )
+      ),
+      functions = Map.empty,
     )
     val r = d.evalPredicate(symGtLoss, List(Value(tLoss, "10"), Value(tLoss, 3L)))
     assert(r.isLeft, s"expected Left, got $r")
@@ -113,7 +116,7 @@ class MapDispatcherSpec extends FunSuite:
     )
 
   test("adding symbol to map immediately reflected in symbol set — no separate declaration"):
-    val base     = MapDispatcher(predicates = Map(symLeaf -> (_ => Right(true))))
+    val base     = MapDispatcher(predicates = Map(symLeaf -> (_ => Right(true))), functions = Map.empty)
     val extended = base.copy(predicates = base.predicates + (symGtProb -> (_ => Right(false))))
     assert(!base.predicateSymbols.contains(symGtProb))
     assert(extended.predicateSymbols.contains(symGtProb))
@@ -127,7 +130,8 @@ class MapDispatcherSpec extends FunSuite:
       Map(
         symLeaf   -> { _ => leafCalled = true; Right(true) },
         symGtProb -> { _ => otherCalled = true; Right(false) },
-      )
+      ),
+      functions = Map.empty,
     )
     val r           = d.evalPredicate(symLeaf, List(Value(tAsset, "A")))
     assertEquals(r, Right(true))
@@ -135,7 +139,7 @@ class MapDispatcherSpec extends FunSuite:
     assert(!otherCalled, "gt_prob lambda should not have been called")
 
   test("evalPredicate returns Left for unknown symbol"):
-    val d = MapDispatcher(predicates = Map(symLeaf -> (_ => Right(true))))
+    val d = MapDispatcher(predicates = Map(symLeaf -> (_ => Right(true))), functions = Map.empty)
     val r = d.evalPredicate(symGtProb, Nil)
     assert(r.isLeft)
     assert(r.left.toOption.get.contains("gt_prob"))
@@ -144,7 +148,8 @@ class MapDispatcherSpec extends FunSuite:
     val d = MapDispatcher(predicates =
       Map(
         symLeaf -> { _ => Left("deliberate failure from lambda") }
-      )
+      ),
+      functions = Map.empty,
     )
     assertEquals(d.evalPredicate(symLeaf, Nil), Left("deliberate failure from lambda"))
 
@@ -185,7 +190,7 @@ class MapDispatcherSpec extends FunSuite:
     val vA                    = Value(tAsset, "A")
     val vB                    = Value(tAsset, "B")
     var received: List[Value] = Nil
-    val d = MapDispatcher(predicates = Map(symLeaf -> { args => received = args; Right(true) }))
+    val d = MapDispatcher(predicates = Map(symLeaf -> { args => received = args; Right(true) }), functions = Map.empty)
     d.evalPredicate(symLeaf, List(vA, vB))
     assertEquals(received, List(vA, vB))
 
@@ -207,9 +212,11 @@ class MapDispatcherSpec extends FunSuite:
   test("validateAgainst passes when MapDispatcher covers all catalog symbols"):
     val catalog = TypeCatalog.unsafe(
       types = Set(DomainType(tAsset), ValueType(tLoss), ValueType(tProb)),
+      constants = Map.empty,
       predicates =
         Map(symLeaf -> PredicateSig(List(tAsset)), symGtProb -> PredicateSig(List(tProb, tProb))),
       functions = Map(symLec -> FunctionSig(List(tAsset, tLoss), tProb)),
+      literalValidators = Map.empty,
     )
     val d       = MapDispatcher(
       predicates = Map(symLeaf -> (_ => Right(true)), symGtProb -> (_ => Right(true))),
@@ -226,9 +233,12 @@ class MapDispatcherSpec extends FunSuite:
         Set(DomainType(tAsset), ValueType(tLoss)), // tLoss must be declared for gt_loss signature
       predicates =
         Map(symLeaf -> PredicateSig(List(tAsset)), symGtLoss -> PredicateSig(List(tLoss, tLoss))),
+      constants = Map.empty,
+      functions = Map.empty,
+      literalValidators = Map.empty,
     )
     // gt_loss missing from dispatcher
-    val d       = MapDispatcher(predicates = Map(symLeaf -> (_ => Right(true))))
+    val d       = MapDispatcher(predicates = Map(symLeaf -> (_ => Right(true))), functions = Map.empty)
     val model   = RuntimeModel(domains = Map(tAsset -> OrderedDomain.of(List("A"))), dispatcher = d)
     val result  = model.validateAgainst(catalog)
     assert(result.isLeft)
@@ -244,6 +254,9 @@ class MapDispatcherSpec extends FunSuite:
     val catalog = TypeCatalog.unsafe(
       types = Set(DomainType(tAsset), DomainType(zed), DomainType(ayy)),
       predicates = Map(SymbolName("zz") -> PredicateSig(List(tAsset)), SymbolName("aa") -> PredicateSig(List(tAsset))),
+      constants = Map.empty,
+      functions = Map.empty,
+      literalValidators = Map.empty,
     )
     val model   = RuntimeModel(domains = Map(tAsset -> OrderedDomain.of(List("A"))), dispatcher = MapDispatcher(predicates = Map.empty, functions = Map.empty))
     assertEquals(
@@ -261,11 +274,13 @@ class MapDispatcherSpec extends FunSuite:
   ):
     val catalog = TypeCatalog.unsafe(
       types = Set(DomainType(tAsset), ValueType(tLoss), ValueType(tProb)),
+      constants = Map.empty,
       predicates = Map(symLeaf -> PredicateSig(List(tAsset))),
       functions = Map(symLec -> FunctionSig(List(tAsset, tLoss), tProb)),
+      literalValidators = Map.empty,
     )
     // lec present in catalog but functions map is empty
-    val d       = MapDispatcher(predicates = Map(symLeaf -> (_ => Right(true))))
+    val d       = MapDispatcher(predicates = Map(symLeaf -> (_ => Right(true))), functions = Map.empty)
     val model   = RuntimeModel(domains = Map(tAsset -> OrderedDomain.of(List("A"))), dispatcher = d)
     val result  = model.validateAgainst(catalog)
     assert(result.isLeft)
@@ -297,6 +312,7 @@ class MapDispatcherSpec extends FunSuite:
       ValueType(tLoss),
       ValueType(tProb),
     ),
+    constants = Map.empty,
     predicates = Map(
       symLeaf   -> PredicateSig(List(tAsset)),
       symGtProb -> PredicateSig(List(tProb, tProb)),

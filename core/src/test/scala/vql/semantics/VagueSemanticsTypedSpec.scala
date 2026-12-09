@@ -42,10 +42,13 @@ class VagueSemanticsTypedSpec extends FunSuite:
 
   private val catalog = TypeCatalog.unsafe(
     types = Set(DomainType(asset)),
+    constants = Map.empty,
+    functions = Map.empty,
     predicates = Map(
       SymbolName("leaf")    -> PredicateSig(List(asset)),
       SymbolName("coastal") -> PredicateSig(List(asset)),
     ),
+    literalValidators = Map.empty,
   )
 
   private val vA = Value(asset, "A")
@@ -217,6 +220,8 @@ class VagueSemanticsTypedSpec extends FunSuite:
   // Probability a numeral between 0 and 1, so a numeral outside either is unparseable.
   private val sortCatalog = TypeCatalog.unsafe(
     types = Set(DomainType(asset), ValueType(lossSort), ValueType(probSort)),
+    constants = Map.empty,
+    functions = Map.empty,
     predicates = Map(
       SymbolName("leaf")   -> PredicateSig(List(asset)),
       SymbolName("big")    -> PredicateSig(List(asset, lossSort)),
@@ -375,6 +380,9 @@ class VagueSemanticsTypedSpec extends FunSuite:
         lossP              -> PredicateSig(List(lossSort)),
         probP              -> PredicateSig(List(probSort)),
       ),
+      constants = Map.empty,
+      functions = Map.empty,
+      literalValidators = Map.empty,
     )
     val conflictModel   =
       val dispatcher = new RuntimeDispatcher:
@@ -424,6 +432,9 @@ class VagueSemanticsTypedSpec extends FunSuite:
       DomainType(asset),
       DomainType(loss),
     ), // both are domain types — Loss can be quantified over
+    constants = Map.empty,
+    functions = Map.empty,
+    literalValidators = Map.empty,
     predicates = Map(
       SymbolName("leaf")    -> PredicateSig(List(asset)),
       SymbolName("coastal") -> PredicateSig(List(asset)),
@@ -506,6 +517,9 @@ class VagueSemanticsTypedSpec extends FunSuite:
         DomainType(asset),
         ValueType(loss),
       ), // Loss is a value type — validateAgainst will not check Loss domain
+      constants = Map.empty,
+      functions = Map.empty,
+      literalValidators = Map.empty,
       predicates = Map(
         SymbolName("hasloss") -> PredicateSig(List(loss))
       ),
@@ -570,6 +584,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
       variable = x,
       range = BoundFormula.Atom(BoundAtom(SymbolName("leaf"), List(BoundTerm.VarRef(x)))),
       scope = scope,
+      answerVars = Nil,
     )
     val model      = RuntimeModel(
       domains = Map(asset -> assetDomain),
@@ -593,6 +608,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
       variable = x,
       range = BoundFormula.Atom(BoundAtom(SymbolName("leaf"), List(BoundTerm.VarRef(x)))),
       scope = scope,
+      answerVars = Nil,
     )
     val model      = RuntimeModel(
       domains = Map(asset -> assetDomain),
@@ -616,6 +632,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
       variable = x,
       range = BoundFormula.Atom(BoundAtom(SymbolName("leaf"), List(BoundTerm.VarRef(x)))),
       scope = scope,
+      answerVars = Nil,
     )
     val model      = RuntimeModel(
       domains = Map(asset -> assetDomain),
@@ -636,6 +653,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
       SymbolName("leaf") -> PredicateSig(List(asset)),
       SymbolName("big")  -> PredicateSig(List(asset, lossSort)),
     ),
+    literalValidators = Map.empty,
   )
 
   private val siteModel =
@@ -650,7 +668,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
 
   end siteModel
 
-  private def refusalFor(text: String, answerTuple: Map[VariableText, Value] = Map.empty): QueryError =
+  private def refusalFor(text: String, answerTuple: Map[VariableText, Value]): QueryError =
     VagueQueryParser.parse(text) match
       case Left(e)      => fail(s"expected the text to parse, got ${e.formatted}")
       case Right(query) =>
@@ -680,6 +698,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
       variable = x,
       range = BoundFormula.True,
       scope = BoundFormula.Atom(BoundAtom(SymbolName("leaf"), List(BoundTerm.VarRef(w)))),
+      answerVars = Nil,
     )
     val refusal    = TypedSemantics.evaluate(
       boundQuery,
@@ -701,15 +720,15 @@ class VagueSemanticsTypedSpec extends FunSuite:
       "Q[~]^{1/2} x (leaf(x), leaf(p95(x)))"      ->
         TypeCheckError.TypeMismatch(asset, lossSort, MismatchSite.FunctionReturn(SymbolText.of("p95"))),
     )
-    cases.foreach((text, expected) => assertEquals(refusalFor(text), QueryError.BindError(List(expected))))
+    cases.foreach((text, expected) => assertEquals(refusalFor(text, Map.empty), QueryError.BindError(List(expected))))
     assertEquals(
-      refusalFor("Q[~]^{1/2} x (leaf(x), big(x, x))").message,
+      refusalFor("Q[~]^{1/2} x (leaf(x), big(x, x))", Map.empty).message,
       "Query type-checking failed: type mismatch in variable 'x': expected Loss, actual Asset",
     )
 
   test("the two answer-tuple problems arrive as ValidationError with their typed problem"):
     val text = "Q[~]^{1/2} x (big(x, y), leaf(x))(y)"
-    val missing = refusalFor(text)
+    val missing = refusalFor(text, Map.empty)
     assertEquals(
       missing,
       QueryError.ValidationError(
@@ -755,6 +774,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
   private val lookupModel =
     val lookupCatalog = TypeCatalog.unsafe(
       types = Set(DomainType(asset), ValueType(assetIdSort)),
+      constants = Map.empty,
       functions = Map(SymbolName("asset_with_id") -> FunctionSig(List(assetIdSort), asset)),
       predicates = Map(
         SymbolName("same")     -> PredicateSig(List(asset, asset)),
@@ -799,6 +819,7 @@ class VagueSemanticsTypedSpec extends FunSuite:
   private val nestingModel =
     val nestingCatalog = TypeCatalog.unsafe(
       types = Set(DomainType(asset)),
+      constants = Map.empty,
       functions = Map(SymbolName("f") -> FunctionSig(List(asset), asset)),
       predicates = Map(SymbolName("p") -> PredicateSig(List(asset))),
       literalValidators = Map.empty,
@@ -866,8 +887,11 @@ class VagueSemanticsTypedSpec extends FunSuite:
     val partialCatalog = TypeCatalog.unsafe(
       types = Set(DomainType(asset)),
       predicates = Map(SymbolName("r") -> PredicateSig(List(asset)), SymbolName("q") -> PredicateSig(List(asset))),
+      constants = Map.empty,
+      functions = Map.empty,
+      literalValidators = Map.empty,
     )
-    val dispatcher     = MapDispatcher(predicates =
+    val dispatcher     = MapDispatcher(functions = Map.empty, predicates =
       Map(
         SymbolName("r") -> (args => args.head.extract[String].map(_ == "a1")),
         SymbolName("q") -> (args =>
@@ -913,8 +937,11 @@ class VagueSemanticsTypedSpec extends FunSuite:
     val handleCatalog = TypeCatalog.unsafe(
       types = Set(DomainType(asset)),
       predicates = Map(SymbolName("p") -> PredicateSig(List(asset))),
+      constants = Map.empty,
+      functions = Map.empty,
+      literalValidators = Map.empty,
     )
-    val dispatcher    = MapDispatcher(predicates = Map(SymbolName("p") -> (_ => Right(true))))
+    val dispatcher    = MapDispatcher(predicates = Map(SymbolName("p") -> (_ => Right(true))), functions = Map.empty)
     def handles: List[Handle] = List.tabulate(200)(i => Handle(f"h$i%03d"))
     def sampledKeys(input: List[Handle]): Vector[String] =
       val folModel = FolModel(handleCatalog, RuntimeModel(domains = Map(asset -> OrderedDomain.of(input)), dispatcher = dispatcher))
@@ -940,6 +967,8 @@ class VagueSemanticsTypedSpec extends FunSuite:
   private val kindModel =
     val kindCatalog = TypeCatalog.unsafe(
       types = Set(DomainType(asset), ValueType(lossSort), ValueType(nameSort)),
+      constants = Map.empty,
+      functions = Map.empty,
       predicates = Map(
         SymbolName("leaf")    -> PredicateSig(List(asset)),
         SymbolName("gt_loss") -> PredicateSig(List(asset, lossSort)),
@@ -990,6 +1019,9 @@ class VagueSemanticsTypedSpec extends FunSuite:
         SymbolName("inRange")  -> PredicateSig(List(asset)),
         SymbolName("matching") -> PredicateSig(List(asset)),
       ),
+      constants = Map.empty,
+      functions = Map.empty,
+      literalValidators = Map.empty,
     )
     val dispatcher  = MapDispatcher(
       predicates = Map(

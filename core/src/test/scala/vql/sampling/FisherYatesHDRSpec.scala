@@ -40,7 +40,7 @@ class FisherYatesHDRSpec extends FunSuite:
 
   test("Fisher-Yates guarantees no duplicates") {
     // A Fisher-Yates indexing defect would select one position twice.
-    val config     = HDRConfig(seed3 = 42)
+    val config     = HDRConfig.default.copy(seed3 = 42)
     val sampler    = HDRSampler[Int](config)
     val population = (1 to 500).toVector
 
@@ -88,7 +88,7 @@ class FisherYatesHDRSpec extends FunSuite:
   }
 
   test("reset produces identical sample") {
-    val config     = HDRConfig(seed3 = 42)
+    val config     = HDRConfig.default.copy(seed3 = 42)
     val sampler    = HDRSampler[Int](config)
     val population = (1 to 100).toVector
 
@@ -102,8 +102,8 @@ class FisherYatesHDRSpec extends FunSuite:
 
   test("different entityId produces different samples") {
     val population = (1 to 100).toVector
-    val config1    = HDRConfig(entityId = 1)
-    val config2    = HDRConfig(entityId = 2)
+    val config1    = HDRConfig.default.copy(entityId = 1)
+    val config2    = HDRConfig.default.copy(entityId = 2)
 
     val s1 = HDRSampler[Int](config1).sample(population, 20)
     val s2 = HDRSampler[Int](config2).sample(population, 20)
@@ -114,7 +114,7 @@ class FisherYatesHDRSpec extends FunSuite:
   test("many different entityIds all produce distinct samples") {
     val population = (1 to 100).toVector
     val samples    = (0L until 20L).map { eid =>
-      HDRSampler[Int](HDRConfig(entityId = eid)).sample(population, 15)
+      HDRSampler[Int](HDRConfig.default.copy(entityId = eid)).sample(population, 15)
     }.toSet
 
     // With 20 different entityIds and 15 out of 100, collisions are astronomically unlikely
@@ -128,8 +128,8 @@ class FisherYatesHDRSpec extends FunSuite:
 
   test("different varId produces different samples") {
     val population = (1 to 100).toVector
-    val config1    = HDRConfig(varId = 100)
-    val config2    = HDRConfig(varId = 200)
+    val config1    = HDRConfig.default.copy(varId = 100)
+    val config2    = HDRConfig.default.copy(varId = 200)
 
     val s1 = HDRSampler[Int](config1).sample(population, 20)
     val s2 = HDRSampler[Int](config2).sample(population, 20)
@@ -142,8 +142,8 @@ class FisherYatesHDRSpec extends FunSuite:
     val population = (1 to 100).toVector
     val riskHash   = 42L
 
-    val occurrenceConfig = HDRConfig(entityId = riskHash, varId = riskHash + 1000L)
-    val lossConfig       = HDRConfig(entityId = riskHash, varId = riskHash + 2000L)
+    val occurrenceConfig = HDRConfig.default.copy(entityId = riskHash, varId = riskHash + 1000L)
+    val lossConfig       = HDRConfig.default.copy(entityId = riskHash, varId = riskHash + 2000L)
 
     val occurrenceSample = HDRSampler[Int](occurrenceConfig).sample(population, 20)
     val lossSample       = HDRSampler[Int](lossConfig).sample(population, 20)
@@ -158,8 +158,8 @@ class FisherYatesHDRSpec extends FunSuite:
 
   test("different seed3 produces different samples") {
     val population = (1 to 100).toVector
-    val config1    = HDRConfig(seed3 = 0L)
-    val config2    = HDRConfig(seed3 = 12345L)
+    val config1    = HDRConfig.default.copy(seed3 = 0L)
+    val config2    = HDRConfig.default.copy(seed3 = 12345L)
 
     val s1 = HDRSampler[Int](config1).sample(population, 20)
     val s2 = HDRSampler[Int](config2).sample(population, 20)
@@ -171,8 +171,8 @@ class FisherYatesHDRSpec extends FunSuite:
 
   test("different seed4 produces different samples") {
     val population = (1 to 100).toVector
-    val config1    = HDRConfig(seed4 = 0L)
-    val config2    = HDRConfig(seed4 = 99999L)
+    val config1    = HDRConfig.default.copy(seed4 = 0L)
+    val config2    = HDRConfig.default.copy(seed4 = 99999L)
 
     val s1 = HDRSampler[Int](config1).sample(population, 20)
     val s2 = HDRSampler[Int](config2).sample(population, 20)
@@ -193,7 +193,7 @@ class FisherYatesHDRSpec extends FunSuite:
     val counts = scala.collection.mutable.Map.empty[Int, Int].withDefaultValue(0)
 
     for trial <- 0 until numTrials do
-      val config = HDRConfig(entityId = trial.toLong, seed3 = 7)
+      val config = HDRConfig.default.copy(entityId = trial.toLong, seed3 = 7)
       val sample = HDRSampler[Int](config).sample(population, n)
       sample.foreach(elem => counts(elem) += 1)
 
@@ -220,7 +220,7 @@ class FisherYatesHDRSpec extends FunSuite:
     val pairCounts = scala.collection.mutable.Map.empty[(Int, Int), Int].withDefaultValue(0)
 
     for trial <- 0 until numTrials do
-      val config = HDRConfig(entityId = trial.toLong, varId = 1L)
+      val config = HDRConfig.default.copy(entityId = trial.toLong, varId = 1L)
       val sample = HDRSampler[Int](config).sample(population, n).toVector.sorted
       for
         i <- sample.indices
@@ -266,7 +266,7 @@ class FisherYatesHDRSpec extends FunSuite:
   }
 
   test("sample 1 from large population") {
-    val sampler = HDRSampler[Int](HDRConfig(seed3 = 42))
+    val sampler = HDRSampler[Int](HDRConfig.default.copy(seed3 = 42))
     val sample  = sampler.sample((1 to 10000).toVector, 1)
     assertEquals(sample.size, 1)
     assert(sample.head >= 1 && sample.head <= 10000)
@@ -274,7 +274,7 @@ class FisherYatesHDRSpec extends FunSuite:
 
   test("sample N-1 from population of N") {
     val population = (1 to 10).toVector
-    val sampler    = HDRSampler[Int](HDRConfig(seed3 = 7))
+    val sampler    = HDRSampler[Int](HDRConfig.default.copy(seed3 = 7))
     val sample     = sampler.sample(population, 9)
     assertEquals(sample.distinct.size, 9)
     assert(sample.toSet.subsetOf(population.toSet))
@@ -305,7 +305,7 @@ class FisherYatesHDRSpec extends FunSuite:
     // Over many configs, element 'a' and 'b' should both appear
     val population = Vector("a", "b")
     val results    = (0L until 100L).map { eid =>
-      HDRSampler[String](HDRConfig(entityId = eid)).sample(population, 1)
+      HDRSampler[String](HDRConfig.default.copy(entityId = eid)).sample(population, 1)
     }
 
     val allSelected = results.flatten.toSet
@@ -324,7 +324,7 @@ class FisherYatesHDRSpec extends FunSuite:
     for N <- List(1, 2, 3, 5, 10, 50, 100, 1000) do
       val population = (1 to N).toVector
       for n <- List(0, 1, N / 2, N - 1, N, N + 1).filter(_ >= 0) do
-        val config  = HDRConfig(entityId = N.toLong, varId = n.toLong, seed3 = 999)
+        val config  = HDRConfig.default.copy(entityId = N.toLong, varId = n.toLong, seed3 = 999)
         val sampler = HDRSampler[Int](config)
         val sample  = sampler.sample(population, n)
         assert(sample.toSet.subsetOf(population.toSet), s"N=$N, n=$n: sample not a subset of population")
@@ -345,7 +345,7 @@ class FisherYatesHDRSpec extends FunSuite:
       "india",
       "juliet",
     )
-    val sampler    = HDRSampler[String](HDRConfig(seed3 = 42))
+    val sampler    = HDRSampler[String](HDRConfig.default.copy(seed3 = 42))
     val sample     = sampler.sample(population, 5)
 
     assertEquals(sample.distinct.size, 5)
@@ -355,7 +355,7 @@ class FisherYatesHDRSpec extends FunSuite:
   test("works with case class elements") {
     case class Point(x: Int, y: Int)
     val population = (for x <- 0 to 4; y <- 0 to 4 yield Point(x, y)).toVector // 25 points
-    val sampler    = HDRSampler[Point](HDRConfig(seed3 = 42))
+    val sampler    = HDRSampler[Point](HDRConfig.default.copy(seed3 = 42))
     val sample     = sampler.sample(population, 10)
 
     assertEquals(sample.distinct.size, 10)
@@ -364,7 +364,7 @@ class FisherYatesHDRSpec extends FunSuite:
 
   test("works with Long elements") {
     val population = (1L to 100L).toVector
-    val sampler    = HDRSampler[Long](HDRConfig(seed3 = 42))
+    val sampler    = HDRSampler[Long](HDRConfig.default.copy(seed3 = 42))
     val sample     = sampler.sample(population, 20)
 
     assertEquals(sample.distinct.size, 20)
@@ -373,7 +373,7 @@ class FisherYatesHDRSpec extends FunSuite:
 
   test("works with Double elements") {
     val population = (1 to 50).map(_ * 0.1).toVector
-    val sampler    = HDRSampler[Double](HDRConfig(seed3 = 42))
+    val sampler    = HDRSampler[Double](HDRConfig.default.copy(seed3 = 42))
     val sample     = sampler.sample(population, 10)
 
     assertEquals(sample.distinct.size, 10)
@@ -383,7 +383,7 @@ class FisherYatesHDRSpec extends FunSuite:
   // ==================== 13. sampleWithPredicate ====================
 
   test("sampleWithPredicate counts successes correctly") {
-    val config                    = HDRConfig(seed3 = 42)
+    val config                    = HDRConfig.default.copy(seed3 = 42)
     val sampler                   = HDRSampler[Int](config)
     val population                = (1 to 100).toVector
     val predicate: Int => Boolean = _ % 2 == 0 // even numbers
@@ -400,7 +400,7 @@ class FisherYatesHDRSpec extends FunSuite:
   }
 
   test("sampleWithPredicate with always-true predicate") {
-    val sampler             = HDRSampler[Int](HDRConfig(seed3 = 1))
+    val sampler             = HDRSampler[Int](HDRConfig.default.copy(seed3 = 1))
     val population          = (1 to 50).toVector
     val (sample, successes) = sampler.sampleWithPredicate(population, 20, _ => true)
 
@@ -408,7 +408,7 @@ class FisherYatesHDRSpec extends FunSuite:
   }
 
   test("sampleWithPredicate with always-false predicate") {
-    val sampler             = HDRSampler[Int](HDRConfig(seed3 = 1))
+    val sampler             = HDRSampler[Int](HDRConfig.default.copy(seed3 = 1))
     val population          = (1 to 50).toVector
     val (sample, successes) = sampler.sampleWithPredicate(population, 20, _ => false)
 
@@ -439,8 +439,8 @@ class FisherYatesHDRSpec extends FunSuite:
     val maxExpectedOverlap = 12 // generous: E[overlap] ≈ 4, this is 3× that
 
     for eid <- 0L until 50L do
-      val s1      = HDRSampler[Int](HDRConfig(entityId = eid)).sample(population, n)
-      val s2      = HDRSampler[Int](HDRConfig(entityId = eid + 1)).sample(population, n)
+      val s1      = HDRSampler[Int](HDRConfig.default.copy(entityId = eid)).sample(population, n)
+      val s2      = HDRSampler[Int](HDRConfig.default.copy(entityId = eid + 1)).sample(population, n)
       val overlap = (s1 intersect s2).size
       assert(
         overlap <= maxExpectedOverlap,
@@ -454,8 +454,8 @@ class FisherYatesHDRSpec extends FunSuite:
     val maxExpectedOverlap = 12
 
     for s3 <- 0L until 50L do
-      val s1      = HDRSampler[Int](HDRConfig(seed3 = s3)).sample(population, n)
-      val s2      = HDRSampler[Int](HDRConfig(seed3 = s3 + 1)).sample(population, n)
+      val s1      = HDRSampler[Int](HDRConfig.default.copy(seed3 = s3)).sample(population, n)
+      val s2      = HDRSampler[Int](HDRConfig.default.copy(seed3 = s3 + 1)).sample(population, n)
       val overlap = (s1 intersect s2).size
       assert(
         overlap <= maxExpectedOverlap,
@@ -467,7 +467,7 @@ class FisherYatesHDRSpec extends FunSuite:
 
   test("Fisher-Yates handles large population (100k) without error") {
     val population = (1 to 100_000).toVector
-    val config     = HDRConfig(entityId = 42, seed3 = 7)
+    val config     = HDRConfig.default.copy(entityId = 42, seed3 = 7)
     val sampler    = HDRSampler[Int](config)
 
     val sample = sampler.sample(population, 500)
@@ -477,7 +477,7 @@ class FisherYatesHDRSpec extends FunSuite:
 
   test("sampling 1 from large population is fast and correct") {
     val population = (1 to 100_000).toVector
-    val config     = HDRConfig(seed3 = 42)
+    val config     = HDRConfig.default.copy(seed3 = 42)
     val sampler    = HDRSampler[Int](config)
 
     val t0      = System.nanoTime()
@@ -511,24 +511,12 @@ class FisherYatesHDRSpec extends FunSuite:
     assertEquals(viaFactory, viaConfig)
   }
 
-  test("forEntityVar defaults seed3/seed4 to 0") {
-    val population = (1 to 100).toVector
-
-    val withDefaults = HDRSampler
-      .forEntityVar[Int](entityId = 10, varId = 20)
-      .sample(population, 15)
-    val explicit     = HDRSampler[Int](HDRConfig(entityId = 10, varId = 20, seed3 = 0, seed4 = 0))
-      .sample(population, 15)
-
-    assertEquals(withDefaults, explicit)
-  }
-
   // ==================== 18. Permutation order not trivial ====================
 
   test("sample is not just the first n elements of the population") {
     // Without the shuffle, the sample would be the population's first n elements.
     val population = (1 to 100).toVector
-    val config     = HDRConfig(seed3 = 42)
+    val config     = HDRConfig.default.copy(seed3 = 42)
     val sample     = HDRSampler[Int](config).sample(population, 10)
 
     val firstTen = population.take(10)
@@ -549,7 +537,7 @@ class FisherYatesHDRSpec extends FunSuite:
     val counts = Array.fill(N)(0)
 
     for trial <- 0 until numTrials do
-      val config = HDRConfig(entityId = trial.toLong)
+      val config = HDRConfig.default.copy(entityId = trial.toLong)
       val sample = HDRSampler[Int](config).sample((1 to N).toVector, n)
       sample.foreach(elem => counts(elem - 1) += 1)
 

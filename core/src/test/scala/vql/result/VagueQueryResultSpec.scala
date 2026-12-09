@@ -34,7 +34,7 @@ class VagueQueryResultSpec extends FunSuite:
     val population = (1 to 100).toVector
     val predicate  = (x: Int) => x <= 50 // Exactly 50%
     val mode       = EvaluationMode.Sampled(SamplingParams.default)
-    val config     = HDRConfig(seed3 = 42)
+    val config     = HDRConfig.default.copy(seed3 = 42)
 
     val result = evaluateOn(Quantifier.mkAbout(1, 2, 0.15), population, predicate, mode, config)
 
@@ -105,7 +105,7 @@ class VagueQueryResultSpec extends FunSuite:
     val predicate  = (x: Int) => x <= 50
     val exact      = exactly(most, population, predicate)
     val sampled    =
-      evaluateOn(most, population, predicate, EvaluationMode.Sampled(SamplingParams.default), HDRConfig(seed3 = 42))
+      evaluateOn(most, population, predicate, EvaluationMode.Sampled(SamplingParams.default), HDRConfig.default.copy(seed3 = 42))
 
     assertEquals(exact.confidenceInterval, (0.5, 0.5))
     assertEquals(exact.sampleSize, 100)
@@ -120,7 +120,7 @@ class VagueQueryResultSpec extends FunSuite:
     val population = (1 to 1000).toVector
     val predicate  = (x: Int) => x <= 500 // Exactly 50%
     val mode       = EvaluationMode.Sampled(SamplingParams(epsilon = 0.01, alpha = 0.05))
-    val config     = HDRConfig(seed3 = 42)
+    val config     = HDRConfig.default.copy(seed3 = 42)
 
     val result = evaluateOn(Quantifier.mkAbout(1, 2, 0.1), population, predicate, mode, config)
 
@@ -189,16 +189,16 @@ class VagueQueryResultSpec extends FunSuite:
   }
 
   test("a result is built only by fromEstimate, and reads its share, interval and counts from the estimate") {
-    assert(compileErrors("VagueQueryResult(true, Quantifier.mkAtLeast(1, 2), null)").nonEmpty)
+    assert(compileErrors("VagueQueryResult(true, Quantifier.mkAtLeast(1, 2, Quantifier.DefaultTolerance), null)").nonEmpty)
     // `copy` takes the constructor's access, so a verdict cannot be rewritten after the fact either.
     assert(
       compileErrors(
-        "VagueQueryResult.fromEstimate(Quantifier.mkAtLeast(1, 2), ProportionEstimate.empty(EvaluationMode.Exact)).copy(satisfied = true)"
+        "VagueQueryResult.fromEstimate(Quantifier.mkAtLeast(1, 2, Quantifier.DefaultTolerance), ProportionEstimate.empty(EvaluationMode.Exact)).copy(satisfied = true)"
       ).nonEmpty
     )
     // The line above without its `copy` compiles, so the error is the `copy`.
     assertEquals(
-      compileErrors("VagueQueryResult.fromEstimate(Quantifier.mkAtLeast(1, 2), ProportionEstimate.empty(EvaluationMode.Exact))"),
+      compileErrors("VagueQueryResult.fromEstimate(Quantifier.mkAtLeast(1, 2, Quantifier.DefaultTolerance), ProportionEstimate.empty(EvaluationMode.Exact))"),
       "",
     )
 
@@ -209,7 +209,7 @@ class VagueQueryResultSpec extends FunSuite:
     )
 
     val estimate = ProportionEstimator.estimateFromCount(1, 10, 10, EvaluationMode.Exact)
-    val result   = VagueQueryResult.fromEstimate(Quantifier.mkAtLeast(1, 2), estimate)
+    val result   = VagueQueryResult.fromEstimate(Quantifier.mkAtLeast(1, 2, Quantifier.DefaultTolerance), estimate)
     assert(!result.satisfied)
     assertEquals(result.domainSize, 10)
     assertEquals(result.proportion, 0.1)

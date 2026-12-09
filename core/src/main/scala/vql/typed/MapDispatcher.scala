@@ -54,11 +54,11 @@ package vql.typed
  * // — derived from map keys, no separate declaration needed
  * }}}
  *
- * See also: [[RuntimeDispatcher]], [[RuntimeModel]], [[vql.typed.FolModel]] (planned)
+ * See also: [[RuntimeDispatcher]], [[RuntimeModel]], [[vql.typed.FolModel]]
  */
 case class MapDispatcher(
   predicates: Map[SymbolName, List[Value] => Either[String, Boolean]],
-  functions: Map[SymbolName, List[Value] => Either[String, Any]] = Map.empty)
+  functions: Map[SymbolName, List[Value] => Either[String, Any]])
   extends RuntimeDispatcher:
 
   /** Derived from `functions.keySet` — cannot diverge from the implementation map. */

@@ -157,12 +157,6 @@ object ProportionEstimate:
  */
 object ProportionEstimator:
 
-  /** The significance level `significantDifference` uses when a caller names none. */
-  private val Alpha95: Double = 0.05
-
-  /** The refinement rounds `adaptiveEstimate` runs when a caller names no number. Chosen here. */
-  private val DefaultMaxIterations: Int = 5
-
   /** The factor `adaptiveEstimate` grows the sample by in each refinement round. Chosen here. */
   private val RefinementGrowth: Double = 1.5
 
@@ -209,8 +203,8 @@ object ProportionEstimator:
   def estimateWithSampling[A](
     population: IndexedSeq[A],
     predicate: A => Boolean,
-    params: SamplingParams = SamplingParams(),
-    config: HDRConfig = HDRConfig.default,
+    params: SamplingParams,
+    config: HDRConfig,
     sampler: Option[Sampler[A]],
   ): ProportionEstimate =
 
@@ -291,9 +285,9 @@ object ProportionEstimator:
   def adaptiveEstimate[A](
     population: IndexedSeq[A],
     predicate: A => Boolean,
-    params: SamplingParams = SamplingParams(),
-    config: HDRConfig = HDRConfig.default,
-    maxIterations: Int = DefaultMaxIterations,
+    params: SamplingParams,
+    config: HDRConfig,
+    maxIterations: Int,
   ): ProportionEstimate =
 
     if population.isEmpty then ProportionEstimate.empty(EvaluationMode.Sampled(params))
@@ -327,7 +321,7 @@ object ProportionEstimator:
    * @param estimate2
    *   Second proportion estimate
    * @param alpha
-   *   Significance level (default: 0.05). Requires `NormalApprox.hasCriticalValue(alpha)`, also when
+   *   Significance level, such as 0.05. Requires `NormalApprox.hasCriticalValue(alpha)`, also when
    *   an estimate is empty.
    * @return
    *   true if the two-proportion z statistic exceeds the two-tailed critical value of `alpha`
@@ -335,7 +329,7 @@ object ProportionEstimator:
   def significantDifference(
     estimate1: ProportionEstimate,
     estimate2: ProportionEstimate,
-    alpha: Double = Alpha95,
+    alpha: Double,
   ): Boolean =
     val critical = NormalApprox.twoTailedCritical(alpha)
 
@@ -378,8 +372,8 @@ object ProportionEstimator:
   def batchEstimate[A](
     population: IndexedSeq[A],
     predicates: Map[String, A => Boolean],
-    params: SamplingParams = SamplingParams(),
-    config: HDRConfig = HDRConfig.default,
+    params: SamplingParams,
+    config: HDRConfig,
   ): Map[String, ProportionEstimate] =
 
     if population.isEmpty then

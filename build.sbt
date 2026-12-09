@@ -2,7 +2,7 @@
 val scala3Version = "3.10.1"
 
 ThisBuild / organization := "com.risquanter"
-ThisBuild / version      := "0.24.0"
+ThisBuild / version      := "0.25.0"
 ThisBuild / scalaVersion := scala3Version
 
 // POM metadata required by the Maven Central Publisher Portal

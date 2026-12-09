@@ -317,3 +317,5 @@ attribution.
   (ADR-004, ADR-023).
 - **A pure-data sum is an `enum`; a hierarchy with per-variant behaviour is a
   `sealed trait`** (ADR-006).
+- **No parameter and no case class field has a default value.** A caller writes
+  every argument.

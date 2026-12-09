@@ -99,19 +99,19 @@ def buildingFormulasDemo(): Unit =
   println("Logical connectives:")
 
   val neg = Formula.Not(Formula.Atom(FOL("P", List())))
-  println(s"  Negation ¬P: ${FOLPrinter.printFormula(neg)}")
+  println(s"  Negation ¬P: ${FOLPrinter.print(neg)}")
 
   val conj = Formula.And(Formula.Atom(FOL("P", List())), Formula.Atom(FOL("Q", List())))
-  println(s"  Conjunction P ∧ Q: ${FOLPrinter.printFormula(conj)}")
+  println(s"  Conjunction P ∧ Q: ${FOLPrinter.print(conj)}")
 
   val disj = Formula.Or(Formula.Atom(FOL("P", List())), Formula.Atom(FOL("Q", List())))
-  println(s"  Disjunction P ∨ Q: ${FOLPrinter.printFormula(disj)}")
+  println(s"  Disjunction P ∨ Q: ${FOLPrinter.print(disj)}")
 
   val impl = Formula.Imp(Formula.Atom(FOL("P", List())), Formula.Atom(FOL("Q", List())))
-  println(s"  Implication P → Q: ${FOLPrinter.printFormula(impl)}")
+  println(s"  Implication P → Q: ${FOLPrinter.print(impl)}")
 
   val iff = Formula.Iff(Formula.Atom(FOL("P", List())), Formula.Atom(FOL("Q", List())))
-  println(s"  Biconditional P ↔ Q: ${FOLPrinter.printFormula(iff)}")
+  println(s"  Biconditional P ↔ Q: ${FOLPrinter.print(iff)}")
   println()
 
   // Quantifiers
@@ -119,18 +119,18 @@ def buildingFormulasDemo(): Unit =
 
   // Universal: forall x. P(x)
   val universal = Formula.mkForall("x", Formula.Atom(FOL("P", List(Term.mkVar("x")))))
-  println(s"  Universal ∀x.P(x): ${FOLPrinter.printFormula(universal)}")
+  println(s"  Universal ∀x.P(x): ${FOLPrinter.print(universal)}")
 
   // Existential: exists y. Q(y)
   val existential = Formula.mkExists("y", Formula.Atom(FOL("Q", List(Term.mkVar("y")))))
-  println(s"  Existential ∃y.Q(y): ${FOLPrinter.printFormula(existential)}")
+  println(s"  Existential ∃y.Q(y): ${FOLPrinter.print(existential)}")
 
   // Nested: forall x. exists y. R(x, y)
   val nested = Formula.mkForall(
     "x",
     Formula.mkExists("y", Formula.Atom(FOL("R", List(Term.mkVar("x"), Term.mkVar("y"))))),
   )
-  println(s"  Nested ∀x.∃y.R(x,y): ${FOLPrinter.printFormula(nested)}")
+  println(s"  Nested ∀x.∃y.R(x,y): ${FOLPrinter.print(nested)}")
   println()
 
 end buildingFormulasDemo
@@ -152,28 +152,28 @@ def parsingDemo(): Unit =
   val input1  = "P(x)"
   val parsed1 = parseFol(input1)
   println(s"Input:  $input1")
-  println(s"Parsed: ${FOLPrinter.printFormula(parsed1)}")
+  println(s"Parsed: ${FOLPrinter.print(parsed1)}")
   println()
 
   // Formula with negation
   val input2  = "~Q(x)"
   val parsed2 = parseFol(input2)
   println(s"Input:  $input2")
-  println(s"Parsed: ${FOLPrinter.printFormula(parsed2)}")
+  println(s"Parsed: ${FOLPrinter.print(parsed2)}")
   println()
 
   // Formula with conjunction
   val input3  = "P(x) /\\ Q(y)"
   val parsed3 = parseFol(input3)
   println(s"Input:  $input3")
-  println(s"Parsed: ${FOLPrinter.printFormula(parsed3)}")
+  println(s"Parsed: ${FOLPrinter.print(parsed3)}")
   println()
 
   // Quantified formula
   val input4  = "forall x. P(x) ==> Q(x)"
   val parsed4 = parseFol(input4)
   println(s"Input:  $input4")
-  println(s"Parsed: ${FOLPrinter.printFormula(parsed4)}")
+  println(s"Parsed: ${FOLPrinter.print(parsed4)}")
   println()
 
 end parsingDemo
@@ -206,7 +206,7 @@ def printingDemo(): Unit =
   )
 
   // The pretty-printer formats the formula for readability
-  val prettyPrinted = FOLPrinter.printFormula(formula)
+  val prettyPrinted = FOLPrinter.print(formula)
 
   println("Formula: \"Everyone has a human parent\"")
   println(s"Pretty-printed: $prettyPrinted")
@@ -215,7 +215,7 @@ def printingDemo(): Unit =
   // The formula can be parsed back
   val original  = "forall x. human(x) ==> exists y. parent(y, x) /\\ human(y)"
   val parsed    = parseFol(original)
-  val roundtrip = FOLPrinter.printFormula(parsed)
+  val roundtrip = FOLPrinter.print(parsed)
 
   println(s"Original string: $original")
   println(s"After parse+print: $roundtrip")
@@ -298,7 +298,7 @@ def simpleModelDemo(): Unit =
     Formula.mkExists("y", Formula.Atom(FOL("parent", List(Term.mkVar("y"), Term.mkVar("x"))))),
   )
 
-  println(s"Query: ${FOLPrinter.printFormula(everyoneHasParent)}")
+  println(s"Query: ${FOLPrinter.print(everyoneHasParent)}")
   println(s"Meaning: \"Everyone has a parent\"")
   println(
     s"True in this model? ${FOLSemantics.holds(everyoneHasParent, model, Valuation(Map.empty))}"
@@ -430,7 +430,7 @@ def quantifiersDemo(): Unit =
   // Universal quantification: "All numbers are even"
   println("1. Universal quantification (forall):")
   val allEven = Formula.mkForall("x", Formula.Atom(FOL("even", List(Term.mkVar("x")))))
-  println(s"   Formula: ${FOLPrinter.printFormula(allEven)}")
+  println(s"   Formula: ${FOLPrinter.print(allEven)}")
   println(s"   Meaning: \"All numbers are even\"")
   println(s"   True? ${FOLSemantics.holds(allEven, model, Valuation(Map.empty))}")
   println(s"   (False because 1, 3, 5 are odd)")
@@ -439,7 +439,7 @@ def quantifiersDemo(): Unit =
   // Existential quantification: "Some number is even"
   println("2. Existential quantification (exists):")
   val someEven = Formula.mkExists("x", Formula.Atom(FOL("even", List(Term.mkVar("x")))))
-  println(s"   Formula: ${FOLPrinter.printFormula(someEven)}")
+  println(s"   Formula: ${FOLPrinter.print(someEven)}")
   println(s"   Meaning: \"Some number is even\"")
   println(s"   True? ${FOLSemantics.holds(someEven, model, Valuation(Map.empty))}")
   println(s"   (True because 2, 4, 6, 8, 10 are even)")
@@ -452,7 +452,7 @@ def quantifiersDemo(): Unit =
     Formula.mkExists("y", Formula.Atom(FOL("<", List(Term.mkVar("x"), Term.mkVar("y"))))),
   )
 
-  println(s"   Formula: ${FOLPrinter.printFormula(hasGreater)}")
+  println(s"   Formula: ${FOLPrinter.print(hasGreater)}")
   println(s"   Meaning: \"Every number has a greater number\"")
   println(s"   True? ${FOLSemantics.holds(hasGreater, model, Valuation(Map.empty))}")
   println(s"   (False because 10 is the maximum)")

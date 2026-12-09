@@ -61,19 +61,19 @@ object Quantifier:
    * The case constructors are closed to this package, so every `Quantifier` outside it is built
    * here: `k/n` is a proportion with `n > 0`, and the tolerance lies in `[0, 1]`.
    */
-  def mkAbout(k: Int, n: Int, tol: Double = DefaultTolerance): Quantifier =
+  def mkAbout(k: Int, n: Int, tol: Double): Quantifier =
     require(n > 0, "Denominator must be positive")
     require(k >= 0 && k <= n, s"Numerator must be in [0, n]: got k=$k, n=$n")
     require(tol >= 0 && tol <= 1, s"Tolerance must be in [0, 1]: got $tol")
     About(k, n, tol)
 
-  def mkAtLeast(k: Int, n: Int, tol: Double = DefaultTolerance): Quantifier =
+  def mkAtLeast(k: Int, n: Int, tol: Double): Quantifier =
     require(n > 0, "Denominator must be positive")
     require(k >= 0 && k <= n, s"Numerator must be in [0, n]: got k=$k, n=$n")
     require(tol >= 0 && tol <= 1, s"Tolerance must be in [0, 1]: got $tol")
     AtLeast(k, n, tol)
 
-  def mkAtMost(k: Int, n: Int, tol: Double = DefaultTolerance): Quantifier =
+  def mkAtMost(k: Int, n: Int, tol: Double): Quantifier =
     require(n > 0, "Denominator must be positive")
     require(k >= 0 && k <= n, s"Numerator must be in [0, n]: got k=$k, n=$n")
     require(tol >= 0 && tol <= 1, s"Tolerance must be in [0, 1]: got $tol")

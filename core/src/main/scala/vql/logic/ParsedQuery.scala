@@ -42,7 +42,7 @@ case class ParsedQuery(
   variable: VariableText,
   range: Formula[FOL],
   scope: Formula[FOL],
-  answerVars: List[VariableText] = Nil):
+  answerVars: List[VariableText]):
 
   /**
    * Free variables of the range formula R(x,y').
@@ -165,7 +165,7 @@ object ParsedQuery:
     x: VariableText,
     r: FOL,
     phi: Formula[FOL],
-    y: List[VariableText] = Nil,
+    y: List[VariableText],
   ): ParsedQuery =
     mk(q, x, Formula.Atom(r), phi, y)
 
@@ -180,7 +180,7 @@ object ParsedQuery:
   def example1: ParsedQuery =
     import Formula.*, Term.*
     ParsedQuery(
-      quantifier = Quantifier.mkAtLeast(3, 4),
+      quantifier = Quantifier.mkAtLeast(3, 4, Quantifier.DefaultTolerance),
       variable = VariableText.of("x"),
       range = Atom(FOL("country", List(mkVar("x")))),
       scope = mkExists(
@@ -206,7 +206,7 @@ object ParsedQuery:
   def example3Skeleton: ParsedQuery =
     import Formula.*, Term.*
     ParsedQuery(
-      quantifier = Quantifier.mkAbout(1, 2),
+      quantifier = Quantifier.mkAbout(1, 2, Quantifier.DefaultTolerance),
       variable = VariableText.of("x"),
       range = Atom(FOL("capital", List(mkVar("x")))),
       scope = True, // Placeholder - would be complex formula

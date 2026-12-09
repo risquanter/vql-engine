@@ -96,19 +96,15 @@ end HDRSampler
 object HDRSampler:
 
   /** Create HDR sampler with given configuration. */
-  def apply[A](config: HDRConfig = HDRConfig.default): HDRSampler[A] =
+  def apply[A](config: HDRConfig): HDRSampler[A] =
     new HDRSampler[A](config)
 
-  /**
-   * Create HDR sampler for specific entity and variable IDs.
-   *
-   * Convenience factory when seed3/seed4 come from defaults.
-   */
+  /** Create HDR sampler for the four seeds of an [[HDRConfig]], given one by one. */
   def forEntityVar[A](
     entityId: Long,
     varId: Long,
-    seed3: Long = 0L,
-    seed4: Long = 0L,
+    seed3: Long,
+    seed4: Long,
   ): HDRSampler[A] =
     new HDRSampler[A](HDRConfig(entityId, varId, seed3, seed4))
 

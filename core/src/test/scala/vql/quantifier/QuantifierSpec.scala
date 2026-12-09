@@ -8,7 +8,7 @@ class QuantifierSpec extends FunSuite:
   // ==================== Constructor Tests ====================
 
   test("mkAbout creates valid quantifier") {
-    val q = mkAbout(3, 4)
+    val q = mkAbout(3, 4, DefaultTolerance)
     assertEquals(targetProportion(q), 0.75)
     assertEquals(tolerance(q), 0.1)
   }
@@ -20,7 +20,7 @@ class QuantifierSpec extends FunSuite:
   }
 
   test("mkAtMost creates valid quantifier") {
-    val q = mkAtMost(1, 4)
+    val q = mkAtMost(1, 4, DefaultTolerance)
     assertEquals(targetProportion(q), 0.25)
   }
 
@@ -28,25 +28,25 @@ class QuantifierSpec extends FunSuite:
 
   test("reject negative denominator") {
     intercept[IllegalArgumentException] {
-      mkAbout(1, -1)
+      mkAbout(1, -1, DefaultTolerance)
     }
   }
 
   test("reject zero denominator") {
     intercept[IllegalArgumentException] {
-      mkAbout(1, 0)
+      mkAbout(1, 0, DefaultTolerance)
     }
   }
 
   test("reject k > n") {
     intercept[IllegalArgumentException] {
-      mkAbout(5, 4)
+      mkAbout(5, 4, DefaultTolerance)
     }
   }
 
   test("reject negative k") {
     intercept[IllegalArgumentException] {
-      mkAbout(-1, 4)
+      mkAbout(-1, 4, DefaultTolerance)
     }
   }
 
@@ -63,12 +63,12 @@ class QuantifierSpec extends FunSuite:
   }
 
   test("accept k = n") {
-    val q = mkAbout(4, 4)
+    val q = mkAbout(4, 4, DefaultTolerance)
     assertEquals(targetProportion(q), 1.0)
   }
 
   test("accept k = 0") {
-    val q = mkAbout(0, 4)
+    val q = mkAbout(0, 4, DefaultTolerance)
     assertEquals(targetProportion(q), 0.0)
   }
 
@@ -324,14 +324,14 @@ class QuantifierSpec extends FunSuite:
   // ==================== Edge Cases ====================
 
   test("accepts validates proportion bounds") {
-    val q = mkAbout(1, 2)
+    val q = mkAbout(1, 2, DefaultTolerance)
     intercept[IllegalArgumentException] {
       accepts(q, 1.5, 0.1)
     }
   }
 
   test("accepts validates epsilon bounds") {
-    val q = mkAbout(1, 2)
+    val q = mkAbout(1, 2, DefaultTolerance)
     intercept[IllegalArgumentException] {
       accepts(q, 0.5, -0.1)
     }
@@ -351,7 +351,7 @@ class QuantifierSpec extends FunSuite:
   }
 
   test("prettyPrint AtLeast") {
-    val q = mkAtLeast(3, 4)
+    val q = mkAtLeast(3, 4, DefaultTolerance)
     assertEquals(prettyPrint(q), "Q[≥]^{3/4}[tol=0.1]")
   }
 
@@ -364,7 +364,7 @@ class QuantifierSpec extends FunSuite:
 
   test("paper example: Q[≥]^{3/4} with ε=0.1") {
     // From paper Example 3, query q₁
-    val q = mkAtLeast(3, 4)
+    val q = mkAtLeast(3, 4, DefaultTolerance)
 
     // If 80% of countries satisfy, should accept
     assert(accepts(q, 0.8, 0.1))
@@ -378,7 +378,7 @@ class QuantifierSpec extends FunSuite:
 
   test("paper example: Q[~#]^{1/2}") {
     // "About half"
-    val q = mkAbout(1, 2)
+    val q = mkAbout(1, 2, DefaultTolerance)
 
     // Exactly half
     assert(accepts(q, 0.5, 0.1))

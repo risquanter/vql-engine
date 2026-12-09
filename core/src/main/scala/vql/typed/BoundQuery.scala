@@ -67,4 +67,4 @@ case class BoundQuery(
   variable: BoundVar,
   range: BoundFormula,
   scope: BoundFormula,
-  answerVars: List[BoundVar] = Nil)
+  answerVars: List[BoundVar])
