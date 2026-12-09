@@ -640,7 +640,8 @@ finding 1.
 
 ## T-016 — A knowledge base can answer a predicate's whole satisfying set
 
-**Status:** OPEN.
+**Status:** CLOSED (superseded) by `docs/PLAN-predicate-satisfying-set.md`,
+which is proposed and not implemented.
 
 `TypedSemantics.satisfyingSet` walks the free variable's domain and evaluates
 the formula once per element, calling the dispatcher's `evalPredicate` once per
@@ -675,7 +676,7 @@ in the domain.
 The question names only engine types (`SymbolName`, `Value`), so any knowledge
 base may answer it.
 
-**Plan:** `docs/PLAN-predicate-satisfying-set.md`, a draft.
+**Plan:** `docs/PLAN-predicate-satisfying-set.md`.
 
 **Context:** register PLAN-TARGETING-SET-EVALUATION, which consumes the release
 carrying this item.
@@ -711,7 +712,8 @@ states it, and so does the scaladoc of `Extract` and of
 
 ## T-018 — The supply-chain policy says nothing on packages installed on the runner
 
-**Status:** OPEN.
+**Status:** CLOSED (superseded) by `docs/PLAN-open-review-items.md`, §2, which
+is a draft and not implemented.
 
 Two workflows install distribution packages on the GitHub runner:
 `ci-build.yml` runs `apt-get install -y jq gpg zip`, and `release.yml` runs
@@ -738,7 +740,10 @@ to pin.
 
 ## T-019 — `adaptiveEstimate` reports a fixed-size interval after choosing its own size
 
-**Status:** OPEN.
+**Status:** CLOSED (superseded) by `docs/PLAN-open-review-items.md`, §3, which
+is a draft and not implemented. Its §3.1 derives that the first sample always
+meets ε, so the refinement loop never runs and the shortfall recorded below
+does not occur.
 
 `ProportionEstimator.adaptiveEstimate` in
 `core/src/main/scala/vql/sampling/ProportionEstimator.scala` draws a sample,
@@ -775,7 +780,8 @@ Register does not call it.
 
 ## T-020 — A `Double` in a printed text reads differently on the JVM and on Scala.js
 
-**Status:** OPEN.
+**Status:** CLOSED (superseded) by `docs/PLAN-open-review-items.md`, §4, which
+is a draft and not implemented.
 
 `Quantifier.prettyPrint` in `core/src/main/scala/vql/quantifier/Quantifier.scala`
 writes the tolerance with `Double`'s `toString`:
@@ -796,3 +802,35 @@ text, used at every such site, would be the place for that rule.
 
 **Context:** the review fixes of 0.24.0. The `summary` test met the
 difference on a quantifier with tolerance 0.
+
+---
+
+## T-021 — A consumer's `ConstRef` pattern written against a `String` name
+
+**Status:** OPEN. A suggested follow-up for the consumer. No engine change is
+proposed.
+
+Since 0.24.0, `BoundTerm.ConstRef.name` is a `lexer.LiteralText`, which
+`core/src/main/scala/lexer/TokenText.scala` declares as
+`opaque type LiteralText = String`. Register's `MitigationSelectionScan`, in
+register's
+`modules/server/src/main/scala/com/risquanter/register/services/QueryServiceLive.scala`,
+matches the field against a `String`:
+
+```scala
+case BoundTerm.ConstRef(ValuationBasis.Inherent.symbol, _) => Set(MitigationSelection.Inherent)
+case BoundTerm.ConstRef(ValuationBasis.Residual.symbol, _) => Set(MitigationSelection.Residual)
+```
+
+`ValuationBasis.symbol` is a `String`. A stable-identifier pattern compares
+with `==`, and at run time a `LiteralText` is a `String`, so the match probably
+compiles and still matches. That is not verified. If it compiles and fails to
+match, the scan returns no selection for `"inherent"` and `"residual"`, and
+evaluation is refused for want of a precomputed result, with no compile error.
+
+**Suggested follow-up for the consumer:** when register bumps its pin to
+0.24.0, check that the two arms compile and match: a test that scans a bound
+`p95(x, "inherent")` and expects `MitigationSelection.Inherent`. Writing the
+comparison as a guard on `name.value` removes the question.
+
+**Context:** the review of the 0.24.0 changelog against register's call sites.

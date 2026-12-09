@@ -5,6 +5,34 @@ version.
 
 ## 0.24.0
 
+### Upgrading from 0.23.0
+
+- **Scala 3.10 or later compiles against this release.** The library is built
+  with Scala 3.10.1, and its TASTy files have format 28.10, which a Scala 3.8
+  compiler cannot read. The Scala.js artifact is built with Scala.js 1.23.0 and
+  carries IR version 1.22, which a Scala.js linker of 1.22 or later reads.
+- **A call that left `evaluateTyped`'s arguments out passes them:**
+  `answerTuple = Map.empty, mode = EvaluationMode.Exact, hdrConfig = HDRConfig.default`.
+  `EvaluationMode.Exact`, in `vql.sampling`, replaces
+  `samplingParams = SamplingParams.exact`.
+- **A result built by hand, as in a test, is built from counts:**
+  `VagueQueryResult.fromEstimate(Quantifier.mkAtLeast(1, 2, 0.0), ProportionEstimator.estimateFromCount(successes, sampleSize, populationSize, EvaluationMode.Exact))`.
+  The constructors and `copy` of both types are private. `AtLeast(0.5)` of the
+  removed `VagueQuantifier` is `Quantifier.mkAtLeast(1, 2, 0.0)`.
+- **A variable's name is built with `lexer.VariableText.of` and read with
+  `.value`**, as in `BoundVar(VariableText.of("x"), sort)`.
+- **An exhaustive match** over `Term`, `LexFailure`, `NestingFailure`,
+  `ValidationProblem` or `TypeCheckError` meets a new case. A match on
+  `TrailingTokens`, `ParseError.Trailing`, `QuantifiedVariableNotInRange`,
+  `RangeVariablesNotAnswered` or `UnparseableConstant` changes its number of
+  arguments. The compiler names each site.
+- **Query text stored under 0.23.0 meets this release's rules when it is bound
+  again.** Text that bound before is refused when it writes a number between
+  quotes at a sort that takes numbers, or a bare number at a sort that takes
+  text, holds a token longer than 64 characters, more than 42 commas or more
+  than 4 answer variables, or has a free scope variable that is neither the
+  quantified variable nor an answer variable.
+
 ### Changed (breaking)
 
 - **A variable's name is a `lexer.VariableText` above the parsed tree.** These
@@ -24,16 +52,20 @@ version.
   `VariableText.of`. Before, such a key was accepted and never matched.
 - `ParsedQuery.toString` and `BoundVar.toString` print a name as `Word(x)`
   where they printed `x`.
-- Five refusals list their names in alphabetical order, where they followed a
+- Six refusals list their names in alphabetical order, where they followed a
   set's or a map's iteration order: `UnboundVariableError`'s `bound_variables`
   context entry, the message of `ValidationProblem.RangeVariablesNotAnswered`,
   the `UnexpectedFreeVar` errors of `QueryBinder.bindSatisfyingFormula`,
-  `DomainNotFoundError`'s `available` context entry and `formatted` text, and
-  the errors of `TypeCatalog.apply`, sorted by name within each kind.
+  `DomainNotFoundError`'s `available` context entry and `formatted` text, the
+  errors of `TypeCatalog.apply`, and the errors of
+  `RuntimeModel.validateAgainst`, the last two sorted by name within each kind.
 - **A number and a quoted literal are different values.** `42` is the number
   42 and `"42"` is the text "42". `logic.Term` gains `Numeral(text)`, and
   `Term.Const` holds quoted text only. A bare `nil` is `Fn("nil", [])`. A
   consumer's exhaustive match over `Term` meets `Numeral`. See ADR-026.
+- **A bare `nil` binds as an application of a function named `nil`.** It is
+  refused with `TypeCheckError.UnknownFunction` unless the catalog declares
+  such a function. It bound as a constant or a literal named "nil".
 - **`TypeCatalog.literalValidators` is `Map[TypeId, LiteralValidator]`.**
   `LiteralValidator(kind: LiteralKind, parse: String => Option[Any])` declares
   whether its sort takes numerals or text. `LiteralParser` gains `kind`, and
@@ -148,12 +180,17 @@ version.
 - **`VagueQueryResult.quantifier` is a `Quantifier`**, and
   `VagueQueryResult.fromEstimate` takes one. `summary` prints it in the paper's
   notation, such as `Q[≥]^{7/10}[tol=0.0]`.
+- **`VagueQueryResult.isSignificant` is true for a result whose interval is one
+  point.** Every exact result over a range that holds an element has such an
+  interval.
 - **A result lists its elements in the domain's order.**
   `EvaluationOutput.rangeElements` and `satisfyingElements`, the result of both
   `satisfyingSet` functions, and the result of `Sampler.sample`,
   `sampleWithPredicate` and `Sampler.autoSample` are each a `Vector` where they
   were a `Set`. Each holds every element once, so `.toSet` gives the former
   value. `ProportionEstimator.estimate` takes its sample as an `IndexedSeq`.
+  The scope is evaluated in that order, so a dispatcher receives its calls in
+  the domain's order.
 - **`Extract[Double]` accepts an `Int`, a `Short`, a `Byte` and a `Float`
   carrier** as well as a `Long` and a `Double`. On the JVM it refused them, and
   on Scala.js it accepted them.
@@ -188,6 +225,14 @@ version.
 
 ### Added
 
+- The names the changes above introduce: `vql.sampling.EvaluationMode`;
+  `vql.typed.LiteralValidator` and `LiteralParser.kind`; `vql.error.LiteralKind`
+  and `TypeCheckError.LiteralKindMismatch`; `lexer.LexFailure.TokenTooLong`,
+  `lexer.TokenText.MaxLength` and `lexer.TokenText.MaxDecimalLength`;
+  `parser.ParseError.TrailingKept`, `ParseError.keepTrailing` and
+  `ParseError.trailingLabels`; `vql.sampling.SampleSizeCalculator.sampleSize(populationSize, mode)`
+  and `SampleSizeCalculator.confidenceInterval(proportion, sampleSize, populationSize, params)`;
+  `vql.sampling.NormalApprox.twoTailedCritical`.
 - `Lexer.lexWithDecimals`. `FOLParser.parse` lexes through it, so a bare
   decimal such as `0.05` parses under `FOLParser` as under `VagueQueryParser`.
 - `Term.mkNumeral`, `StringUtil.isNumeral`.
