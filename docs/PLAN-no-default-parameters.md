@@ -4,7 +4,7 @@
 **Plan code:** `NDP`, the initials of the filename slug
 `no-default-parameters`. Decisions are `NDP-D-<n>`.
 **Base:** the code as it stands after §11 of
-`docs/PLAN-printer-round-trip.md` has landed. That section changes several of
+`docs/archive/plans/DONE_PLAN-printer-round-trip.md` has landed. That section changes several of
 the signatures below, and this plan quotes them in that later form.
 **Target version:** 0.24.0, which is not released. Under early-semver a
 breaking change before 1.0.0 bumps the minor version, and 0.24.0 is already
@@ -45,7 +45,7 @@ A default is written `name: Type = value` in a parameter list. A caller may
 leave that argument out, and the function then receives `value`.
 
 The engine's main code holds 51 defaulted parameters and fields in 15 files.
-§11 of `docs/PLAN-printer-round-trip.md` already removes the three of
+§11 of `docs/archive/plans/DONE_PLAN-printer-round-trip.md` already removes the three of
 `TypedSemantics.evaluate`, the three of `VagueSemantics.evaluateTyped`, the
 one of `ProportionEstimate.empty` and the one of
 `ProportionEstimator.estimateFromCount`, and it deletes

@@ -1030,7 +1030,7 @@ Outside the gated region, listed so the scope is complete: `CHANGELOG.md`,
 quote `ConstRef`, `LiteralRef`, `DeclarationSite.Constant` or
 `constants` and now write the `LiteralText` of §4.17:
 `docs/ADR-016-carrier-witness-on-symmetric-value-typeclasses.md`,
-`docs/PLAN-catalog-errors-in-vql-error.md` and
+`docs/archive/plans/DONE_PLAN-catalog-errors-in-vql-error.md` and
 `docs/PLAN-node-returning-functions.md`. `PrinterUtil.scala` keeps every
 signature: `printBinaryInfix` already takes the associativity as a parameter.
 
@@ -1886,7 +1886,7 @@ The gated files this continuation adds are proposed through
 `core/src/main/scala/examples/VagueDemo.scala`. `Lexer.scala`,
 `VagueQuantifier.scala`, `SampleSizeCalculator.scala`, `TypedSemantics.scala`
 and `TokenText.scala` are already listed. `Extract.scala` is on the inventory
-of `docs/PLAN-typed-variable-names.md`.
+of `docs/archive/plans/DONE_PLAN-typed-variable-names.md`.
 
 Outside the gated region: `README.md`, `CHANGELOG.md`,
 `docs/VagueQuantifiers.md`, `docs/Architecture.md`, `docs/TECHNICAL-DEBT.md`,

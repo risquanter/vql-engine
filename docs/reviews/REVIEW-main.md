@@ -16,7 +16,7 @@ read-in-full:
   docs/ADR-006.md
   docs/ADR-023.md
   docs/Architecture.md
-  docs/PLAN-catalog-errors-in-vql-error.md
+  docs/archive/plans/DONE_PLAN-catalog-errors-in-vql-error.md
   docs/PLAN-node-returning-functions.md
   docs/PLAN-predicate-satisfying-set.md
   docs/TODOS.md
@@ -93,7 +93,7 @@ read-in-full:
   core/src/main/scala/vql/typed/FolModel.scala
   core/src/main/scala/vql/semantics/VagueSemantics.scala
   core/src/test/scala/vql/typed/TypeCatalogSpec.scala
-  docs/PLAN-catalog-errors-in-vql-error.md
+  docs/archive/plans/DONE_PLAN-catalog-errors-in-vql-error.md
   docs/ADR-001.md, docs/ADR-004.md, docs/ADR-006.md, docs/ADR-012.md, docs/ADR-023.md
   CLAUDE.md, CHANGELOG.md (0.22.0)
   register: modules/common/src/main/scala/com/risquanter/register/common/FolSymbols.scala:200-262
@@ -156,14 +156,14 @@ read-in-full:
   docs/ADR-004.md
   docs/ADR-018.md
   docs/Architecture.md
-  docs/PLAN-catalog-errors-in-vql-error.md
+  docs/archive/plans/DONE_PLAN-catalog-errors-in-vql-error.md
   docs/PLAN-targeting-formula-inspection-INVENTORY.md
   docs/PLAN-targeting-formula-inspection.md
   also read: CLAUDE.md, docs/WORKING-INSTRUCTIONS.md,
     .claude/skills/vql-code-quality-review/SKILL.md, docs/ADR-001.md,
     docs/ADR-006.md, docs/ADR-007.md, docs/ADR-012.md, docs/ADR-014.md,
     docs/ADR-022.md, docs/ADR-023.md, docs/ADR-024.md,
-    docs/PLAN-catalog-errors-in-vql-error-INVENTORY.md,
+    docs/archive/plans/DONE_PLAN-catalog-errors-in-vql-error-INVENTORY.md,
     .claude/hooks/protocol-gate.sh, .claude/protocol/approved,
     core/src/main/scala/parser/NestingBound.scala,
     core/src/test/scala/parser/NestingBoundSpec.scala,
@@ -208,7 +208,7 @@ discharged:
   5 test presence — PASS after two tests added (FragmentCheckSpec.scala:317,
     :337); sbt test pass, JVM and Node
   6 drive-by changes — PASS — 808c3fd edits docs/ADR-004.md:69 and
-    docs/PLAN-catalog-errors-in-vql-error.md, both under that plan, whose
+    docs/archive/plans/DONE_PLAN-catalog-errors-in-vql-error.md, both under that plan, whose
     inventory lists docs/ADR-004.md
   7 boyscout pass — 3 findings reported (README.md:70, README.md:10,
     docs/ADR-018.md:248); 1 stale comment fixed (FragmentCheck.scala:15-16)
@@ -352,10 +352,10 @@ escalated:
 COVERAGE  tier=routine  scope=the two plans the user named, PLAN-printer-round-trip
           (PRT) and PLAN-typed-variable-names (TVN) (File scope source 1): every
           file in git diff 9ef0c1e HEAD (commits 0e51ebf, c653c8c, e172d6a) and
-          the working-tree edit of docs/PLAN-typed-variable-names.md
+          the working-tree edit of docs/archive/plans/DONE_PLAN-typed-variable-names.md
 read-in-full:
-  docs/PLAN-printer-round-trip.md, docs/PLAN-printer-round-trip-INVENTORY.md
-  docs/PLAN-typed-variable-names.md, docs/PLAN-typed-variable-names-INVENTORY.md
+  docs/archive/plans/DONE_PLAN-printer-round-trip.md, docs/archive/plans/DONE_PLAN-printer-round-trip-INVENTORY.md
+  docs/archive/plans/DONE_PLAN-typed-variable-names.md, docs/archive/plans/DONE_PLAN-typed-variable-names-INVENTORY.md
   docs/ADR-007.md
   core/src/main/scala/util/StringUtil.scala
   core/src/main/scala/lexer/{Lexer,TokenKind,TokenText}.scala
@@ -444,7 +444,7 @@ COVERAGE  tier=complex  scope=the routine tier's four complex escalations, plus
           the files of commit 8d318e2, which holds the post-routine fixes (File
           scope source 1, named by the user; the working tree holds no diff)
 read-in-full:
-  docs/PLAN-printer-round-trip.md, docs/PLAN-typed-variable-names.md, both
+  docs/archive/plans/DONE_PLAN-printer-round-trip.md, docs/archive/plans/DONE_PLAN-typed-variable-names.md, both
     inventories, docs/reviews/REVIEW-main.md (the routine entry)
   docs/ADR-{001,002,003,004,006,007,012,014,015,017,018,020,022,023,024,025,026}.md
   docs/TODOS.md, docs/TECHNICAL-DEBT.md, CHANGELOG.md (0.24.0 section)
@@ -557,7 +557,7 @@ COVERAGE  tier=security  scope=the 0.24.0 release content, the eight commits
           escalation (lexWithDecimals at both boundaries, LiteralText holding a
           numeral) is inside this scope.
 read-in-full:
-  docs/PLAN-printer-round-trip.md, docs/PLAN-typed-variable-names.md, both
+  docs/archive/plans/DONE_PLAN-printer-round-trip.md, docs/archive/plans/DONE_PLAN-typed-variable-names.md, both
     inventories, docs/reviews/REVIEW-main.md (every earlier entry)
   docs/ADR-{002,007,012,014,015,022,023,024,025,026}.md, docs/TODOS.md,
     docs/TECHNICAL-DEBT.md, docs/RELEASE.md, CHANGELOG.md (0.24.0)
@@ -657,7 +657,7 @@ COVERAGE  tier=routine  scope=the recent changes the user named (File scope
           PLAN-printer-round-trip. The ParseError.scala signatures of echo 1
           landed in 54a17df and were checked as the file now stands.
 read-in-full:
-  docs/PLAN-printer-round-trip.md, docs/PLAN-printer-round-trip-INVENTORY.md,
+  docs/archive/plans/DONE_PLAN-printer-round-trip.md, docs/archive/plans/DONE_PLAN-printer-round-trip-INVENTORY.md,
     CLAUDE.md, docs/WORKING-INSTRUCTIONS.md, docs/reviews/REVIEW-main.md:551-650
   .claude/skills/{vql-code-quality-review,vql-adr-constraints,vql-supply-chain}/SKILL.md
   docs/ADR-{002,004,006,007,012,015,017,022,023,025}.md
@@ -730,13 +730,13 @@ COVERAGE  tier=complex  scope=File scope source 1, named by the user: the
           d6a1418, signatures in 54a17df), and the three files of commit
           b3a75ba, core/src/main/scala/vql/error/QueryError.scala,
           core/src/main/scala/vql/typed/Extract.scala and
-          docs/PLAN-typed-variable-names-INVENTORY.md, which were uncommitted
+          docs/archive/plans/DONE_PLAN-typed-variable-names-INVENTORY.md, which were uncommitted
           when the review started
 read-in-full:
   CLAUDE.md, docs/WORKING-INSTRUCTIONS.md,
     .claude/skills/{vql-code-quality-review,vql-adr-constraints,vql-supply-chain}/SKILL.md
   docs/ADR-{002,003,004,006,007,012,015,017,022,023,024,025,026}.md,
-    CHANGELOG.md:1-135, docs/PLAN-typed-variable-names-INVENTORY.md
+    CHANGELOG.md:1-135, docs/archive/plans/DONE_PLAN-typed-variable-names-INVENTORY.md
   core/src/main/scala/parser/{ParseError,FOLParser,NestingBound,TermParser}.scala,
     core/src/main/scala/lexer/{Lexer,TokenKind,TokenText}.scala,
     core/src/main/scala/util/StringUtil.scala
@@ -752,7 +752,7 @@ read-in-full:
 read-in-part:
   docs/TODOS.md:255-334 and 540-730, docs/Architecture.md:100-128,
     docs/PLAN-predicate-satisfying-set.md:150-180, 280-310 and 505-575,
-    docs/PLAN-printer-round-trip.md and docs/TECHNICAL-DEBT.md (headings and
+    docs/archive/plans/DONE_PLAN-printer-round-trip.md and docs/TECHNICAL-DEBT.md (headings and
     the passages a search for the changed symbols returns),
     docs/reviews/REVIEW-main.md:600-725
   register: modules/common/.../http/errors/QueryProblem.scala:245-275, 322-340
@@ -801,7 +801,7 @@ discharged:
   b3a75ba — the scaladoc hunks follow T-017's ruling (docs/TODOS.md:697-701);
     the `describe` rewrite is the code-style rule on a null test and changes
     no behaviour; QueryError.scala and Extract.scala are both on
-    docs/PLAN-typed-variable-names-INVENTORY.md (lines 15 and 26), which
+    docs/archive/plans/DONE_PLAN-typed-variable-names-INVENTORY.md (lines 15 and 26), which
     .claude/protocol/approved names
 controls located for the security tier:
   the cut of a trailing refusal — ParseError.keepTrailing, ParseError.scala:61-63,
@@ -823,11 +823,11 @@ escalated:
 ```
 COVERAGE  tier=routine  scope=File scope source 1, named by the user: commit
           6a3ac39 against its parent b857d06 (`git diff b857d06 6a3ac39`, 52
-          files). The oracle is §11 of docs/PLAN-printer-round-trip.md. The
+          files). The oracle is §11 of docs/archive/plans/DONE_PLAN-printer-round-trip.md. The
           approval token .claude/protocol/approved was not read: the hook
           refused the command that named it.
 read-in-full:
-  docs/PLAN-printer-round-trip.md, docs/PLAN-printer-round-trip-INVENTORY.md,
+  docs/archive/plans/DONE_PLAN-printer-round-trip.md, docs/archive/plans/DONE_PLAN-printer-round-trip-INVENTORY.md,
     CLAUDE.md, docs/WORKING-INSTRUCTIONS.md, docs/reviews/REVIEW-main.md:640-821
   .claude/skills/{vql-code-quality-review,vql-adr-constraints,vql-supply-chain}/SKILL.md
   the diff of every changed document: CHANGELOG.md, README.md,
@@ -917,7 +917,7 @@ escalated:
 
 ```
 COVERAGE  tier=security  scope=File scope source 1, named by the user: the
-          security tier on the code of §11 of docs/PLAN-printer-round-trip.md,
+          security tier on the code of §11 of docs/archive/plans/DONE_PLAN-printer-round-trip.md,
           taken as the range b857d06..35d6cf1 (`git diff b857d06 35d6cf1`, 55
           files, commits 6a3ac39, 6c7594e and 35d6cf1). The invoking session
           chose the range: source 3, the last commit alone, leaves out the
@@ -926,7 +926,7 @@ COVERAGE  tier=security  scope=File scope source 1, named by the user: the
 read-in-full:
   CLAUDE.md, docs/WORKING-INSTRUCTIONS.md,
     .claude/skills/{vql-code-quality-review,vql-supply-chain,vql-adr-constraints}/SKILL.md
-  docs/PLAN-printer-round-trip.md:1048-1779 (§11),
+  docs/archive/plans/DONE_PLAN-printer-round-trip.md:1048-1779 (§11),
     docs/ADR-{003,012,015,017,022,024,025}.md, docs/ADR-007.md:1-175,
     docs/reviews/REVIEW-main.md:551-916
   core/src/main/scala/lexer/{LexFailure,Lexer,TokenKind,TokenText,Token}.scala
@@ -1022,11 +1022,11 @@ COVERAGE  tier=routine  scope=File scope source 1, named by the user: the change
           handed over as open changes, which `git diff HEAD` shows empty and
           commit d9a3480 (HEAD, 22 files, `git show d9a3480`) holds, and commit
           5fad74f (`git show 5fad74f`, 1 file). The oracle is §12 of
-          docs/PLAN-printer-round-trip.md. The approval token
+          docs/archive/plans/DONE_PLAN-printer-round-trip.md. The approval token
           .claude/protocol/approved was not read: the hook refused the command
           that named it.
 read-in-full:
-  docs/PLAN-printer-round-trip.md, docs/PLAN-printer-round-trip-INVENTORY.md,
+  docs/archive/plans/DONE_PLAN-printer-round-trip.md, docs/archive/plans/DONE_PLAN-printer-round-trip-INVENTORY.md,
     CLAUDE.md, docs/WORKING-INSTRUCTIONS.md, docs/reviews/REVIEW-main.md:820-1018
   .claude/skills/{vql-code-quality-review,vql-adr-constraints,vql-supply-chain}/SKILL.md
   docs/ADR-{002,003,004,006,007,012,017,022,023,024,026}.md
@@ -1111,8 +1111,8 @@ read-in-full:
   CLAUDE.md, docs/WORKING-INSTRUCTIONS.md,
     .claude/skills/{vql-code-quality-review,vql-adr-constraints,vql-supply-chain}/SKILL.md
   docs/ADR-{003,007,012,017,022,023,024,025,026}.md,
-    docs/PLAN-printer-round-trip.md:1040-2127 (§11, §12),
-    docs/PLAN-printer-round-trip-INVENTORY.md, docs/reviews/REVIEW-main.md:700-1101
+    docs/archive/plans/DONE_PLAN-printer-round-trip.md:1040-2127 (§11, §12),
+    docs/archive/plans/DONE_PLAN-printer-round-trip-INVENTORY.md, docs/reviews/REVIEW-main.md:700-1101
   core/src/main/scala/vql/sampling/{HDRSampler,NormalApprox,ProportionEstimator,
     SampleSizeCalculator,Sampler,SamplingParams}.scala
   core/src/main/scala/vql/result/{EvaluationOutput,VagueQueryResult}.scala,
@@ -1253,10 +1253,10 @@ COVERAGE  tier=routine  scope=File scope source 1, named by the user: the work o
           The resolution holds: no entry above names 082f5c0 or 1805207, and the
           last two entries end at d9a3480 and 5fad74f. The ADR-012 edit was
           committed as 9598fda during the review, with the same diff. The oracle
-          is §4.6, §11 and §12 of docs/PLAN-printer-round-trip.md. The approval
+          is §4.6, §11 and §12 of docs/archive/plans/DONE_PLAN-printer-round-trip.md. The approval
           token .claude/protocol/approved was not read.
 read-in-full:
-  docs/PLAN-printer-round-trip.md, docs/PLAN-printer-round-trip-INVENTORY.md,
+  docs/archive/plans/DONE_PLAN-printer-round-trip.md, docs/archive/plans/DONE_PLAN-printer-round-trip-INVENTORY.md,
     CLAUDE.md, docs/WORKING-INSTRUCTIONS.md
   .claude/skills/{vql-code-quality-review,vql-adr-constraints,vql-supply-chain}/SKILL.md
   docs/ADR-{001,002,003,004,006,007,012,017,020,022,023,024,025,026}.md
@@ -1361,13 +1361,13 @@ escalated:
 COVERAGE  tier=complex  scope=File scope source 1, named by the user: the five
           complex items the routine entry above escalated for commits 082f5c0
           and 1805207 (`git diff d9a3480 1805207`), read at commit 1c5bb9b. The
-          oracle is §4.6, §11 and §12 of docs/PLAN-printer-round-trip.md. The
+          oracle is §4.6, §11 and §12 of docs/archive/plans/DONE_PLAN-printer-round-trip.md. The
           routine tier's conformance and convention checks were not repeated.
           The approval token .claude/protocol/approved was not read.
           docs/PLAN-default-tolerance.md changed in the working tree during the
           review. This tier did not write it and did not review it.
 read-in-full:
-  docs/PLAN-printer-round-trip.md, docs/PLAN-printer-round-trip-INVENTORY.md,
+  docs/archive/plans/DONE_PLAN-printer-round-trip.md, docs/archive/plans/DONE_PLAN-printer-round-trip-INVENTORY.md,
     CLAUDE.md, docs/WORKING-INSTRUCTIONS.md
   .claude/skills/{vql-code-quality-review,vql-adr-constraints,vql-supply-chain}/SKILL.md
   docs/ADR-{003,012,017,022,024,025}.md
@@ -1463,7 +1463,7 @@ COVERAGE  tier=security  scope=File scope source 2, the open changes: the
           working tree against HEAD (CHANGELOG.md, VagueQueryResult.scala,
           ProportionEstimator.scala, VagueQueryResultSpec.scala,
           SamplingSpec.scala, docs/VagueQuantifiers.md,
-          docs/PLAN-printer-round-trip.md, and the two stubs
+          docs/archive/plans/DONE_PLAN-printer-round-trip.md, and the two stubs
           docs/PLAN-answer-set-enumeration.md and docs/PLAN-default-tolerance.md,
           judged as documents only), the one commit main carries beyond
           origin/main (41f0a67), and the five items the routine entry at
@@ -1475,7 +1475,7 @@ read-in-full:
   CLAUDE.md, docs/WORKING-INSTRUCTIONS.md,
     .claude/skills/{vql-code-quality-review,vql-supply-chain,vql-adr-constraints}/SKILL.md
   docs/ADR-{002,003,012,020,022,023,024}.md, docs/TODOS.md, docs/TECHNICAL-DEBT.md,
-    docs/PLAN-printer-round-trip.md, docs/PLAN-answer-set-enumeration.md,
+    docs/archive/plans/DONE_PLAN-printer-round-trip.md, docs/PLAN-answer-set-enumeration.md,
     docs/PLAN-default-tolerance.md, docs/VagueQuantifiers.md, CHANGELOG.md:1-260,
     docs/reviews/REVIEW-main.md (every earlier entry)
   core/src/main/scala/vql/result/{VagueQueryResult,EvaluationOutput}.scala
@@ -1593,16 +1593,16 @@ COVERAGE  tier=routine  scope=File scope source 2, the open changes: the
           ParsedQuery.scala, VagueQueryResult.scala, ProportionEstimator.scala,
           ParsedQuerySpec.scala, VagueQueryParserSpec.scala,
           VagueQueryResultSpec.scala, SamplingSpec.scala, docs/ADR-017.md,
-          docs/ADR-022.md, docs/PLAN-printer-round-trip.md,
+          docs/ADR-022.md, docs/archive/plans/DONE_PLAN-printer-round-trip.md,
           docs/VagueQuantifiers.md; REVIEW-main.md read, not reviewed), and the
           two commits main carries beyond origin/main: 41f0a67 (tests) and
           216ef40 (two plan stubs, judged as documents only). The oracle is
-          §11.2 and §12.9 of docs/PLAN-printer-round-trip.md. The approval token
+          §11.2 and §12.9 of docs/archive/plans/DONE_PLAN-printer-round-trip.md. The approval token
           .claude/protocol/approved and the inventory were read with the Read
           tool. The security entry above was consumed under the three rules.
 read-in-full:
-  CLAUDE.md, docs/WORKING-INSTRUCTIONS.md, docs/PLAN-printer-round-trip.md,
-    docs/PLAN-printer-round-trip-INVENTORY.md, .claude/protocol/approved
+  CLAUDE.md, docs/WORKING-INSTRUCTIONS.md, docs/archive/plans/DONE_PLAN-printer-round-trip.md,
+    docs/archive/plans/DONE_PLAN-printer-round-trip-INVENTORY.md, .claude/protocol/approved
   .claude/skills/{vql-code-quality-review,vql-adr-constraints,vql-supply-chain}/SKILL.md
   core/src/main/scala/vql/error/QueryError.scala,
     core/src/main/scala/vql/logic/ParsedQuery.scala,
@@ -1676,17 +1676,17 @@ COVERAGE  tier=complex  scope=File scope source 1, named by the user: the four
           items the routine entry above and the security entry at :1462
           escalated, now commits b382677 and fc8e280 on main (`git show`
           of each), read at fc8e280. The oracle is §11.2 and §12.9 of
-          docs/PLAN-printer-round-trip.md. The routine tier's conformance and
+          docs/archive/plans/DONE_PLAN-printer-round-trip.md. The routine tier's conformance and
           convention checks were not repeated. The approval token
           .claude/protocol/approved was read with the Read tool. The three
           incoming entries (:1361, :1462, :1591) were consumed under the three
           rules; B9 of the entry at :1219 (isExact against estimate.mode) is
           not re-run.
 read-in-full:
-  CLAUDE.md, docs/WORKING-INSTRUCTIONS.md, docs/PLAN-printer-round-trip-INVENTORY.md,
+  CLAUDE.md, docs/WORKING-INSTRUCTIONS.md, docs/archive/plans/DONE_PLAN-printer-round-trip-INVENTORY.md,
     .claude/protocol/approved
   .claude/skills/{vql-code-quality-review,vql-adr-constraints,vql-supply-chain}/SKILL.md
-  docs/PLAN-printer-round-trip.md:1082-1434 (§11.2), 1661-1725 (§11.6),
+  docs/archive/plans/DONE_PLAN-printer-round-trip.md:1082-1434 (§11.2), 1661-1725 (§11.6),
     1808-1906 (§11.8-§11.10), 2121-2393 (§12.3-§12.9)
   docs/ADR-{001,002,003,004,006,012,017,020,022,023,024,025}.md,
     docs/TECHNICAL-DEBT.md, docs/TODOS.md:739-799 (T-019, T-020)

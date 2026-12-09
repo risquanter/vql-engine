@@ -120,10 +120,10 @@ prompt file under `docs/` was read in full on 2026-12-04, and `docs/TODOS.md`
 was searched. The archived plans in `docs/archive/plans/` were checked by file
 name only.
 
-- `docs/PLAN-printer-round-trip.md` removed the defaults of `evaluateTyped`,
+- `docs/archive/plans/DONE_PLAN-printer-round-trip.md` removed the defaults of `evaluateTyped`,
   made the two element lists of `EvaluationOutput` a `Vector` in the domain's
   order, and set the limit of four answer variables.
-- `docs/PLAN-typed-variable-names.md` changed the tuple's key type from
+- `docs/archive/plans/DONE_PLAN-typed-variable-names.md` changed the tuple's key type from
   `String` to `VariableText`. Its tests pin today's behaviour: a query with
   one answer variable evaluates with
   `answerTuple = Map(VariableText.of("y") -> value)`, and "The same query with

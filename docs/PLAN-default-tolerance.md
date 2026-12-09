@@ -44,7 +44,7 @@ def mkAtLeast(k: Int, n: Int, tol: Double = DefaultTolerance): Quantifier
 def mkAtMost(k: Int, n: Int, tol: Double = DefaultTolerance): Quantifier
 ```
 
-The constant was named by `docs/PLAN-printer-round-trip.md` §4.17, approved
+The constant was named by `docs/archive/plans/DONE_PLAN-printer-round-trip.md` §4.17, approved
 on 2026-11-26, which says: "Its value is the default `docs/VagueQuantifiers.md`
 states. The three smart constructors, the five named quantifiers and
 `VagueQueryParser`'s quantifier without a tolerance read it." That plan named
@@ -92,7 +92,7 @@ quantifier type, and `DefaultTolerance` is the only default.
 ## 3. What the investigation has to establish
 
 1. What a printed query would write for the tolerance. No printer for a whole
-   query exists today. `docs/PLAN-printer-round-trip.md` §3.7 states its law
+   query exists today. `docs/archive/plans/DONE_PLAN-printer-round-trip.md` §3.7 states its law
    for formulas, and covers "the printed formula part of a vague query" only.
    `ParsedQuery.toString` is the case class's own, and register writes it into
    a trace attribute. If a query printer is added, an absent tolerance and a

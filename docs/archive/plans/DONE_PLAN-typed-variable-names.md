@@ -3,17 +3,17 @@
 **Status:** Approved 2026-11-30. No decision is open.
 **Version this was read at:** 0.24.0. The signatures quoted in §1 are the
 working tree's on 2026-11-30, which holds the last changes of
-`docs/PLAN-printer-round-trip.md`.
+`docs/archive/plans/DONE_PLAN-printer-round-trip.md`.
 **Target version:** 0.24.0, released together with
-`docs/PLAN-printer-round-trip.md`, because 0.24.0 was not published. The
+`docs/archive/plans/DONE_PLAN-printer-round-trip.md`, because 0.24.0 was not published. The
 public signatures of §4 change type, and each is a change a consumer notices
 (`CLAUDE.md`, "Versioning and release", MINOR).
 **Plan code:** `TVN`, the initials of the filename slug `typed-variable-names`.
 Decisions are `TVN-D-<n>`. This plan rules none.
-**Origin:** a ruling of 2026-11-29, given while `docs/PLAN-printer-round-trip.md`
+**Origin:** a ruling of 2026-11-29, given while `docs/archive/plans/DONE_PLAN-printer-round-trip.md`
 was being implemented. The question was where typing a variable's name is done.
 The user chose "option B", a plan of its own. It ships in the same release,
-0.24.0, as `docs/PLAN-printer-round-trip.md`. The ruling was given on this statement: "`Term.Var` keeps its
+0.24.0, as `docs/archive/plans/DONE_PLAN-printer-round-trip.md`. The ruling was given on this statement: "`Term.Var` keeps its
 `String`, because ADR-007 preserves the ported core, so the binder converts the
 name where it reads a `Term.Var`."
 **Earlier position this plan replaces:** `docs/archive/plans/DONE_PLAN-typed-refusals.md`
@@ -669,7 +669,7 @@ sbt test                                                                      # 
 repository `register`, as a new entry of `docs/dev/TODO.md`:
 
 - `build.sbt` line 40: `vqlEngineVersion` to `"0.24.0"`, the same bump as the
-  entry for `docs/PLAN-printer-round-trip.md`.
+  entry for `docs/archive/plans/DONE_PLAN-printer-round-trip.md`.
 - `modules/common/.../http/requests/QueryRequest.scala` line 48:
   `parsed.answerVars` holds `VariableText` values, and `answerVariable` takes a
   `String`.
@@ -718,4 +718,4 @@ Not edited: every file in ADR-007's scope tables, and
 3. **Release.** The user runs the version change and `docs/RELEASE.md`. The
    version change is
    `sed -i 's/^ThisBuild \/ version      := .*/ThisBuild \/ version      := "0.24.0"/' build.sbt`.
-   The release is the one of `docs/PLAN-printer-round-trip.md`.
+   The release is the one of `docs/archive/plans/DONE_PLAN-printer-round-trip.md`.
