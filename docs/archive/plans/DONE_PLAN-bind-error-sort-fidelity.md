@@ -2,7 +2,7 @@
 
 **Status:** DONE (2026-08-17). Phases 0–2 complete; suite green both platforms.
 **Date:** 2026-08-17
-**Source contract:** `PROMPT-BIND-ERROR-SORT-FIDELITY.md` (repo root) — its
+**Source contract:** `docs/archive/plans/PROMPT-BIND-ERROR-SORT-FIDELITY.md` — its
 acceptance criteria AC-1 … AC-7 are the interface contract the downstream
 **register** project designs against. This plan implements that contract with
 **Option E1** (structured detail in the error layer), the option the source
