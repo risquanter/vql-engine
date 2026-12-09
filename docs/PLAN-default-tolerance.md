@@ -136,3 +136,13 @@ Not yet written. The records known to bear on it: ADR-006 (the quantifier
 types) and ADR-012. The consumer
 documents it may make stale: the "Tolerance" line and the syntax table of
 `docs/VagueQuantifiers.md`, and the quantifier sentence of `README.md`.
+
+## 7. Sync with `docs/PLAN-set-valued-argument-term.md`
+
+That plan decides whether one argument of a query may name several elements of
+a sort. Its `SVAT-D-2` options A and B write such an argument in braces, as in
+`{a, b}`. The braces of the quantifier header `^{k/n}` are the only braces the
+parser reads today, and this plan may change the header around them. Whichever
+plan changes the grammar second shows that a brace in the header and a brace
+in a term cannot be confused, and that the nesting count of ADR-024 covers
+both.

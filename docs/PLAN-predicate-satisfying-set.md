@@ -973,6 +973,23 @@ for f in docs/ADR-*.md; do grep -q "\`$(basename "$f")\`" .claude/skills/vql-adr
 
 ---
 
+## Sync with `docs/PLAN-set-valued-argument-term.md`
+
+That plan decides whether one argument of a query may name several elements of
+a sort. Two points of this plan meet it.
+
+- **What a consumer receives.** `satisfyingCarriers(name, before, after)`
+  hands the consumer the other arguments as `List[Value]`. A set argument
+  arrives in `before` or `after` as one `Value` holding several elements, in
+  the shape `SVAT-D-6` fixes. A consumer's satisfying-set function declines
+  that shape or reads it, and §5.1's scaladoc says which.
+- **One type for a subset of a domain.** `ElementSet.Listed(elements: Set[Value])`
+  holds a subset of one domain, inside evaluation. A set argument's value is
+  also a subset of one domain, and public. That plan's family search for its
+  value starts at `ElementSet`, and states whether the two share one type.
+
+---
+
 ## File inventory
 
 - `core/src/main/scala/vql/typed/RuntimeModel.scala`

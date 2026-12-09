@@ -456,3 +456,18 @@ declared order, and a dispatcher refusal is an unknown truth value, which
 bears on `ASE-D-3`) and ADR-024 (a new recursive walk is measured against the
 stack limits). The consumer documents it makes stale are the passages of `README.md` and of `docs/VagueQuantifiers.md`, "What
 the Engine Evaluates", that say no entry point returns the answer set.
+
+## 7. Sync with `docs/PLAN-set-valued-argument-term.md`
+
+That plan decides whether one argument of a query may name several elements of
+a sort, as in `p95(x, {a, b})`. This plan returns several values out of a
+query, and that plan puts several values into one. Both plans have to be
+brought into line before either is elevated, on two points:
+
+- **The order of several values.** `ASE-D-2` fixes what each answer carries,
+  and `SVAT-D-6` fixes the value a set argument evaluates to. Both follow one
+  rule for order, the declared order of the domain (ADR-025), or each states
+  why it differs.
+- **A sort with no domain.** §3 item 3 refuses an answer variable whose sort
+  is a value type. If `SVAT-D-3` adds a sort whose values are sets and
+  `SVAT-D-7` rules it never quantified, the same refusal covers that sort.

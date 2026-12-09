@@ -437,6 +437,17 @@ read and not counted.
 
 ---
 
+## Sync with `docs/PLAN-set-valued-argument-term.md`
+
+That plan decides whether one argument of a query may name several elements of
+a sort. Its `SVAT-D-3` option C changes the parameter type of `FunctionSig` and
+`PredicateSig`, and §3 of this plan changes the signatures of `TypeCatalog.apply`
+and `MapDispatcher` that take them. Whichever plan lands second quotes the
+other's signatures as they then stand. Every signature that plan adds follows
+§2's rule and has no default.
+
+---
+
 ## 9. File inventory
 
 - `core/src/main/scala/printer/FOLPrinter.scala`

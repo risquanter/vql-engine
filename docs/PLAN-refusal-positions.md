@@ -476,6 +476,15 @@ sbt test    # both platforms, the whole suite: every test passes
   `Lexer.lexWithDecimals`, and `Combinators.ParseFailure` and `SyntaxError`.
 - `CHANGELOG.md` gains the release's entry.
 
+## Sync with `docs/PLAN-set-valued-argument-term.md`
+
+That plan decides whether one argument of a query may name several elements of
+a sort, as in `{a, b}`. If it is built, it adds refusals: a brace left open,
+and under its `SVAT-D-5` an empty set or an element written twice. Each one
+raised at a token reports that token's offset, under §2's rule. If this plan
+lands first, that plan adds a row to §2's table for each refusal. If that plan
+lands first, this plan's table gains those rows.
+
 ## File inventory
 
 - `docs/PLAN-refusal-positions.md`
