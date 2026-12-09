@@ -20,7 +20,7 @@ class VagueQueryResultSpec extends FunSuite:
         ProportionEstimator.estimateFromCount(population.count(predicate), population.size, population.size, mode)
       case EvaluationMode.Sampled(params) =>
         ProportionEstimator.estimateWithSampling(population, predicate, params, config, sampler = None)
-    VagueQueryResult.fromEstimate(quantifier, estimate, population.size)
+    VagueQueryResult.fromEstimate(quantifier, estimate)
 
   private def exactly[A](quantifier: Quantifier, population: IndexedSeq[A], predicate: A => Boolean): VagueQueryResult =
     evaluateOn(quantifier, population, predicate, EvaluationMode.Exact, HDRConfig.default)
@@ -189,17 +189,29 @@ class VagueQueryResultSpec extends FunSuite:
   }
 
   test("a result is built only by fromEstimate, and reads its share, interval and counts from the estimate") {
-    assert(compileErrors("VagueQueryResult(true, Quantifier.mkAtLeast(1, 2), 10, null)").nonEmpty)
+    assert(compileErrors("VagueQueryResult(true, Quantifier.mkAtLeast(1, 2), null)").nonEmpty)
     // `copy` takes the constructor's access, so a verdict cannot be rewritten after the fact either.
     assert(
       compileErrors(
-        "VagueQueryResult.fromEstimate(Quantifier.mkAtLeast(1, 2), ProportionEstimate.empty(EvaluationMode.Exact), 0).copy(satisfied = true)"
+        "VagueQueryResult.fromEstimate(Quantifier.mkAtLeast(1, 2), ProportionEstimate.empty(EvaluationMode.Exact)).copy(satisfied = true)"
       ).nonEmpty
+    )
+    // The line above without its `copy` compiles, so the error is the `copy`.
+    assertEquals(
+      compileErrors("VagueQueryResult.fromEstimate(Quantifier.mkAtLeast(1, 2), ProportionEstimate.empty(EvaluationMode.Exact))"),
+      "",
+    )
+
+    // An estimate is built only inside its package, so its interval is the one its counts give.
+    assert(compileErrors("ProportionEstimate(10, 1, 10, (0.9, 0.9), EvaluationMode.Exact)").nonEmpty)
+    assert(
+      compileErrors("ProportionEstimate.empty(EvaluationMode.Exact).copy(confidenceInterval = (0.9, 0.9))").nonEmpty
     )
 
     val estimate = ProportionEstimator.estimateFromCount(1, 10, 10, EvaluationMode.Exact)
-    val result   = VagueQueryResult.fromEstimate(Quantifier.mkAtLeast(1, 2), estimate, 10)
+    val result   = VagueQueryResult.fromEstimate(Quantifier.mkAtLeast(1, 2), estimate)
     assert(!result.satisfied)
+    assertEquals(result.domainSize, 10)
     assertEquals(result.proportion, 0.1)
     assertEquals(result.confidenceInterval, (0.1, 0.1))
     assertEquals(result.sampleSize, 10)

@@ -124,7 +124,6 @@ class CompoundRangeSpec extends FunSuite:
         Quantifier.mkAbout(1, 2, 0.01),
         ProportionEstimator
           .estimateFromCount(successes = 1, sampleSize = 2, populationSize = 2, mode = EvaluationMode.Exact),
-        domainSize = 2,
       ),
       rangeElements = Vector(i1, i2),
       satisfyingElements = Vector(i2),

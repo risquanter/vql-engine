@@ -6,23 +6,23 @@ import vql.sampling.ProportionEstimate
 /**
  * The result of evaluating a vague query, exact or sampled. It is built only by
  * [[VagueQueryResult.fromEstimate]], so `satisfied` is always the verdict on the estimate's counts.
- * The share, the interval and the counts are read from `estimate`.
+ * The share, the interval, the counts and the size of the range are read from `estimate`.
  *
  * @param satisfied
  *   Whether the quantifier accepts `satisfyingCount` of `sampleSize` (paper Definition 2); false
  *   when no element was examined
  * @param quantifier
  *   The query's quantifier, as parsed
- * @param domainSize
- *   Number of elements in the query's range
  * @param estimate
  *   The counts, the interval and the evaluation mode the verdict was judged on
  */
 final case class VagueQueryResult private (
   satisfied: Boolean,
   quantifier: Quantifier,
-  domainSize: Int,
   estimate: ProportionEstimate):
+
+  /** Number of elements in the query's range. */
+  def domainSize: Int = estimate.populationSize
 
   /** Observed or estimated proportion in [0, 1]. */
   def proportion: Double = estimate.proportion
@@ -100,20 +100,13 @@ object VagueQueryResult:
    * @param quantifier
    *   The query's quantifier
    * @param estimate
-   *   Proportion estimate (carries successes, interval and mode)
-   * @param domainSize
-   *   Number of elements in the query's range (may differ from the estimate's sample size)
+   *   Proportion estimate (carries the counts, the size of the range, the interval and the mode)
    */
-  def fromEstimate(
-    quantifier: Quantifier,
-    estimate: ProportionEstimate,
-    domainSize: Int,
-  ): VagueQueryResult =
+  def fromEstimate(quantifier: Quantifier, estimate: ProportionEstimate): VagueQueryResult =
     VagueQueryResult(
       satisfied = estimate.sampleSize > 0 &&
         Quantifier.acceptsCount(quantifier, estimate.successes, estimate.sampleSize),
       quantifier = quantifier,
-      domainSize = domainSize,
       estimate = estimate,
     )
 

@@ -153,7 +153,7 @@ object TypedSemantics:
     if rangeElements.isEmpty then
       Right(
         EvaluationOutput(
-          result = VagueQueryResult.fromEstimate(quantifier, ProportionEstimate.empty(mode), domainSize = 0),
+          result = VagueQueryResult.fromEstimate(quantifier, ProportionEstimate.empty(mode)),
           rangeElements = Vector.empty,
           satisfyingElements = Vector.empty,
         )
@@ -170,7 +170,7 @@ object TypedSemantics:
           populationSize = rangeElements.size,
           mode = mode,
         )
-        val result   = VagueQueryResult.fromEstimate(quantifier, estimate, rangeElements.size)
+        val result   = VagueQueryResult.fromEstimate(quantifier, estimate)
         EvaluationOutput(
           result = result,
           rangeElements = rangeElements,

@@ -154,6 +154,51 @@ class SamplingSpec extends FunSuite:
     assert(math.abs(largeL - lower) < 0.0001 && math.abs(largeU - upper) < 0.0001)
   }
 
+  /** The sample and population sizes the interval's properties are checked on, each a part of its population. */
+  private val intervalCases: List[(Int, Int)] = List((1, 2), (7, 10), (50, 100), (81, 500), (96, 10000))
+
+  test("the interval of every count contains its share, and lies inside the interval of draws with repeats") {
+    val params = SamplingParams.default
+    for
+      (n, populationSize) <- intervalCases
+      count               <- 0 to n
+    do
+      val share              = count.toDouble / n
+      val (lower, upper)     = SampleSizeCalculator.confidenceInterval(share, n, populationSize, params)
+      val (repeatL, repeatU) = SampleSizeCalculator.confidenceInterval(share, n, params)
+
+      assert(lower <= share && share <= upper, s"$count of $n out of $populationSize: $share not in ($lower, $upper)")
+      assert(
+        repeatL <= lower && upper <= repeatU,
+        s"$count of $n out of $populationSize: ($lower, $upper) not inside ($repeatL, $repeatU)",
+      )
+  }
+
+  test("the interval narrows as the sample grows towards its population") {
+    val params = SamplingParams.default
+    val widths = (10 to 90 by 10).map { n =>
+      val (lower, upper) = SampleSizeCalculator.confidenceInterval(0.5, n, 100, params)
+      upper - lower
+    }
+
+    assert(widths.zip(widths.tail).forall((wider, narrower) => narrower < wider), widths.toString)
+  }
+
+  test("the interval of a count mirrors the interval of the rest of the sample") {
+    val mode     = EvaluationMode.Sampled(SamplingParams.default)
+    // The two sides differ by the rounding of Double arithmetic alone, far below this.
+    val rounding = 1e-12
+    for
+      (n, populationSize) <- intervalCases
+      count               <- 0 to n
+    do
+      val counted = ProportionEstimator.estimateFromCount(count, n, populationSize, mode)
+      val rest    = ProportionEstimator.estimateFromCount(n - count, n, populationSize, mode)
+
+      assertEqualsDouble(counted.lower, 1.0 - rest.upper, rounding)
+      assertEqualsDouble(counted.upper, 1.0 - rest.lower, rounding)
+  }
+
   test("a sample of one from a larger population has a Wilson interval, not its proportion") {
     val params = SamplingParams(epsilon = 0.99, alpha = 0.05)
 
@@ -177,8 +222,8 @@ class SamplingSpec extends FunSuite:
 
   test("an alpha with no critical value is refused by both of its readers") {
     val mode     = EvaluationMode.Sampled(SamplingParams.default)
-    val half     = ProportionEstimate(100, 50, (0.4, 0.6), mode)
-    val oneThird = ProportionEstimate(100, 37, (0.27, 0.47), mode)
+    val half     = ProportionEstimator.estimateFromCount(50, 100, 1000, mode)
+    val oneThird = ProportionEstimator.estimateFromCount(37, 100, 1000, mode)
 
     assert(NormalApprox.hasCriticalValue(0.05))
     assert(!NormalApprox.hasCriticalValue(1e-17))
@@ -190,7 +235,7 @@ class SamplingSpec extends FunSuite:
 
     val empty = ProportionEstimate.empty(mode)
     intercept[IllegalArgumentException](ProportionEstimator.significantDifference(empty, half, 1e-17))
-    val none = ProportionEstimate(10, 0, (0.0, 0.0), EvaluationMode.Exact)
+    val none = ProportionEstimator.estimateFromCount(0, 10, 10, EvaluationMode.Exact)
     intercept[IllegalArgumentException](ProportionEstimator.significantDifference(none, none, 1e-17))
   }
 
@@ -389,7 +434,7 @@ class SamplingSpec extends FunSuite:
     val sample    = (1 to 100).toVector
     val predicate = (x: Int) => x <= 50 // 50% of elements
 
-    val estimate = ProportionEstimator.estimate(sample, predicate, params)
+    val estimate = ProportionEstimator.estimate(sample, predicate, populationSize = 1000, params)
 
     assertEquals(estimate.proportion, 0.5, 0.01)
     assertEquals(estimate.sampleSize, 100)
@@ -424,6 +469,7 @@ class SamplingSpec extends FunSuite:
     val estimate = ProportionEstimator.estimate(
       population,
       predicate,
+      population.size,
       params,
     )
 
@@ -469,7 +515,7 @@ class SamplingSpec extends FunSuite:
     val sample    = (1 to 100).toVector
     val predicate = (x: Int) => x <= 50
 
-    val estimate = ProportionEstimator.estimate(sample, predicate, params)
+    val estimate = ProportionEstimator.estimate(sample, predicate, populationSize = 1000, params)
 
     assert(estimate.contains(0.5), "CI should contain true proportion 0.5")
     assert(!estimate.contains(0.9), "CI should not contain 0.9")
@@ -480,7 +526,7 @@ class SamplingSpec extends FunSuite:
     val sample    = (1 to 100).toVector
     val predicate = (x: Int) => x <= 50
 
-    val estimate = ProportionEstimator.estimate(sample, predicate, params)
+    val estimate = ProportionEstimator.estimate(sample, predicate, populationSize = 1000, params)
 
     assert(estimate.overlaps(0.4, 0.6), "CI should overlap [0.4, 0.6]")
     assert(!estimate.overlaps(0.8, 1.0), "CI should not overlap [0.8, 1.0]")
@@ -531,26 +577,11 @@ class SamplingSpec extends FunSuite:
   test("significant difference detection") {
     val params = SamplingParams.default
 
-    val estimate1 = ProportionEstimate(
-      sampleSize = 100,
-      successes = 30,
-      confidenceInterval = (0.21, 0.39),
-      mode = EvaluationMode.Sampled(params),
-    )
+    val mode   = EvaluationMode.Sampled(params)
 
-    val estimate2 = ProportionEstimate(
-      sampleSize = 100,
-      successes = 70,
-      confidenceInterval = (0.61, 0.79),
-      mode = EvaluationMode.Sampled(params),
-    )
-
-    val estimate3 = ProportionEstimate(
-      sampleSize = 100,
-      successes = 35,
-      confidenceInterval = (0.26, 0.44),
-      mode = EvaluationMode.Sampled(params),
-    )
+    val estimate1 = ProportionEstimator.estimateFromCount(successes = 30, sampleSize = 100, populationSize = 1000, mode)
+    val estimate2 = ProportionEstimator.estimateFromCount(successes = 70, sampleSize = 100, populationSize = 1000, mode)
+    val estimate3 = ProportionEstimator.estimateFromCount(successes = 35, sampleSize = 100, populationSize = 1000, mode)
 
     assert(
       ProportionEstimator.significantDifference(estimate1, estimate2, 0.05),
@@ -571,23 +602,65 @@ class SamplingSpec extends FunSuite:
   }
 
   test("an estimate's share and margin come from its counts and interval, so a contradicting interval is refused") {
-    val exact = ProportionEstimate(10, 1, (0.1, 0.1), EvaluationMode.Exact)
+    val exact = ProportionEstimate(10, 1, 10, (0.1, 0.1), EvaluationMode.Exact)
     assertEquals(exact.proportion, 0.1)
     assertEquals(exact.marginOfError, 0.0)
 
     val empty = ProportionEstimate.empty(EvaluationMode.Exact)
     assertEquals(empty.proportion, 0.0)
     assertEquals(empty.marginOfError, 0.5)
+    assertEquals(empty.populationSize, 0)
 
-    intercept[IllegalArgumentException](ProportionEstimate(10, 1, (0.9, 0.9), EvaluationMode.Exact))
+    intercept[IllegalArgumentException](ProportionEstimate(10, 1, 10, (0.9, 0.9), EvaluationMode.Exact))
+  }
+
+  test("an estimate holds the size of its population, and refuses a sample that does not fit it") {
+    val sampled = EvaluationMode.Sampled(SamplingParams.default)
+
+    // A sample larger than its population, under either mode.
+    intercept[IllegalArgumentException](ProportionEstimate(4, 2, 2, (0.5, 0.5), EvaluationMode.Exact))
+    intercept[IllegalArgumentException](ProportionEstimate(4, 2, 2, (0.2, 0.8), sampled))
+    // An exact evaluation that leaves elements out.
+    intercept[IllegalArgumentException](ProportionEstimate(2, 1, 4, (0.5, 0.5), EvaluationMode.Exact))
+
+    // No element evaluated out of five keeps the five and has the whole interval.
+    val none = ProportionEstimator.estimateFromCount(0, 0, 5, sampled)
+    assertEquals(none.populationSize, 5)
+    assertEquals(none.confidenceInterval, (0.0, 1.0))
+  }
+
+  test("every sampling entry gives the interval of a sample drawn without repeats") {
+    val params     = SamplingParams(epsilon = 0.1, alpha = 0.05)
+    val population = (1 to 100).toVector
+    val predicate  = (x: Int) => x <= 50
+
+    val estimate = ProportionEstimator.estimateWithSampling(population, predicate, params, sampler = None)
+
+    assertEquals(estimate.sampleSize, 50)
+    assertEquals(estimate.populationSize, 100)
+    assertEquals(
+      estimate,
+      ProportionEstimator.estimateFromCount(estimate.successes, 50, 100, EvaluationMode.Sampled(params)),
+    )
+    // The sample size was computed for this margin, so the interval meets it.
+    assert(estimate.meetsErrorBound(params.epsilon), s"margin ${estimate.marginOfError}")
+
+    // 25 of 50 out of 100: narrower than the interval of 50 draws with repeats.
+    val (lower, upper) = ProportionEstimator.estimateFromCount(25, 50, 100, EvaluationMode.Sampled(params)).confidenceInterval
+    assertEqualsDouble(lower, 0.4034, 0.0001)
+    assertEqualsDouble(upper, 0.5966, 0.0001)
+
+    // A sample that is the whole population leaves no uncertainty.
+    val whole = ProportionEstimator.estimate(population, predicate, population.size, params)
+    assertEquals(whole.confidenceInterval, (0.5, 0.5))
   }
 
   test("a difference is judged at the critical value of the level asked for") {
     val mode = EvaluationMode.Sampled(SamplingParams.default)
 
     // Pooled share 0.435, standard error 0.0701, z = 0.13 / 0.0701 = 1.85: between 1.645 and 1.960.
-    val half      = ProportionEstimate(100, 50, (0.4, 0.6), mode)
-    val oneThird  = ProportionEstimate(100, 37, (0.27, 0.47), mode)
+    val half      = ProportionEstimator.estimateFromCount(50, 100, 1000, mode)
+    val oneThird  = ProportionEstimator.estimateFromCount(37, 100, 1000, mode)
 
     assert(ProportionEstimator.significantDifference(half, oneThird, 0.10))
     assert(!ProportionEstimator.significantDifference(half, oneThird, 0.05))
@@ -708,11 +781,55 @@ class SamplingSpec extends FunSuite:
     val predicate  = (x: Int) => x <= 250
     val sampleSize = SampleSizeCalculator.calculateSampleSize(population.size, params)
     val sample     = HDRSampler[Int](HDRConfig(seed3 = 123)).sample(population, sampleSize)
-    val estimate   = ProportionEstimator.estimate(sample, predicate, params)
+    val estimate   = ProportionEstimator.estimate(sample, predicate, population.size, params)
 
     assertEquals(estimate.sampleSize, 81)
     assertEquals(estimate.successes, 32)
-    assert(estimate.contains(0.5), "CI should contain true proportion")
+    // The seed fixes the two counts, and the counts fix the estimate.
+    assertEquals(
+      estimate,
+      ProportionEstimator.estimateFromCount(32, 81, population.size, EvaluationMode.Sampled(params)),
+    )
+  }
+
+  test("end-to-end sampling: the interval contains the true share at about its confidence level") {
+    val populationSize = 500
+    val satisfying     = 250
+    val seeds          = 1000
+    val params         = SamplingParams.default
+    val mode           = EvaluationMode.Sampled(params)
+    val population     = (1 to populationSize).toVector
+    val predicate      = (x: Int) => x <= satisfying
+    val trueShare      = satisfying.toDouble / populationSize
+    val n              = SampleSizeCalculator.calculateSampleSize(populationSize, params)
+
+    // The coverage: the probability of each satisfying count, summed over the counts whose interval
+    // contains the true share.
+    val coverage = hypergeometric(populationSize, satisfying, n).zipWithIndex.collect {
+      case (probability, count)
+          if ProportionEstimator.estimateFromCount(count, n, populationSize, mode).contains(trueShare) =>
+        probability
+    }.sum
+    // A count takes whole values, so the coverage steps around 1 − alpha and does not meet it. The
+    // distance allowed is chosen here.
+    val stepAllowance = 0.02
+    assert(
+      math.abs(coverage - (1.0 - params.alpha)) <= stepAllowance,
+      s"coverage $coverage is not within $stepAllowance of ${1.0 - params.alpha}",
+    )
+
+    val covered  = (0 until seeds).count { seed =>
+      val sample = HDRSampler[Int](HDRConfig(entityId = seed.toLong, seed3 = 123)).sample(population, n)
+      ProportionEstimator.estimate(sample, predicate, populationSize, params).contains(trueShare)
+    }
+    val observed = covered.toDouble / seeds
+    // Four standard errors of a rate measured on `seeds` samples. An unbiased sampler falls outside
+    // them with a probability below 0.0001.
+    val tolerance = 4.0 * math.sqrt(coverage * (1.0 - coverage) / seeds)
+    assert(
+      math.abs(observed - coverage) <= tolerance,
+      s"observed rate $observed is not within $tolerance of the coverage $coverage",
+    )
   }
 
 end SamplingSpec

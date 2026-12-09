@@ -124,16 +124,27 @@ version.
   `ProportionEstimator.estimateFromCount` is
   `(successes, sampleSize, populationSize, mode)`. `ProportionEstimate.toString`
   prints the confidence level of its mode, and none for an exact estimate.
-- **`ProportionEstimate` stores no share and no margin.** Its constructor is
-  `(sampleSize, successes, confidenceInterval, mode)`. `proportion` is
+- **`ProportionEstimate` is built only by `ProportionEstimator.estimateFromCount`
+  and `ProportionEstimate.empty`.** Its constructor and `copy` are private to
+  `vql.sampling`. It stores `sampleSize`, `successes`, `populationSize`,
+  `confidenceInterval` and `mode`, and no share and no margin. `proportion` is
   `successes / sampleSize`, and 0 with no elements. `marginOfError` is half the
-  interval's width. An estimate whose interval does not hold its counts' share
-  is refused, so "1 of 10" with the interval `(0.9, 0.9)` throws.
-- **`VagueQueryResult` is built only by `fromEstimate`.** Its constructor is
-  private, and it stores `satisfied`, `quantifier`, `domainSize` and
-  `estimate`. `proportion`, `confidenceInterval`, `sampleSize` and
-  `satisfyingCount` read the estimate and return what they returned. A result
-  can no longer state a verdict or a share its counts contradict.
+  interval's width. The interval is always the one the three counts and the
+  mode give. A sample larger than its population is refused, and so is an
+  exact estimate that leaves elements out.
+- **`ProportionEstimator.estimate` takes the population size**, as
+  `(sample, predicate, populationSize, params)`. Its interval, and the
+  interval of `estimateWithSampling`, `adaptiveEstimate` and `batchEstimate`,
+  is the Wilson interval of a draw without repeats. These four returned the
+  interval of a draw with repeats, which is wider than the margin the sample
+  size was computed for: 25 of 50 out of 100 gave `(0.366, 0.634)` and now
+  gives `(0.403, 0.597)`.
+- **`VagueQueryResult` is built only by `fromEstimate(quantifier, estimate)`.**
+  Its constructor is private, and it stores `satisfied`, `quantifier` and
+  `estimate`. `domainSize` is the estimate's `populationSize`. `proportion`,
+  `confidenceInterval`, `sampleSize` and `satisfyingCount` read the estimate
+  and return what they returned. A result can no longer state a verdict, a
+  share or a range size its estimate contradicts.
 - **`VagueQueryResult.quantifier` is a `Quantifier`**, and
   `VagueQueryResult.fromEstimate` takes one. `summary` prints it in the paper's
   notation, such as `Q[≥]^{7/10}[tol=0.0]`.

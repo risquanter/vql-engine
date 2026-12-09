@@ -1,26 +1,31 @@
 package vql.sampling
 
 /**
- * Result of proportion estimation with confidence interval. The share and the margin are computed
- * from the counts and the interval, so an estimate cannot state a share its counts contradict.
+ * Result of proportion estimation with confidence interval. It is built by
+ * [[ProportionEstimator.estimateFromCount]] or [[ProportionEstimate.empty]], so its interval is
+ * always the one its three counts and its mode give. The share and the margin are computed from
+ * the counts and the interval.
  * {{{
- * ProportionEstimate(10, 1, (0.1, 0.1), EvaluationMode.Exact).proportion  // 0.1
- * ProportionEstimate(10, 1, (0.9, 0.9), EvaluationMode.Exact)             // throws: 0.1 is outside the interval
+ * ProportionEstimator.estimateFromCount(1, 10, 10, EvaluationMode.Exact).proportion  // 0.1
+ * ProportionEstimator.estimateFromCount(1, 10, 5, EvaluationMode.Exact)              // throws: 10 of 5
  * }}}
  *
  * @param sampleSize
  *   Number of samples used (n)
  * @param successes
  *   Number of the samples that satisfied the predicate
+ * @param populationSize
+ *   Number of elements the sample was drawn from (N)
  * @param confidenceInterval
  *   (lower, upper) bounds at the confidence level of `mode`; `(proportion, proportion)` under
  *   `Exact` for a range that holds an element
  * @param mode
  *   Whether every element was evaluated, or a sample and under which settings
  */
-case class ProportionEstimate(
+final case class ProportionEstimate private[sampling] (
   sampleSize: Int,
   successes: Int,
+  populationSize: Int,
   confidenceInterval: (Double, Double),
   mode: EvaluationMode):
   require(sampleSize >= 0, s"Sample size must be non-negative, got $sampleSize")
@@ -29,6 +34,19 @@ case class ProportionEstimate(
     successes >= 0 && successes <= sampleSize,
     s"Successes must be in [0, sampleSize], got $successes (sampleSize=$sampleSize)",
   )
+
+  require(
+    sampleSize <= populationSize,
+    s"Sample size $sampleSize exceeds population size $populationSize",
+  )
+
+  mode match
+    case EvaluationMode.Exact      =>
+      require(
+        sampleSize == populationSize,
+        s"Exact evaluation covers all $populationSize elements, got $sampleSize",
+      )
+    case EvaluationMode.Sampled(_) => ()
 
   require(
     confidenceInterval._1 - ProportionEstimate.IntervalTolerance <= proportion &&
@@ -112,17 +130,21 @@ object ProportionEstimate:
   private[vql] val PercentScale: Double = 100.0
 
   /** The interval that holds every share. */
-  private val WholeInterval: (Double, Double) = (0.0, 1.0)
+  private[sampling] val WholeInterval: (Double, Double) = (0.0, 1.0)
 
   /** The share `successes / sampleSize`, and 0 for no elements. */
   private[sampling] def share(successes: Int, sampleSize: Int): Double =
     if sampleSize == 0 then 0.0 else successes.toDouble / sampleSize.toDouble
 
-  /** The estimate of no elements: the proportion 0 with the whole of [0, 1] as its interval. */
+  /**
+   * The estimate over no elements: every count is 0, the proportion is 0 and the interval is the
+   * whole of [0, 1].
+   */
   def empty(mode: EvaluationMode): ProportionEstimate =
     ProportionEstimate(
       sampleSize = 0,
       successes = 0,
+      populationSize = 0,
       confidenceInterval = WholeInterval,
       mode = mode,
     )
@@ -145,42 +167,26 @@ object ProportionEstimator:
   private val RefinementGrowth: Double = 1.5
 
   /**
-   * Estimate proportion from a sample whose population size is not known.
+   * The estimate of `predicate` on `sample`, drawn without repeats from `populationSize` elements.
    *
    * @param sample
    *   Sampled elements
    * @param predicate
    *   Condition to test
+   * @param populationSize
+   *   Number of elements the sample was drawn from (N)
    * @param params
    *   Sampling parameters
    * @return
-   *   Proportion estimate with confidence interval, recorded as `Sampled(params)`
+   *   [[estimateFromCount]] of the sample's counts, recorded as `Sampled(params)`
    */
   def estimate[A](
     sample: IndexedSeq[A],
     predicate: A => Boolean,
+    populationSize: Int,
     params: SamplingParams,
   ): ProportionEstimate =
-    val sampleSize = sample.size
-
-    if sampleSize == 0 then ProportionEstimate.empty(EvaluationMode.Sampled(params))
-    else
-      val successes = sample.count(predicate)
-      val ci        = SampleSizeCalculator.confidenceInterval(
-        ProportionEstimate.share(successes, sampleSize),
-        sampleSize,
-        params,
-      )
-
-      ProportionEstimate(
-        sampleSize = sampleSize,
-        successes = successes,
-        confidenceInterval = ci,
-        mode = EvaluationMode.Sampled(params),
-      )
-    end if
-
-  end estimate
+    estimateFromCount(sample.count(predicate), sample.size, populationSize, EvaluationMode.Sampled(params))
 
   /**
    * Estimate proportion with automatic sampling.
@@ -219,17 +225,18 @@ object ProportionEstimator:
       val actualSampler = sampler.getOrElse(HDRSampler[A](config))
       val sample        = actualSampler.sample(population, sampleSize)
 
-      estimate(sample, predicate, params)
+      estimate(sample, predicate, population.size, params)
 
   /**
    * The estimate of `successes` among `sampleSize` elements evaluated out of `populationSize`.
    *
-   * No element evaluated gives `ProportionEstimate.empty(mode)` under either mode. Otherwise, under
+   * No element evaluated gives the whole interval `(0, 1)` under either mode. Otherwise, under
    * `Exact` the interval is `(proportion, proportion)` and the margin is 0, and under
    * `Sampled(params)` the interval is the Wilson interval of a sample drawn without repeats,
    * [[SampleSizeCalculator.confidenceInterval]] with the population size.
    *
-   * Requires `sampleSize <= populationSize`, and `sampleSize == populationSize` under `Exact`.
+   * The estimate requires `sampleSize <= populationSize`, and `sampleSize == populationSize` under
+   * `Exact`.
    *
    * @param successes
    *   Number of elements that satisfied the predicate
@@ -246,31 +253,21 @@ object ProportionEstimator:
     populationSize: Int,
     mode: EvaluationMode,
   ): ProportionEstimate =
-    require(
-      sampleSize <= populationSize,
-      s"Sample size $sampleSize exceeds population size $populationSize",
+    val proportion = ProportionEstimate.share(successes, sampleSize)
+    val interval   =
+      if sampleSize == 0 then ProportionEstimate.WholeInterval
+      else
+        mode match
+          case EvaluationMode.Exact           => (proportion, proportion)
+          case EvaluationMode.Sampled(params) =>
+            SampleSizeCalculator.confidenceInterval(proportion, sampleSize, populationSize, params)
+    ProportionEstimate(
+      sampleSize = sampleSize,
+      successes = successes,
+      populationSize = populationSize,
+      confidenceInterval = interval,
+      mode = mode,
     )
-    mode match
-      case EvaluationMode.Exact      =>
-        require(
-          sampleSize == populationSize,
-          s"Exact evaluation covers all $populationSize elements, got $sampleSize",
-        )
-      case EvaluationMode.Sampled(_) => ()
-    if sampleSize == 0 then ProportionEstimate.empty(mode)
-    else
-      val proportion = ProportionEstimate.share(successes, sampleSize)
-      val ci         = mode match
-        case EvaluationMode.Exact           => (proportion, proportion)
-        case EvaluationMode.Sampled(params) =>
-          SampleSizeCalculator.confidenceInterval(proportion, sampleSize, populationSize, params)
-      ProportionEstimate(
-        sampleSize = sampleSize,
-        successes = successes,
-        confidenceInterval = ci,
-        mode = mode,
-      )
-    end if
 
   end estimateFromCount
 
@@ -315,7 +312,7 @@ object ProportionEstimator:
         else
           val nextSize = math.min((sampleSize * RefinementGrowth).toInt, population.size)
           val sample   = sampler.sample(population, nextSize)
-          val nextEst  = ProportionEstimator.estimate(sample, predicate, params)
+          val nextEst  = estimate(sample, predicate, population.size, params)
           refine(nextSize, nextEst, iter + 1)
 
       refine(initialSize, initialEstimate, 0)
@@ -404,7 +401,7 @@ object ProportionEstimator:
       // Evaluate all predicates on same sample
       predicates.map {
         case (name, predicate) =>
-          name -> estimate(sample, predicate, params)
+          name -> estimate(sample, predicate, population.size, params)
       }
 
 end ProportionEstimator
