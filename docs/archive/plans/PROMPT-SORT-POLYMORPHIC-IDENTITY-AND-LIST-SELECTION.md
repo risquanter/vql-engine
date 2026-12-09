@@ -121,7 +121,7 @@ The task has three phases:
 - **Evaluation is pure and synchronous; domains are pre-materialized.** The checker folds each
   quantifier variable over a realized `Set[Value]`; a term evaluates to a `Value(sort, raw)` the
   dispatcher recovers. Nothing on the path is effectful (the separate
-  `docs/PROMPT-EFFECTFUL-EVALUATION-DISPATCH.md` studies effectful dispatch — keep the questions
+  `docs/archive/plans/PROMPT-EFFECTFUL-EVALUATION-DISPATCH.md` studies effectful dispatch — keep the questions
   distinct).
 
 - **Cross-compilation.** The engine is `crossProject(JVMPlatform, JSPlatform)`; anything added to the
@@ -354,5 +354,5 @@ side — say so plainly rather than forcing an engine change.
 - `docs/` — all ADRs, `Architecture.md`, `WORKING-INSTRUCTIONS.md`, `TECHNICAL-DEBT.md`, `TODOS.md`.
 - `docs/PROMPT-SET-VALUED-ARGUMENT-TERM.md` — the linked set/list-valued argument question; assess
   unification with this prompt.
-- `docs/PROMPT-EFFECTFUL-EVALUATION-DISPATCH.md` — the separate, distinct effectful-dispatch question.
+- `docs/archive/plans/PROMPT-EFFECTFUL-EVALUATION-DISPATCH.md` — the separate, distinct effectful-dispatch question.
 - `build.sbt` — cross-project setup (JVM + JS).

@@ -99,7 +99,7 @@ The task has three phases:
 - **Domains are pre-materialized and evaluation is pure/synchronous.** The checker folds each
   quantifier variable over a realized `Set[Value]`; a term evaluates to a `Value` whose `raw` payload
   the dispatcher recovers. Nothing on the path is effectful (a separate prompt,
-  `docs/PROMPT-EFFECTFUL-EVALUATION-DISPATCH.md`, studies effectful dispatch; keep the two questions
+  `docs/archive/plans/PROMPT-EFFECTFUL-EVALUATION-DISPATCH.md`, studies effectful dispatch; keep the two questions
   distinct).
 
 - **Cross-compilation.** The engine is `crossProject(JVMPlatform, JSPlatform)`; anything added to the
@@ -288,5 +288,5 @@ rather than forcing an engine change.
 - `core/src/main/scala/vql/typed/RuntimeModel.scala`, `MapDispatcher.scala` — dispatcher contract and
   the map-backed dispatcher consumers build.
 - `docs/` — all ADRs, `Architecture.md`, `WORKING-INSTRUCTIONS.md`, `TECHNICAL-DEBT.md`, `TODOS.md`.
-- `docs/PROMPT-EFFECTFUL-EVALUATION-DISPATCH.md` — the separate, distinct effectful-dispatch question.
+- `docs/archive/plans/PROMPT-EFFECTFUL-EVALUATION-DISPATCH.md` — the separate, distinct effectful-dispatch question.
 - `build.sbt` — cross-project setup (JVM + JS).
