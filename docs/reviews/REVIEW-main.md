@@ -1808,3 +1808,81 @@ discharged:
 escalated:
   none
 ```
+
+```
+COVERAGE  tier=routine  scope=File scope source 2, the open changes: the four
+          commits on main that origin/main lacks (069664e, f3417d6, f336681,
+          1e137e4; `git diff origin/main...HEAD --name-status`) and the two
+          staged renames that close PLAN-no-default-parameters
+read-in-full:
+  docs/archive/plans/DONE_PLAN-no-default-parameters.md
+  docs/archive/plans/DONE_PLAN-no-default-parameters-INVENTORY.md
+  docs/PLAN-set-valued-argument-term.md
+  docs/PLAN-open-review-items.md
+  core/src/main/scala/vql/sampling/SamplingParams.scala
+  every hunk of the 20 main and build files and 18 spec files of the diff,
+    with the enclosing function; the docs hunks of CHANGELOG.md, README.md,
+    CLAUDE.md, ADR-003, ADR-004, ADR-012, ADR-017, Architecture.md,
+    TODOS.md, the four plans' sync sections, the two edited PROMPT files and
+    vql-code-quality-review/SKILL.md
+discharged:
+  1 plan conformance — 1 finding reported (the plan close left five documents
+    naming docs/PLAN-no-default-parameters.md). Every signature of plan §3.1
+    to §3.11 matches the code verbatim (FOLPrinter.scala:77, 222;
+    PrinterUtil.scala:73-80; FOLSemantics.scala:323; SamplingParams.scala:20,
+    121-134; HDRSampler.scala:99, 103-109; Sampler.scala:68-72;
+    ProportionEstimator.scala:203-209, 285-291, 329-333, 372-377;
+    Quantifier.scala:64, 70, 76; BoundQuery.scala:65-70;
+    ParsedQuery.scala:40-45, 163-170; MapDispatcher.scala:59-61;
+    TypeCatalog.scala:67-73, 86-92). The plan's search (§7.2) prints nothing.
+    build.sbt is outside the inventory; its one line is the version bump
+    CLAUDE.md "Versioning and release" gives the user. Architecture.md and the
+    two test changes carry rulings; the plan's §0, §7.1, §8 and §9 were swept
+    to them
+  2 family search — PASS. Added: SatisfyingSetSpec `private val x:
+    VariableText` (No action, keep: names the literal the seven calls repeat;
+    no member of the spec held it). Removed, as plan §3.13 states:
+    HDRConfig.forTesting, Sampler.apply, ProportionEstimator.Alpha95 and
+    DefaultMaxIterations; `grep -rn "forTesting\|Sampler\.apply\|Alpha95\|
+    DefaultMaxIterations" core` finds none in code
+  3 mechanical bug scan — PASS. Each written argument equals the removed
+    default: printTerm(_, 0) at FOLPrinter.scala:176, 178; mkAtLeast/mkAbout
+    with DefaultTolerance (ParsedQuery.scala:183, 209); SamplingParams.default
+    for SamplingParams() (HDRSamplerSpec); HDRConfig.default.copy(f = v) for
+    HDRConfig(f = v) in every spec; epsilon = 0.1 beside each alpha-only
+    SamplingParams; seed4 = 0L in HDRSamplerSpec's forEntityVar; both
+    printBinaryInfix callers already passed rightAssoc (FOLPrinter.scala:154,
+    298)
+  4 convention conformance — 1 finding reported (whitespace after `=` on 14
+    spec lines); the if/else sites of the changed non-ported files
+    (HDRSampler.scala:65-67, ProportionEstimator.scala:137, 211, 252, 293, 302,
+    342, 350, 379, TypeCatalog.scala:113-143, ParsedQuery.scala:112-143,
+    PrinterUtil.scala:36) are comparisons or predicates; comments in the
+    changed files state current behaviour (MapDispatcher.scala:57 "(planned)"
+    removed, FolModel exists)
+  5 test presence — PASS. `sbt -batch test`: pass, JVM and Node. One test
+    removed (HDRSamplerSpec, ruled); one retitled, assertion unchanged
+    (MapDispatcherSpec.scala:59-61), which the same ruling's reason covers
+  6 drive-by changes — 1 finding reported: commit f336681 holds
+    PLAN-open-review-items.md (new) and six corrections to CHANGELOG.md's
+    0.24.0 section, beside T-021
+  7 boyscout pass — 2 findings reported: outstanding plans that NDP's landing
+    made stale (PLAN-predicate-satisfying-set.md:400-406,
+    PLAN-default-tolerance.md:39-45, PLAN-open-review-items.md:7-11, 100,
+    253-257, 277-280, 289-290, 369). Previously accepted:
+    ProportionEstimator.scala:270-272 scaladoc of adaptiveEstimate (T-019,
+    superseded by PLAN-open-review-items.md §3)
+  8 terminology freshness (name level) — discharged: no glossary
+  9 structure check — PASS on the code; plan §3.14's lines match for the
+    printer (round trip FOLPrinterSpec, pass), significantDifference,
+    integerModel, the smart constructors, the factories and the case classes
+    (none). adaptiveEstimate escalated: plan §3.14 says holds, aggregation;
+    PLAN-open-review-items.md §7 says sequencing
+  rule consistency — 1 finding reported: the ruling that register gets no
+    task-list item against CLAUDE.md "What this is",
+    vql-adr-constraints Layer 4 and vql-code-quality-review §4
+escalated:
+  core/src/main/scala/vql/sampling/ProportionEstimator.scala:285-311 — which
+    structure adaptiveEstimate's job needs; two plans state two (design
+    judgment) → complex
+```

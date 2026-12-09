@@ -153,7 +153,7 @@ A single comparison, range check or predicate stays an `if`.
   active ADR").
 - Check every Layer 3 row that names a record the change touches.
 - A Layer 4 row that applies names the register record that becomes wrong,
-  and that record is written into register's task list once.
+  and `CHANGELOG.md` names that record.
 - A deviation that no ruling authorized is a decision for the user. **MUST-FIX**
   until ruled.
 
@@ -212,9 +212,12 @@ version. Every public change is a change to a consumer's dependency.
   `java.nio`, reflection, or a JDK method Scala.js does not implement, breaks
   the Scala.js artifact register parses with. A JVM-only test belongs in
   `core/.jvm/src/test`. **MUST-FIX.**
-- **What register must do is named once**, in the plan and in register's task
-  list, never as a design constraint on this repository. **SHOULD-FIX** if it is
-  missing.
+- **What register must do is named once**, in the plan and in `CHANGELOG.md`,
+  never as a design constraint on this repository. Nothing is written into
+  register's task list. **SHOULD-FIX** if it is missing.
+- **`CHANGELOG.md` describes the release the change belongs to**, from the
+  version before it to this one, and is current with the change. **SHOULD-FIX**
+  if it is not.
 
 ---
 

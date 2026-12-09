@@ -171,7 +171,7 @@ A change that spans two Layer 1 activities is where a new collision is likely. W
 
 ## Layer 4 — Where a record meets the consumer's
 
-register (sibling checkout `/home/danago/projects/register/`, records in `docs/dev/decision-records/`) consumes vql-engine as a published binary. Each row names a register record whose content depends on a vql-engine decision. A vql-engine change that alters that decision makes the register record wrong, and that is register's to amend. The row is written into register's task list once, per the global sibling-repository rule, and the change here goes ahead on its own merits.
+register (sibling checkout `/home/danago/projects/register/`, records in `docs/dev/decision-records/`) consumes vql-engine as a published binary. Each row names a register record whose content depends on a vql-engine decision. A vql-engine change that alters that decision makes the register record wrong, and that is register's to amend. The plan names that register record in the release's section of `CHANGELOG.md`, nothing is written into register's task list, and the change here goes ahead on its own merits.
 
 | vql-engine | register | The dependency |
 |---|---|---|

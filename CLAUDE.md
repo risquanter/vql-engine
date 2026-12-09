@@ -264,7 +264,13 @@ Hofer and Ortiz (2016) through a many-sorted typed pipeline (ADR-001).
 Its consumer is register, a sibling checkout at `/home/danago/projects/register/`,
 which pins a published version. A change to the public surface is a change to
 register's dependency, so the plan names what register must do, and that is written
-into register's task list once.
+into `CHANGELOG.md`. Nothing is written into register's task list.
+
+`CHANGELOG.md` describes one release. Its title names the version it upgrades from
+and the version it upgrades to, and each release replaces its content. It is kept
+current with every change that lands for the release. A consumer upgrading across
+several releases reads the earlier versions of the file from git, and the file says
+so.
 
 First-party dependency: `hdr-rng`, read from `/home/danago/projects/hdr-rng/core/`,
 never from a jar.

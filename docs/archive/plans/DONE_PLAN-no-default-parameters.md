@@ -35,7 +35,8 @@ default is a review finding.
 compiling, and the compiler names each one. No result changes.
 `CHANGELOG.md` states what to pass (§8).
 
-**What the plan does not do.** It changes no behaviour and no assertion. It
+**What the plan does not do.** It changes no behaviour. It removes one test,
+whose subject was a removed default, and changes no other assertion (§7.1). It
 adds no type and no member.
 
 ---
@@ -458,8 +459,12 @@ field has a default value. A caller writes every argument."
 
 ### 7.1 Tests
 
-No test is added and no assertion changes. The change is to signatures, and
-the compiler checks every call. Each spec that calls a member of §3 passes the
+No test is added. The change is to signatures, and the compiler checks every
+call. One test goes: `HDRSamplerSpec`'s "forEntityVar defaults seed3/seed4 to
+0" pinned a default this plan removes. `MapDispatcherSpec`'s "functionSymbols
+is empty when functions map omitted (default)" passes `functions = Map.empty`
+and is titled "functionSymbols is empty for an empty functions map". Its
+assertion is unchanged. No other assertion changes. Each spec that calls a member of §3 passes the
 arguments it left out. The specs are `FOLPrinterSpec`, `FOLSemanticsSpec`,
 `ParsedQuerySpec`, `QuantifierSpec`, `FisherYatesHDRSpec`, `HDRSamplerSpec`,
 `SamplingSpec`, `VagueQueryResultSpec`, `VagueQueryParserSpec`,
@@ -496,7 +501,9 @@ does not exist, so the command does not name it.
   every argument.
 - `docs/VagueQuantifiers.md`: none. It builds no catalog, no quantifier and no
   sampling settings, and it names `SamplingParams.default`, which stays.
-- `docs/Architecture.md`: none. It states no signature with a default.
+- `docs/Architecture.md`: the foundation box of its pipeline diagram writes
+  `FOLPrinter.printFormula(formula)`, which no longer compiles without a
+  precedence. It becomes `FOLPrinter.print(formula)`.
 - Scaladoc that states a default, rewritten in the same pass: the
   `@param epsilon` and `@param alpha` of `SamplingParams` ("Default: 0.1",
   "Default: 0.05"), the scaladoc of `HDRConfig.default` ("Default: all
@@ -548,7 +555,7 @@ signature follows §2's rule.
 
 ## 9. File inventory
 
-The gated files are listed in `docs/PLAN-no-default-parameters-INVENTORY.md`,
+The gated files are listed in `docs/archive/plans/DONE_PLAN-no-default-parameters-INVENTORY.md`,
 which the user approved on 2026-12-09.
 
 The specs of §7.1 are under `core/src/test/`, which the gate admits because

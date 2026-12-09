@@ -103,7 +103,7 @@ sbt +test    # full suite, JVM + Scala.js
 - [docs/VagueQuantifiers.md](docs/VagueQuantifiers.md) — theory, semantics, API reference
 - [docs/](docs/) — ADRs recording design decisions
 - [docs/RELEASE.md](docs/RELEASE.md) — CI, signing, and release procedure
-- [CHANGELOG.md](CHANGELOG.md) — released versions and breaking changes
+- [CHANGELOG.md](CHANGELOG.md) — what the current release changed from the one before it, and how to upgrade; earlier releases are in its git history
 
 ## Release verification
 
