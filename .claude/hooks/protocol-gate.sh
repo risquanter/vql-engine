@@ -265,12 +265,42 @@ Do not retry, do not reshape the command, and do not look for another route to t
 
   # The one-shot Bash-write exemption covers the gated region only. A file
   # inventory decides what the agent may write, so no exemption reaches one.
+  # It lifts the tool restriction and never the plan: every gated path the
+  # command names must be a bullet in an approved plan's inventory. A path that
+  # is not a whole listed file, such as a glob, is not listed.
   if ! grep -qE "docs/(archive/plans/)?[^[:space:]]*-INVENTORY\.md" <<<"$REL_CMD"; then
     if [ -f "$BASH_OVERRIDE" ]; then
-      consume "$BASH_OVERRIDE" "Bash write" "$WRITE" "$CMD"
-      exit 0
+      UNLISTED=""
+      CHECKED=0
+      while IFS= read -r P; do
+        [ -n "$P" ] || continue
+        CHECKED=$((CHECKED + 1))
+        GRANTED=0
+        if [ -f "$TOKEN" ]; then
+          while IFS= read -r LINE || [ -n "$LINE" ]; do
+            LINE="${LINE%%#*}"
+            LINE="$(echo "$LINE" | xargs 2>/dev/null || true)"
+            [ -n "$LINE" ] || continue
+            case "$LINE" in /*) PLAN="$LINE" ;; *) PLAN="$ROOT/$LINE" ;; esac
+            SIDECAR="${PLAN%.md}-INVENTORY.md"
+            [ -f "$SIDECAR" ] || continue
+            if bullet_grants "$SIDECAR" "$P"; then GRANTED=1; break; fi
+          done < "$TOKEN"
+        fi
+        [ "$GRANTED" -eq 1 ] || UNLISTED="$UNLISTED $P"
+      done <<<"$(grep -oE "${B}((core/|project/|\.github/)[^[:space:];|&<>()'\"]+|build\.sbt)" <<<"$REL_CMD" \
+                 | sed -E 's/^[^A-Za-z0-9_.]//' | sort -u || true)"
+      [ "$CHECKED" -gt 0 ] || UNLISTED=" (none: the command names no gated file by its full repo-relative path)"
+      if [ -z "$UNLISTED" ]; then
+        consume "$BASH_OVERRIDE" "Bash write" "$WRITE" "$CMD"
+        exit 0
+      fi
+      deny "Blocked: the one-shot Bash exemption lifts the tool restriction only, never the plan. These gated paths are not bullets in an approved plan's file inventory:$UNLISTED
+
+The exemption file is left in place. To have the paths added: $PENDING_HOWTO"
     fi
   fi
+
 
   deny "Blocked: this Bash command would write into the gated region (core/, project/, build.sbt, .github/) or into a file inventory (docs/PLAN-*-INVENTORY.md). Detected $WRITE.
 
