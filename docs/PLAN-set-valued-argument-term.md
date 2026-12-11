@@ -37,7 +37,7 @@ If the engine changes, the remaining decisions fix how the set is written, how
 its sort is declared, what may stand inside it, and what the dispatcher
 receives.
 
-**What this plan must stay in step with.** Six open plans touch the parser,
+**What this plan must stay in step with.** Five open plans touch the parser,
 the catalog, the dispatcher or the refusals this plan would change. §2.5 names
 the point of contact with each, and each of those plans names this one.
 
@@ -149,10 +149,14 @@ Each of these plans carries a section naming this plan. The point of contact:
 |---|---|
 | `docs/PLAN-answer-set-enumeration.md` | It returns a set of values out of a query. This plan puts a set into a query. Both need one rule for the order of several values (ADR-025), and a set sort must be refused as an answer variable's sort as a value type is (`SVAT-D-7`) |
 | `docs/PLAN-default-tolerance.md` | It may change the quantifier header `^{k/n}[ε]`, which holds the only braces the parser reads today. `SVAT-D-2` options A and B add braces in a term |
-| `docs/PLAN-no-default-parameters.md` | It removes the defaults of `TypeCatalog.apply` and `MapDispatcher`. `SVAT-D-3` option C changes the parameter type of `FunctionSig` and `PredicateSig`. Whichever lands second quotes the other's signatures, and this plan writes no default |
 | `docs/PLAN-open-review-items.md` | Its T-020 gives one function for writing a `Double` in a text. A set argument printed back to text writes each element, and a decimal element goes through that function |
 | `docs/PLAN-predicate-satisfying-set.md` | Its `satisfyingCarriers(name, before, after)` hands a consumer the other arguments as `List[Value]`. A set argument arrives there as one `Value` holding several elements (`SVAT-D-6`). Its private `ElementSet.Listed` holds a subset of a domain, and a family search for this plan's value starts there |
 | `docs/PLAN-refusal-positions.md` | A set argument adds refusals: an unclosed brace, and under `SVAT-D-5` an empty or repeated element. Each refusal raised at a token reports that token's offset, under that plan's rule |
+
+Since 0.25.0, `TypeCatalog.apply` and `MapDispatcher` have no default
+parameters (`docs/archive/plans/DONE_PLAN-no-default-parameters.md`). `SVAT-D-3`
+option C changes the parameter type of `FunctionSig` and `PredicateSig`, quotes
+those signatures as they now are, and writes no default.
 
 ## 3. What would have to be built
 
@@ -283,8 +287,8 @@ An element written twice, as in `{a, a}`:
 
 Nothing until `SVAT-D-1` is ruled. If it is ruled A, register keeps its
 `MitigationSelectionScan` and may declare a function per set size. If B or C,
-register's task list gains the pin bump and the selection form, written there
-once when this plan is approved.
+the release's `CHANGELOG.md` states the pin bump and the selection form.
+Nothing is written into register's task list.
 
 ## 6. ADR alignment, file inventory, verification plan, consumer-document impact
 

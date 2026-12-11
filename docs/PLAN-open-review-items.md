@@ -4,11 +4,11 @@
 code is authorized until the user rules them and approves this document.
 **Plan code:** `ORI`, the initials of the filename slug `open-review-items`.
 Decisions are `ORI-D-<n>`.
-**Version this was read at:** 0.24.0, which is not released.
+**Version this was read at:** 0.25.0, which is not released.
 **Target version:** the next minor version after the last released one.
 §3 removes or changes a public method, and §4 changes text a consumer reads,
-so the minor version bumps under early-semver. If 0.24.0 is still unreleased
-when this plan lands, it ships in 0.24.0. Otherwise it ships as 0.25.0. §2
+so the minor version bumps under early-semver. If 0.25.0 is still unreleased
+when this plan lands, it ships in 0.25.0. Otherwise it ships as 0.26.0. §2
 touches workflows only and needs no version change of its own.
 **Origin:** `docs/TODOS.md` T-018, T-019 and T-020. The reviews of 0.24.0
 recorded all three.
@@ -98,7 +98,7 @@ written into each repository's task list once.
 ### 3.1 The refinement loop never runs
 
 `ProportionEstimator.adaptiveEstimate` (`vql/sampling/ProportionEstimator.scala`,
-line 291) draws a first sample with `estimateWithSampling`. It then grows the
+line 285) draws a first sample with `estimateWithSampling`. It then grows the
 sample by half while the interval's half-width is above ε:
 
 ```scala
@@ -250,11 +250,12 @@ weekly under both options.
 **Goal.** §3.1 shows that the function returns `estimateWithSampling`'s result
 and never refines. It is public, and nothing calls it.
 
-**Option A — remove it.** `adaptiveEstimate`, its two constants
-`DefaultMaxIterations` and `RefinementGrowth`, and its test go.
-- Example: a consumer calling `adaptiveEstimate(population, p, params)` gets a
-  compile error and calls `estimateWithSampling(population, p, params, config,
-  None)`, which returns the same estimate.
+**Option A — remove it.** `adaptiveEstimate`, its private constant
+`RefinementGrowth`, and its test go.
+- Example: a consumer calling `adaptiveEstimate(population, p, params, config,
+  maxIterations)` gets a compile error and calls
+  `estimateWithSampling(population, p, params, config, None)`, which returns
+  the same estimate.
 - Cost: a public method is removed, so a consumer that calls it must change.
   None is known.
 
@@ -273,11 +274,10 @@ at a level that leaves room for the pilot.
 
 **My recommendation: A.** No caller exists in the engine or in register. The
 typed pipeline computes one sample size before it reads an element, and B's
-saving would reach a consumer only through a new entry. Under A, two passages
-in plans that are not implemented describe `adaptiveEstimate`: the defaults of
-`docs/PLAN-no-default-parameters.md` and the population type of
-`docs/PLAN-order-independent-evaluation.md`. Whether to overwrite them is
-raised with the ruling.
+saving would reach a consumer only through a new entry. Under A, one passage
+in another plan describes `adaptiveEstimate`: the population type of
+`docs/PLAN-order-independent-evaluation.md`. Whether to overwrite it is raised
+with the ruling.
 
 ## 6. Family search
 
@@ -286,8 +286,8 @@ raised with the ruling.
   it in place of writing the rule out.
 - **No action (keep):** the `Check runner tools` step. No step in either
   workflow checks for a tool.
-- **No action, members removed under `ORI-D-2` A:** `adaptiveEstimate`,
-  `DefaultMaxIterations` and `RefinementGrowth`. Their job is
+- **No action, members removed under `ORI-D-2` A:** `adaptiveEstimate` and
+  `RefinementGrowth`. Their job is
   `estimateWithSampling`'s, as §3.1 shows.
 
 ## 7. Algebraic structure
@@ -362,12 +362,11 @@ sbt test    # both platforms, the whole suite: every test passes
 
 ## 10. Consumer-document impact
 
-- `CHANGELOG.md` gains the release's entry. Its earlier entries name
-  `adaptiveEstimate` as history and stay.
+- `CHANGELOG.md` describes the release this plan lands in, and states what a
+  consumer calls in place of `adaptiveEstimate` under `ORI-D-2` A.
 - `README.md`, `docs/Architecture.md` and `docs/VagueQuantifiers.md` name
   neither `adaptiveEstimate`, `prettyPrint` nor the workflows' tools.
-- Scaladoc: the comments on `DefaultMaxIterations` and `RefinementGrowth` go
-  with them under `ORI-D-2` A. The scaladoc of `ProportionEstimator` names no
+- Scaladoc: the comment on `RefinementGrowth` goes with it under `ORI-D-2` A. The scaladoc of `ProportionEstimator` names no
   estimator and stays. The example in `VagueQueryResult.summary`'s scaladoc
   stays true.
 - `docs/RELEASE.md` names no installed package.

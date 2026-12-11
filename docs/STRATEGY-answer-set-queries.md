@@ -392,7 +392,7 @@ and no translation of the formula back into a sentence could be correct.
 | Plan | State | What it adds here |
 |---|---|---|
 | `docs/archive/plans/DONE_PLAN-printer-round-trip.md` | done | The limit of four answer variables, and `evaluateTyped` without defaults |
-| `docs/PLAN-no-default-parameters.md` | proposed | Removes the `Nil` default of `answerVars`, so a query always states its answer variables |
+| `docs/archive/plans/DONE_PLAN-no-default-parameters.md` | done, 0.25.0 | Removed the `Nil` default of `answerVars`, so a query always states its answer variables |
 | `docs/PLAN-predicate-satisfying-set.md` | proposed | The listing call of 4.2 |
 | `docs/PLAN-answer-set-enumeration.md` | stub | The entry point that returns an answer set, and the rule of 4.1 |
 | register, `docs/dev/plans/PLAN-QAV-QUERY-ANSWER-VARIABLES.md` | open decisions | Register stops refusing a query with answer variables and calls the new entry point |

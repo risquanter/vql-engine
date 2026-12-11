@@ -251,9 +251,9 @@ sections and into Layer 3:
 **Layer 4.** No register record becomes wrong.
 - The row "ADR-001, ADR-015 | ADR-028 §1–§2, §4" describes register's
   integration through `MapDispatcher` and `evaluateTyped`. Both keep their
-  meaning, and `MapDispatcher` gains an optional field.
+  meaning, and `MapDispatcher` gains a field.
 - Register's override of the new method is register's work, in its own plan.
-  §10 writes it into register's task list once.
+  §10 states it in the release's `CHANGELOG.md`.
 
 ---
 
@@ -397,13 +397,14 @@ trait RuntimeDispatcher:
 
 `MapDispatcher` gains a field after `functions`. The family is `MapDispatcher`'s
 own maps, of which `functions: Map[SymbolName, List[Value] => Either[String,
-Any]] = Map.empty` is one.
+Any]]` is one. No field has a default, so every caller passes the map, and
+`Map.empty` where it has no satisfying set to give.
 
 ```scala
 case class MapDispatcher(
   predicates: Map[SymbolName, List[Value] => Either[String, Boolean]],
-  functions: Map[SymbolName, List[Value] => Either[String, Any]] = Map.empty,
-  satisfyingSets: Map[SymbolName, (List[Value], List[Value]) => Option[Set[Any]]] = Map.empty)
+  functions: Map[SymbolName, List[Value] => Either[String, Any]],
+  satisfyingSets: Map[SymbolName, (List[Value], List[Value]) => Option[Set[Any]]])
   extends RuntimeDispatcher:
   require(
     satisfyingSets.keySet.subsetOf(predicates.keySet),
@@ -940,7 +941,7 @@ starts. The plan ships whole, as one release.
       `SatisfyingCarriersCheck` and `SatisfyingCarriersViolation`.
 11. `docs/TODOS.md`: T-016's status becomes "RESOLVED by
     `PLAN-predicate-satisfying-set` (ADR-027)".
-12. The register task-list entry of §10, in the repository `register`.
+12. §10's register part, written into `CHANGELOG.md` with item 10.
 13. `build.sbt`: the user runs
     `sed -i 's/^ThisBuild \/ version      := .*/ThisBuild \/ version      := "0.22.0"/' build.sbt`.
     The user runs the release per `docs/RELEASE.md`.
@@ -1014,8 +1015,7 @@ a sort. Two points of this plan meet it.
 - `docs/TODOS.md`
 - `build.sbt` (the version line, run by the user)
 
-Outside this repository, one file in `register`, written once in Phase 3:
-`docs/dev/TODO.md`.
+Nothing outside this repository is written.
 
 ---
 
@@ -1035,7 +1035,7 @@ Outside this repository, one file in `register`, written once in Phase 3:
 
 ## 10. What register must do, named once
 
-This is written into `register/docs/dev/TODO.md` as one item in Phase 3.
+This is written into `CHANGELOG.md` in Phase 3.
 
 - `build.sbt` line 40: `vqlEngineVersion` to `0.22.0`.
 - `RiskTreeKnowledgeBase`'s `MapDispatcher` passes `satisfyingSets` for the

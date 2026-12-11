@@ -431,8 +431,8 @@ No record is added, so Layers 1, 2 and 4 are unchanged.
 **Layer 4.** No row names `SourcePosition`. Register's `QueryPosition` states
 that "This service computes no position itself", which stays true. A register
 test that asserts `Unknown` for a parse refusal, or the text
-`Parse error: …`, changes when register adopts the release. That is written into
-register's task list once, when the plan is approved.
+`Parse error: …`, changes when register adopts the release. The release's
+`CHANGELOG.md` states it. Nothing is written into register's task list.
 
 ## 8. Verification
 

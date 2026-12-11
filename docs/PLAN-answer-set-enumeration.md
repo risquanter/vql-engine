@@ -128,9 +128,9 @@ name only.
   one answer variable evaluates with
   `answerTuple = Map(VariableText.of("y") -> value)`, and "The same query with
   an empty tuple returns `MissingAnswerValue(VariableText.of("y"))`."
-- `docs/PLAN-no-default-parameters.md`, which is proposed and not approved,
-  removes the `Nil` default of `answerVars` in `ParsedQuery` and `BoundQuery`.
-  It adds no evaluation.
+- `docs/archive/plans/DONE_PLAN-no-default-parameters.md`, implemented in
+  0.25.0, removed the `Nil` default of `answerVars` in `ParsedQuery` and
+  `BoundQuery`. It added no evaluation.
 - `docs/PLAN-predicate-satisfying-set.md` evaluates a formula over a set of
   candidates of the quantified variable. It names no answer variable. It is
   not implemented: `core/src/main/scala` holds no `satisfyingCarriers`.

@@ -39,10 +39,13 @@ and the default, which `docs/VagueQuantifiers.md` states as "default 0.1 = 10%":
 ```scala
 /** The tolerance `ε` a quantifier carries when its text states none. */
 val DefaultTolerance: Double = 0.1
-def mkAbout(k: Int, n: Int, tol: Double = DefaultTolerance): Quantifier
-def mkAtLeast(k: Int, n: Int, tol: Double = DefaultTolerance): Quantifier
-def mkAtMost(k: Int, n: Int, tol: Double = DefaultTolerance): Quantifier
+def mkAbout(k: Int, n: Int, tol: Double): Quantifier
+def mkAtLeast(k: Int, n: Int, tol: Double): Quantifier
+def mkAtMost(k: Int, n: Int, tol: Double): Quantifier
 ```
+
+The three smart constructors take the tolerance with no default. A caller whose
+quantifier states no tolerance passes `Quantifier.DefaultTolerance`.
 
 The constant was named by `docs/archive/plans/DONE_PLAN-printer-round-trip.md` §4.17, approved
 on 2026-11-26, which says: "Its value is the default `docs/VagueQuantifiers.md`
