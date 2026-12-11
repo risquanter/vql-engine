@@ -70,19 +70,19 @@ class SamplingSpec extends FunSuite:
   }
 
   test("z-score for common confidence levels") {
-    val params95 = SamplingParams(epsilon = 0.1, alpha =0.05)
+    val params95 = SamplingParams(epsilon = 0.1, alpha = 0.05)
     assert(
       math.abs(params95.zScore - 1.96) < 0.001,
       s"95% z-score ${params95.zScore} should be close to 1.96",
     )
 
-    val params99 = SamplingParams(epsilon = 0.1, alpha =0.01)
+    val params99 = SamplingParams(epsilon = 0.1, alpha = 0.01)
     assert(
       math.abs(params99.zScore - 2.576) < 0.001,
       s"99% z-score ${params99.zScore} should be close to 2.576",
     )
 
-    val params90 = SamplingParams(epsilon = 0.1, alpha =0.10)
+    val params90 = SamplingParams(epsilon = 0.1, alpha = 0.10)
     assert(
       math.abs(params90.zScore - 1.645) < 0.001,
       s"90% z-score ${params90.zScore} should be close to 1.645",
@@ -287,7 +287,7 @@ class SamplingSpec extends FunSuite:
   }
 
   test("confidence interval for proportion") {
-    val params         = SamplingParams(epsilon = 0.1, alpha =0.05)
+    val params         = SamplingParams(epsilon = 0.1, alpha = 0.05)
     val (lower, upper) = SampleSizeCalculator.confidenceInterval(
       proportion = 0.5,
       sampleSize = 100,
@@ -327,7 +327,7 @@ class SamplingSpec extends FunSuite:
   // ==================== Sampler Tests ====================
 
   test("HDR sampler with reproducible seed") {
-    val config  = HDRConfig.default.copy(seed3 =42)
+    val config  = HDRConfig.default.copy(seed3 = 42)
     val sampler = HDRSampler[Int](config)
 
     val population = (1 to 100).toVector
@@ -341,7 +341,7 @@ class SamplingSpec extends FunSuite:
   }
 
   test("sampling without replacement") {
-    val config  = HDRConfig.default.copy(seed3 =42)
+    val config  = HDRConfig.default.copy(seed3 = 42)
     val sampler = HDRSampler[Int](config)
 
     val population = (1 to 100).toVector
@@ -352,7 +352,7 @@ class SamplingSpec extends FunSuite:
   }
 
   test("sampling more than population returns entire population") {
-    val config  = HDRConfig.default.copy(seed3 =42)
+    val config  = HDRConfig.default.copy(seed3 = 42)
     val sampler = HDRSampler[Int](config)
 
     val population = (1 to 10).toVector
@@ -362,7 +362,7 @@ class SamplingSpec extends FunSuite:
   }
 
   test("sampling empty population") {
-    val config  = HDRConfig.default.copy(seed3 =42)
+    val config  = HDRConfig.default.copy(seed3 = 42)
     val sampler = HDRSampler[String](config)
 
     val sample = sampler.sample(Vector.empty, 10)
@@ -370,7 +370,7 @@ class SamplingSpec extends FunSuite:
   }
 
   test("sampling zero elements") {
-    val config  = HDRConfig.default.copy(seed3 =42)
+    val config  = HDRConfig.default.copy(seed3 = 42)
     val sampler = HDRSampler[Int](config)
 
     val population = (1 to 100).toVector
@@ -381,7 +381,7 @@ class SamplingSpec extends FunSuite:
 
   test("a sample is in the population's order") {
     val population = (1 to 100).toVector.reverse
-    val sample     = HDRSampler[Int](HDRConfig.default.copy(seed3 =42)).sample(population, 30)
+    val sample     = HDRSampler[Int](HDRConfig.default.copy(seed3 = 42)).sample(population, 30)
 
     assertEquals(sample, population.filter(sample.toSet))
   }
@@ -402,7 +402,7 @@ class SamplingSpec extends FunSuite:
   }
 
   test("sample with predicate") {
-    val config  = HDRConfig.default.copy(seed3 =42)
+    val config  = HDRConfig.default.copy(seed3 = 42)
     val sampler = HDRSampler[Int](config)
 
     val population          = (1 to 100).toVector
@@ -785,7 +785,7 @@ class SamplingSpec extends FunSuite:
     val population = (1 to 500).toVector
     val predicate  = (x: Int) => x <= 250
     val sampleSize = SampleSizeCalculator.calculateSampleSize(population.size, params)
-    val sample     = HDRSampler[Int](HDRConfig.default.copy(seed3 =123)).sample(population, sampleSize)
+    val sample     = HDRSampler[Int](HDRConfig.default.copy(seed3 = 123)).sample(population, sampleSize)
     val estimate   = ProportionEstimator.estimate(sample, predicate, population.size, params)
 
     assertEquals(estimate.sampleSize, 81)
