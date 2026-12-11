@@ -1,6 +1,7 @@
 # Implementation Plan: Open Review Items
 
-**Status:** DRAFT, design level, 2026-12-09. Two decisions are open (§5). No
+**Status:** DRAFT, design level, 2026-12-09. `ORI-D-2` is ruled A
+(2026-12-11). `ORI-D-1` is open (§5). No
 code is authorized until the user rules them and approves this document.
 **Plan code:** `ORI`, the initials of the filename slug `open-review-items`.
 Decisions are `ORI-D-<n>`.
@@ -23,7 +24,7 @@ section, and they share nothing but the release they ship in.
 | Item | What is wrong | What this plan does |
 |---|---|---|
 | T-018 | Two workflows install packages on the runner, and the supply-chain policy has no rule for them | the install steps go, because the runner image already carries every tool they install. The policy gains a rule for the runner |
-| T-019 | `adaptiveEstimate` was recorded as reporting an interval whose coverage falls short | the shortfall cannot happen, because its refinement loop never runs (§3.1). The function is removed or rebuilt, under `ORI-D-2` |
+| T-019 | `adaptiveEstimate` was recorded as reporting an interval whose coverage falls short | the shortfall cannot happen, because its refinement loop never runs (§3.1). The function is removed, under `ORI-D-2` A |
 | T-020 | a `Double` in a printed text reads differently on the JVM and on Scala.js | one function writes a `Double` for a text, and every such site calls it |
 
 ## 2. T-018 — packages on the runner
@@ -78,12 +79,16 @@ records the case this plan meets: "If the runner image already carries `jq`,
     done
 ```
 
-- `.claude/skills/vql-supply-chain/SKILL.md` gains a rule. A workflow installs
-  no package on the runner. A tool a workflow needs comes from the hosted image,
-  whose contents GitHub publishes for each image version, and the job checks for
-  it by name. A tool that the image lacks is installed only under the user's
-  ruling on T-018, pinned by hash, or by exact version where no hash can be
-  checked.
+- `.claude/skills/vql-supply-chain/SKILL.md` holds the rule, as its rule 5,
+  written in by the user's ruling of 2026-12-11. A workflow installs
+  or upgrades no package on the runner as an automated update: no step takes
+  whatever version the package archive holds on the day of the run. A tool a
+  workflow needs comes from the hosted image, whose contents GitHub publishes
+  for each image version, and the job checks for it by name. When a package
+  must be installed, or moved to a newer version, the workflow names that
+  version explicitly. The version meets the rules every dependency meets: the
+  14-day wait and the trust policy. It is pinned by hash where a hash can be
+  checked, and by exact version where it cannot (the user's ruling on T-018).
 
 The image's own package versions are not pinned by any of this. A hosted
 runner cannot be held to one image version. `ORI-D-1` asks whether the Ubuntu
@@ -143,7 +148,7 @@ from 1 to 10 000. The second checks that `adaptiveEstimate` and
 No code in `core/src/main` calls `adaptiveEstimate`, and neither does register.
 Two tests in `SamplingSpec` call it. "adaptive estimate refines if needed"
 asserts only that the sample size is above 0. The second is the equality test
-of §3.1. `ORI-D-2` decides between removing it and making it adaptive.
+of §3.1. `ORI-D-2` is ruled A: the function and both tests are removed.
 
 ## 4. T-020 — one way to write a `Double` in a text
 
@@ -219,7 +224,7 @@ an exponent reads as a plain decimal. Scala.js keeps `0`, and changes `1e-7` to
 
 ## 5. Decisions for the user
 
-None is ruled. Each recommendation is mine.
+`ORI-D-2` is ruled A. `ORI-D-1` is open. Each recommendation is mine.
 
 ### ORI-D-1 — whether the workflows name an Ubuntu release
 
@@ -250,6 +255,8 @@ weekly under both options.
 
 ### ORI-D-2 — `adaptiveEstimate`: remove it, or make it adaptive
 
+**Ruled A** by the user, 2026-12-11.
+
 **Goal.** §3.1 shows that the function returns `estimateWithSampling`'s result
 and never refines. It is public, and nothing calls it.
 
@@ -277,10 +284,9 @@ at a level that leaves room for the pilot.
 
 **My recommendation: A.** No caller exists in the engine or in register. The
 typed pipeline computes one sample size before it reads an element, and B's
-saving would reach a consumer only through a new entry. Under A, one passage
-in another plan describes `adaptiveEstimate`: the population type of
-`docs/PLAN-order-independent-evaluation.md`. Whether to overwrite it is raised
-with the ruling.
+saving would reach a consumer only through a new entry. Under A, the
+implemented plan `docs/archive/plans/DONE_PLAN-order-independent-evaluation.md`
+no longer names `adaptiveEstimate` among the sampling entries it converted.
 
 ## 6. Family search
 
@@ -289,7 +295,7 @@ with the ruling.
   it in place of writing the rule out.
 - **No action (keep):** the `Check runner tools` step. No step in either
   workflow checks for a tool.
-- **No action, members removed under `ORI-D-2` A:** `adaptiveEstimate` and
+- **No action, members removed under `ORI-D-2`:** `adaptiveEstimate` and
   `RefinementGrowth`. Their job is
   `estimateWithSampling`'s, as §3.1 shows.
 
@@ -311,7 +317,7 @@ with the ruling.
 |---|---|---|
 | ADR-001 | not relevant | binding and evaluation are unchanged |
 | ADR-002 | not relevant | parsing is unchanged |
-| ADR-003 | relevant, compliant | `estimateWithSampling` and its interval are unchanged. `ORI-D-2` A removes a function that adds nothing to them. B would be a new estimator under this record |
+| ADR-003 | relevant, compliant | `estimateWithSampling` and its interval are unchanged. `ORI-D-2` removes a function that adds nothing to them |
 | ADR-004 | relevant, compliant | `util.PlainDecimal` is in the foundation and imports nothing from `vql.*` |
 | ADR-006 | not relevant | no new sum type |
 | ADR-007 | relevant, compliant | `util/PlainDecimal.scala` is a new file outside the scope table. `util/StringUtil.scala` is not edited |
@@ -348,7 +354,7 @@ Tests to add or change:
 - `core/src/test/scala/vql/parser/VagueQueryParserSpec.scala`:
   `ToleranceOutOfRange`'s sentence for a tolerance of 2 reads `Tolerance 2 must
   lie in [0, 1]` on both platforms.
-- `core/src/test/scala/vql/sampling/SamplingSpec.scala`: under `ORI-D-2` A, the
+- `core/src/test/scala/vql/sampling/SamplingSpec.scala`: the
   two tests that call `adaptiveEstimate` go. The test of §3.1 on
   `calculateSampleSize` stays, so the reason for the removal stays checked.
 
@@ -363,10 +369,11 @@ sbt test    # both platforms, the whole suite: every test passes
 ## 10. Consumer-document impact
 
 - `CHANGELOG.md` describes the release this plan lands in, and states what a
-  consumer calls in place of `adaptiveEstimate` under `ORI-D-2` A.
+  consumer calls in place of `adaptiveEstimate`:
+  `estimateWithSampling(population, predicate, params, config, None)`.
 - `README.md`, `docs/Architecture.md` and `docs/VagueQuantifiers.md` name
   neither `adaptiveEstimate`, `prettyPrint` nor the workflows' tools.
-- Scaladoc: the comment on `RefinementGrowth` goes with it under `ORI-D-2` A. The scaladoc of `ProportionEstimator` names no
+- Scaladoc: the comment on `RefinementGrowth` goes with it. The scaladoc of `ProportionEstimator` names no
   estimator and stays. The example in `VagueQueryResult.summary`'s scaladoc
   stays true.
 - `docs/RELEASE.md` names no installed package.

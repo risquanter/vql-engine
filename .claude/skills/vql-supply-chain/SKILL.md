@@ -38,7 +38,17 @@ The release pipeline and the bots are described in `docs/RELEASE.md`.
    unestablished publisher needs the user's approval first. The approval is a
    comment at the pin site: the date, that the user approved it, and the
    reason.
-5. **Know what is verified.**
+5. **No automated package update on the runner.** No workflow step installs
+   or upgrades a package on the runner at whatever version the package archive
+   holds on the day of the run. A tool a workflow needs comes from the hosted
+   runner image, whose contents GitHub publishes for each image version in
+   `actions/runner-images`, and the job checks for the tool by name. When a
+   package must be installed, or moved to a newer version, the workflow names
+   that version explicitly. The version meets rules 3 and 4: the 14-day wait,
+   counted from the version's publish date in the distribution's archive, and
+   the trust policy. It is pinned by hash where a hash can be checked, and by
+   exact version where it cannot.
+6. **Know what is verified.**
    - **sbt libraries and plugins from Maven Central:** nothing verifies them on
      download. This is a known gap.
    - **GitHub Actions:** the commit SHA fixes the code that runs.
