@@ -1886,3 +1886,80 @@ escalated:
     structure adaptiveEstimate's job needs; two plans state two (design
     judgment) → complex
 ```
+
+```
+COVERAGE  tier=complex  scope=File scope source 1, named by the user: the routine
+          tier's escalation (ProportionEstimator.scala:285-311, which structure
+          adaptiveEstimate's job needs) and the entry trigger "numeric or
+          statistical correctness" over the four commits 069664e, f3417d6,
+          f336681, 1e137e4 (git diff origin/main...HEAD -- core)
+read-in-full:
+  core/src/main/scala/vql/sampling/{ProportionEstimator,SamplingParams,
+    SampleSizeCalculator,HDRSampler,Sampler,NormalApprox}.scala
+  core/src/main/scala/vql/typed/TypedSemantics.scala:140-200 (evaluateOverRange,
+    the one main caller of the sampling package)
+  core/src/test/scala/vql/sampling/{SamplingSpec,HDRSamplerSpec}.scala; the
+    hunks of FisherYatesHDRSpec and NormalApproxSpec with their tests
+  docs/ADR-003.md, docs/ADR-012.md, docs/ADR-017.md, docs/ADR-025.md
+  docs/PLAN-open-review-items.md; docs/archive/plans/DONE_PLAN-no-default-parameters.md
+    §0, §3, §4, §7; docs/TODOS.md T-019; CHANGELOG.md:1-90; CLAUDE.md;
+    docs/WORKING-INSTRUCTIONS.md; .claude/protocol/approved
+  git show 1e137e4 and git diff origin/main...HEAD for the sampling sources, the
+    typed sources and every test that writes a sampling value
+  hdr-rng: /home/danago/projects/hdr-rng/core/src/main/scala/com/risquanter/hdr/HDR.scala
+  register: grep over modules/ for every changed sampling symbol
+discharged:
+  1 adversarial line scan — PASS — SamplingParams.scala:41-44 and :129-134 build
+    the former defaults (0.1, 0.05; four zero seeds) through the case-class
+    apply, whose require ran under the old default too; HDRSampler.scala:76
+    j < populationSize because HDR.scala:81 gives trial in [0.5/2^32, 1 - 0.5/2^32]
+  2 removed-behaviour audit — PASS — Alpha95 (0.05) → SamplingSpec.scala:592,
+    597, 671 pass 0.05; DefaultMaxIterations (5) → the one caller
+    SamplingSpec.scala:548 passes 3, as before; Sampler.apply → HDRSampler.apply,
+    no caller left; HDRConfig.forTesting → HDRConfig.default, no caller left;
+    the removed test "forEntityVar defaults seed3/seed4 to 0" pinned a removed
+    default, and FisherYatesHDRSpec.scala:495 still pins forEntityVar against
+    HDRConfig; every SamplingParams(alpha = …) gained epsilon = 0.1 and every
+    HDRConfig(f = v) became HDRConfig.default.copy(f = v) (the diff's 160
+    changed lines, read one by one)
+  3 cross-module tracing — PASS — main: TypedSemantics.scala:162-172 calls
+    SampleSizeCalculator.sampleSize, HDRSampler.apply(config) and
+    estimateFromCount, none of whose signatures changed; register: four sites
+    read HDRConfig.default (QueryServiceLive.scala:128 and three specs), kept;
+    register builds no SamplingParams and calls no estimator; the statistics
+    are unchanged by construction: SampleSizeCalculator.scala and
+    NormalApprox.scala are not in the diff, and the four sampling files in it
+    change signatures, scaladoc and two private constants only
+  4 state and interleaving — discharged: the library holds no shared mutable
+    state
+  5 invariant reconstruction — PASS — reproducibility: HDRSampler holds no
+    state and HDR.generate is pure, so one config and one population give one
+    sample; selection without repeats and in population order:
+    HDRSampler.scala:71-81; counts and interval consistent:
+    ProportionEstimator.scala:31-55 requires; the former defaults and the
+    named constants are the same values (SamplingSpec.scala:21-45)
+  6 design altitude — structure outcome for the escalated item: No action
+    (holds, sequencing). adaptiveEstimate reads each estimate's margin before
+    deciding whether to draw again (ProportionEstimator.scala:301-305), so the
+    job needs a data-dependent stop and the refine loop is written as one.
+    The law was tested with the input that breaks it, an estimate whose margin
+    exceeds ε: none exists, because calculateSampleSize returns n with
+    m = n(N-1)/(N-n) ≥ n₀ = z²/(4ε²) and the Wilson half-width at m is at most
+    z/(2√(m+z²)) < ε, so the chain is one step and lines 306-310 are
+    unreachable. The aggregation the archived plan §3.14 names is the callee's
+    (estimate → estimateFromCount, the instance in vql-algebraic-structure).
+    1 finding reported (DONE_PLAN-no-default-parameters.md §3.14 line).
+    if/else: every if in the six sampling files is a comparison or a predicate
+  7 terminology freshness (meaning level) — discharged: no glossary
+  8 inline verification — the unreachable loop CONFIRMED by execution: two
+    tests added to SamplingSpec.scala after "adaptive estimate refines if
+    needed" (the margin at share 1/2 of calculateSampleSize's size is at most ε
+    for ε in {0.01, 0.1, 0.5, 0.99}, α in {0.001, 0.05, 0.5}, N in 1..10000;
+    adaptiveEstimate equals estimateWithSampling for four params, six sizes
+    and shares 1/3 and 0); previously accepted: T-019, superseded by
+    PLAN-open-review-items.md §3 and ORI-D-2
+  suite: sbt -batch test pass, JVM and Node; one comment and two tests changed
+    in SamplingSpec.scala, no production code
+escalated:
+  none
+```

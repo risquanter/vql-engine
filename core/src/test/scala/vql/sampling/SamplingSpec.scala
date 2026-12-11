@@ -505,8 +505,7 @@ class SamplingSpec extends FunSuite:
       sampler = None,
     )
 
-    // MOE might be slightly above epsilon due to sampling variance
-    // but should be reasonably close
+    // The sample size is computed for this margin, so the margin is at most epsilon.
     assert(
       estimate.marginOfError <= params.epsilon * 1.5,
       s"MOE ${estimate.marginOfError} exceeds epsilon tolerance",
@@ -550,6 +549,37 @@ class SamplingSpec extends FunSuite:
 
     // Adaptive should eventually meet error bound or exhaust iterations
     assert(estimate.sampleSize > 0, "Should have sampled some elements")
+  }
+
+  test("the sample size of every admitted ε and α gives an interval whose margin meets ε at share 1/2") {
+    // n₀ = z²/(4ε²) has the margin ε at share 1/2 with repeats. The size returned has the variance
+    // of at least n₀ draws with repeats, and the Wilson half-width is largest at share 1/2, so the
+    // first sample of every estimator meets ε whatever its share.
+    for
+      epsilon        <- List(0.01, 0.1, 0.5, 0.99)
+      alpha          <- List(0.001, 0.05, 0.5)
+      populationSize <- 1 to 10000
+    do
+      val params         = SamplingParams(epsilon, alpha)
+      val n              = SampleSizeCalculator.calculateSampleSize(populationSize, params)
+      val (lower, upper) = SampleSizeCalculator.confidenceInterval(0.5, n, populationSize, params)
+      assert(
+        (upper - lower) / 2.0 <= epsilon,
+        s"ε=$epsilon α=$alpha N=$populationSize n=$n: margin ${(upper - lower) / 2.0}",
+      )
+  }
+
+  test("adaptiveEstimate returns the estimate of estimateWithSampling, because the first sample meets ε") {
+    val config = HDRConfig.default.copy(seed3 = 42)
+    for
+      params         <- List(SamplingParams.default, SamplingParams.conservative, SamplingParams.fast, SamplingParams(0.01, 0.05))
+      populationSize <- List(1, 2, 10, 100, 1000, 10000)
+      predicate      <- List[Int => Boolean](_ <= populationSize / 3, _ => false)
+    do
+      val population = (1 to populationSize).toVector
+      val adaptive   = ProportionEstimator.adaptiveEstimate(population, predicate, params, config, maxIterations = 5)
+      val fixed      = ProportionEstimator.estimateWithSampling(population, predicate, params, config, sampler = None)
+      assertEquals(adaptive, fixed, s"ε=${params.epsilon} α=${params.alpha} N=$populationSize")
   }
 
   test("batch estimate uses single sample") {

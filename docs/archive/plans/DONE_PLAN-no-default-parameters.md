@@ -334,9 +334,12 @@ body, so each operation keeps the structure it has:
   `printFormula`, `printBinaryInfix`.** The printer is one half of the pair
   with `FOLParser.parse`, written as one case per constructor. The round-trip
   tests of `FOLPrinterSpec` pin the law, and they run unchanged.
-- **No action (holds, aggregation): `estimateWithSampling`, `adaptiveEstimate`,
-  `batchEstimate`.** Each builds its `ProportionEstimate` from two counts
-  through `estimateFromCount`. An empty sample gives 0 and 0.
+- **No action (holds, aggregation): `estimateWithSampling`, `batchEstimate`.**
+  Each builds its `ProportionEstimate` from two counts through
+  `estimateFromCount`. An empty sample gives 0 and 0.
+- **No action (holds, sequencing): `adaptiveEstimate`.** Each refinement round
+  reads the margin of the estimate before it and stops at the first that meets
+  ε. The first always does, so the chain has one step.
 - **No action (none): `significantDifference`, `integerModel`, `mkAbout`,
   `mkAtLeast`, `mkAtMost`, `HDRSampler.apply`, `forEntityVar`, `autoSample`,
   `ParsedQuery.mk`, `TypeCatalog.apply` and `unsafe`.** Each computes one value

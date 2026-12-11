@@ -133,14 +133,17 @@ its share, and `refine` returns it at once. `adaptiveEstimate` returns the same
 estimate as `estimateWithSampling` with the same arguments. Its interval has
 the coverage of a sample whose size was fixed in advance.
 
-The derivation is mine. §6 pins it by a test over the admitted ε and α, and
-over population sizes from 1 to 10 000.
+The derivation is mine. Two tests in `SamplingSpec` pin it. The first checks
+step 4 for every ε and α in a grid of admitted values and every population size
+from 1 to 10 000. The second checks that `adaptiveEstimate` and
+`estimateWithSampling` return the same estimate.
 
 ### 3.2 What is left to decide
 
 No code in `core/src/main` calls `adaptiveEstimate`, and neither does register.
-One test in `SamplingSpec` calls it, and asserts only that the sample size is
-above 0. `ORI-D-2` decides between removing it and making it adaptive.
+Two tests in `SamplingSpec` call it. "adaptive estimate refines if needed"
+asserts only that the sample size is above 0. The second is the equality test
+of §3.1. `ORI-D-2` decides between removing it and making it adaptive.
 
 ## 4. T-020 — one way to write a `Double` in a text
 
@@ -251,7 +254,7 @@ weekly under both options.
 and never refines. It is public, and nothing calls it.
 
 **Option A — remove it.** `adaptiveEstimate`, its private constant
-`RefinementGrowth`, and its test go.
+`RefinementGrowth`, and the two tests that call it go.
 - Example: a consumer calling `adaptiveEstimate(population, p, params, config,
   maxIterations)` gets a compile error and calls
   `estimateWithSampling(population, p, params, config, None)`, which returns
@@ -346,11 +349,8 @@ Tests to add or change:
   `ToleranceOutOfRange`'s sentence for a tolerance of 2 reads `Tolerance 2 must
   lie in [0, 1]` on both platforms.
 - `core/src/test/scala/vql/sampling/SamplingSpec.scala`: under `ORI-D-2` A, the
-  test "adaptive estimate refines if needed" goes, and a test pins §3.1's result
-  for `calculateSampleSize`. For every ε and α in a grid of admitted values and
-  every population size from 1 to 10 000, the Wilson half-width at share 1/2 of
-  the size it returns is at most ε. That keeps the reason for the removal
-  checked.
+  two tests that call `adaptiveEstimate` go. The test of §3.1 on
+  `calculateSampleSize` stays, so the reason for the removal stays checked.
 
 The workflows have no test in this repository. Their first check is the next
 push to `main` (`ci-build.yml`) and the next release (`release.yml`). Each must
