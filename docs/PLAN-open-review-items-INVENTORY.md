@@ -9,3 +9,8 @@ Only the user writes this file, through `.claude/bin/approve-inventory`.
 
 - core/src/test/scala/vql/sampling/NormalApproxSpec.scala
 - core/src/test/scala/vql/sampling/SamplingSpec.scala
+- core/src/main/scala/vql/sampling/ProportionEstimator.scala
+- .github/workflows/ci-build.yml
+- .github/workflows/release.yml
+- .github/workflows/pr-build.yml
+- .github/workflows/scala-steward.yml

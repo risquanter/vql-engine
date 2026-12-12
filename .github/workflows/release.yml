@@ -46,7 +46,7 @@ env:
 
 jobs:
   verify-authorization:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       # TOTP is verified with preinstalled python3 (RFC 6238: HMAC-SHA1, 6
       # digits, base32 secret, 60s step — oathtool's defaults). Nothing is
@@ -84,7 +84,7 @@ jobs:
 
   sign-and-publish:
     needs: verify-authorization
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     environment: release
     permissions:
       contents: write
@@ -97,8 +97,13 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install tools
-        run: sudo apt-get update -y && sudo apt-get install -y jq unzip
+      # The runner image carries these tools, and no package is installed on the runner.
+      - name: Check runner tools
+        run: |
+          set -euo pipefail
+          for tool in jq unzip; do
+            command -v "$tool" >/dev/null || { echo "❌ $tool is not on the runner image"; exit 1; }
+          done
 
       - name: Determine version
         run: |

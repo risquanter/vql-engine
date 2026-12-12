@@ -1,8 +1,8 @@
 # Implementation Plan: Open Review Items
 
 **Status:** DRAFT, design level, 2026-12-09. `ORI-D-2` is ruled A
-(2026-12-11). `ORI-D-1` is open (§5). No
-code is authorized until the user rules them and approves this document.
+(2026-12-11), and no decision is open (§5). No
+code is authorized until the user approves this document.
 **Plan code:** `ORI`, the initials of the filename slug `open-review-items`.
 Decisions are `ORI-D-<n>`.
 **Version this was read at:** 0.25.0, which is not released.
@@ -89,10 +89,9 @@ records the case this plan meets: "If the runner image already carries `jq`,
   version explicitly. The version meets the rules every dependency meets: the
   14-day wait and the trust policy. It is pinned by hash where a hash can be
   checked, and by exact version where it cannot (the user's ruling on T-018).
-
-The image's own package versions are not pinned by any of this. A hosted
-runner cannot be held to one image version. `ORI-D-1` asks whether the Ubuntu
-release can be pinned.
+- Every job in the four workflows names `runs-on: ubuntu-26.04` in place of
+  `ubuntu-latest`, by the user's ruling of 2026-12-11. The Ubuntu release, and
+  with it the tools the image carries, then changes only by a commit.
 
 The sibling repositories `hdr-rng` and `metalog-distribution` run the same two
 install steps in their workflows. They are outside this plan, and the finding is
@@ -224,34 +223,7 @@ an exponent reads as a plain decimal. Scala.js keeps `0`, and changes `1e-7` to
 
 ## 5. Decisions for the user
 
-`ORI-D-2` is ruled A. `ORI-D-1` is open. Each recommendation is mine.
-
-### ORI-D-1 — whether the workflows name an Ubuntu release
-
-**Goal.** Every workflow runs on `ubuntu-latest`. After §2 the tools come from
-the image, and their versions move when the label moves to a new Ubuntu
-release. That happened when `ubuntu-latest` went from 24.04 to 26.04, and `jq`
-moved from 1.7.1 to 1.8.1.
-
-**Option A — keep `ubuntu-latest`.** The label follows GitHub's newest release.
-- Example: when 28.04 becomes `ubuntu-latest`, the next release run uses its
-  `gpg` and `jq` with no change in the repository. A changed tool behaviour
-  shows up first in that run.
-- Cost: none in maintenance. A new release reaches the signing job without a
-  commit.
-
-**Option B — name `ubuntu-26.04` in all four workflows.** The Ubuntu release
-changes only by a commit.
-- Example: when 26.04 is retired, GitHub's notice and failing runs force a
-  commit that names the next release. That commit is reviewed, and the tool
-  versions it brings are read in the image's published list first.
-- Cost: Dependabot does not update runner labels. The label is kept by hand,
-  and a retired label stops every workflow until it is changed.
-
-**My recommendation: B.** The ruling on T-018 pins what can be pinned. The
-release is the one thing here that can be, and the signing job then meets a new
-release only through a commit. The image version within a release still moves
-weekly under both options.
+`ORI-D-2` is ruled A. No decision is open. Each recommendation is mine.
 
 ### ORI-D-2 — `adaptiveEstimate`: remove it, or make it adaptive
 
@@ -393,8 +365,8 @@ the name §4 gives it. No other part of this plan meets that one.
 - `docs/PLAN-open-review-items.md`
 - `.github/workflows/ci-build.yml`
 - `.github/workflows/release.yml`
-- `.github/workflows/pr-build.yml` (`ORI-D-1` B)
-- `.github/workflows/scala-steward.yml` (`ORI-D-1` B)
+- `.github/workflows/pr-build.yml`
+- `.github/workflows/scala-steward.yml`
 - `.claude/skills/vql-supply-chain/SKILL.md`
 - `core/src/main/scala/util/PlainDecimal.scala` (new)
 - `core/src/main/scala/vql/quantifier/Quantifier.scala`

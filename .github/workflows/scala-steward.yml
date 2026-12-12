@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   scala-steward:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       # Load the dedicated commit-signing GPG key into the runner's keyring so
       # Scala Steward can sign every commit. main requires signed, verified
