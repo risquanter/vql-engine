@@ -157,9 +157,6 @@ object ProportionEstimate:
  */
 object ProportionEstimator:
 
-  /** The factor `adaptiveEstimate` grows the sample by in each refinement round. Chosen here. */
-  private val RefinementGrowth: Double = 1.5
-
   /**
    * The estimate of `predicate` on `sample`, drawn without repeats from `populationSize` elements.
    *
@@ -264,52 +261,6 @@ object ProportionEstimator:
     )
 
   end estimateFromCount
-
-  /**
-   * Estimate proportion with adaptive sampling.
-   *
-   * Starts with small sample and increases if error bound not met. Stops when margin of error ≤ ε
-   * or population exhausted.
-   *
-   * @param population
-   *   Full population, in a fixed order; the order fixes which elements are sampled (ADR-025)
-   * @param predicate
-   *   Condition to test
-   * @param params
-   *   Sampling parameters
-   * @param maxIterations
-   *   Maximum refinement iterations
-   * @return
-   *   Proportion estimate with confidence interval
-   */
-  def adaptiveEstimate[A](
-    population: IndexedSeq[A],
-    predicate: A => Boolean,
-    params: SamplingParams,
-    config: HDRConfig,
-    maxIterations: Int,
-  ): ProportionEstimate =
-
-    if population.isEmpty then ProportionEstimate.empty(EvaluationMode.Sampled(params))
-    else
-      val sampler         = HDRSampler[A](config)
-      val initialSize     = SampleSizeCalculator.calculateSampleSize(population.size, params)
-      val initialEstimate =
-        estimateWithSampling(population, predicate, params, config, Some(sampler))
-
-      @scala.annotation.tailrec
-      def refine(sampleSize: Int, est: ProportionEstimate, iter: Int): ProportionEstimate =
-        if est.meetsErrorBound(
-            params.epsilon
-          ) || sampleSize >= population.size || iter >= maxIterations
-        then est
-        else
-          val nextSize = math.min((sampleSize * RefinementGrowth).toInt, population.size)
-          val sample   = sampler.sample(population, nextSize)
-          val nextEst  = estimate(sample, predicate, population.size, params)
-          refine(nextSize, nextEst, iter + 1)
-
-      refine(initialSize, initialEstimate, 0)
 
   /**
    * Compare two proportion estimates for statistical significance.

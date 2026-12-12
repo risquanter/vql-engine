@@ -42,9 +42,8 @@ version.
   `ParsedQuery.mk` that takes a `FOL`; `functions` of `MapDispatcher`; the four
   maps of `TypeCatalog.apply` and `unsafe`; both fields of `SamplingParams`
   and the four of `HDRConfig`; `params` and `config` of
-  `ProportionEstimator.estimateWithSampling`, `adaptiveEstimate` and
-  `batchEstimate`, `maxIterations` of `adaptiveEstimate` and `alpha` of
-  `significantDifference`; `config` of `HDRSampler.apply`, and `seed3` and
+  `ProportionEstimator.estimateWithSampling` and `batchEstimate`, and `alpha`
+  of `significantDifference`; `config` of `HDRSampler.apply`, and `seed3` and
   `seed4` of `HDRSampler.forEntityVar`; `params` and `config` of
   `Sampler.autoSample`. No result changes.
 
@@ -52,3 +51,8 @@ version.
 
 - `HDRConfig.forTesting`. It held the value `HDRConfig.default` holds.
 - `Sampler.apply`. It called `HDRSampler.apply` and did nothing else.
+- `ProportionEstimator.adaptiveEstimate`. Its first sample always met the
+  margin ε, so it never refined and returned the estimate of
+  `estimateWithSampling`. A caller writes
+  `estimateWithSampling(population, predicate, params, config, None)`, which
+  returns the same estimate.

@@ -134,7 +134,7 @@ name only.
 - `docs/PLAN-predicate-satisfying-set.md` evaluates a formula over a set of
   candidates of the quantified variable. It names no answer variable. It is
   not implemented: `core/src/main/scala` holds no `satisfyingCarriers`.
-- `docs/PLAN-order-independent-evaluation.md` fixes the order a domain is
+- `docs/archive/plans/DONE_PLAN-order-independent-evaluation.md` fixes the order a domain is
   walked in, which is the order the candidates of §3 take.
 
 ## 3. What would have to be built

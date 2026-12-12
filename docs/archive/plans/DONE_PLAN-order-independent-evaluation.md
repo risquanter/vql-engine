@@ -234,8 +234,8 @@ change at every place that builds a domain, which a consumer makes once.
 
 7. **Every sampling entry takes an `IndexedSeq`.** An `IndexedSeq` is a
    sequence with fixed positions. `Sampler.sample`, `sampleWithPredicate`,
-   `Sampler.autoSample`, `ProportionEstimator.estimateWithSampling`,
-   `adaptiveEstimate` and `batchEstimate` all take a population as `Set[A]`
+   `Sampler.autoSample`, `ProportionEstimator.estimateWithSampling` and
+   `batchEstimate` all take a population as `Set[A]`
    today. Each one would reintroduce T-010 for its caller, so each takes
    `IndexedSeq[A]`. No main-code caller other than `TypedSemantics` uses them.
    Register uses none of them.
@@ -463,15 +463,6 @@ def estimateWithSampling[A](
 )(using ClassTag[A]
 ): ProportionEstimate
 
-def adaptiveEstimate[A](
-  population: IndexedSeq[A],
-  predicate: A => Boolean,
-  params: SamplingParams = SamplingParams(),
-  config: HDRConfig = HDRConfig.default,
-  maxIterations: Int = 5,
-)(using ClassTag[A]
-): ProportionEstimate
-
 def batchEstimate[A](
   population: IndexedSeq[A],
   predicates: Map[String, A => Boolean],
@@ -660,8 +651,7 @@ starts. The plan ships whole, as one release.
 **Phase 1 — the ordered domain and the sampler.**
 1. `vql/typed/RuntimeModel.scala` (§5.1).
 2. `vql/sampling/Sampler.scala`, `HDRSampler.scala` and
-   `ProportionEstimator.scala` (§5.2). `adaptiveEstimate` already passes
-   `Some(sampler)`.
+   `ProportionEstimator.scala` (§5.2).
 3. `vql/typed/TypedSemantics.scala`: `evaluate`, `satisfyingSet`,
    `collectRangeElements` and `evaluateOverRange` read `model.elements`
    (§5.3, the first two code blocks). `allOf` and `anyOf` walk

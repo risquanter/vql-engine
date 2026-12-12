@@ -534,23 +534,6 @@ class SamplingSpec extends FunSuite:
     assert(!estimate.overlaps(0.8, 1.0), "CI should not overlap [0.8, 1.0]")
   }
 
-  test("adaptive estimate refines if needed") {
-    val params     = SamplingParams(epsilon = 0.05, alpha = 0.05)
-    val population = (1 to 1000).toVector
-    val predicate  = (x: Int) => x <= 500
-
-    val estimate = ProportionEstimator.adaptiveEstimate(
-      population,
-      predicate,
-      params,
-      HDRConfig.default,
-      maxIterations = 3,
-    )
-
-    // Adaptive should eventually meet error bound or exhaust iterations
-    assert(estimate.sampleSize > 0, "Should have sampled some elements")
-  }
-
   test("the sample size of every admitted ε and α gives an interval whose margin meets ε at share 1/2") {
     // n₀ = z²/(4ε²) has the margin ε at share 1/2 with repeats. The size returned has the variance
     // of at least n₀ draws with repeats, and the Wilson half-width is largest at share 1/2, so the
@@ -567,19 +550,6 @@ class SamplingSpec extends FunSuite:
         (upper - lower) / 2.0 <= epsilon,
         s"ε=$epsilon α=$alpha N=$populationSize n=$n: margin ${(upper - lower) / 2.0}",
       )
-  }
-
-  test("adaptiveEstimate returns the estimate of estimateWithSampling, because the first sample meets ε") {
-    val config = HDRConfig.default.copy(seed3 = 42)
-    for
-      params         <- List(SamplingParams.default, SamplingParams.conservative, SamplingParams.fast, SamplingParams(0.01, 0.05))
-      populationSize <- List(1, 2, 10, 100, 1000, 10000)
-      predicate      <- List[Int => Boolean](_ <= populationSize / 3, _ => false)
-    do
-      val population = (1 to populationSize).toVector
-      val adaptive   = ProportionEstimator.adaptiveEstimate(population, predicate, params, config, maxIterations = 5)
-      val fixed      = ProportionEstimator.estimateWithSampling(population, predicate, params, config, sampler = None)
-      assertEquals(adaptive, fixed, s"ε=${params.epsilon} α=${params.alpha} N=$populationSize")
   }
 
   test("batch estimate uses single sample") {
