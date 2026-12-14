@@ -545,6 +545,11 @@ class VagueQueryParserSpec extends munit.FunSuite:
       ParseRefusal.ToleranceOutOfRange(2.5),
       "Tolerance 2.5 must lie in [0, 1]",
     )
+    assertRefused(
+      "Q[~]^{1/2}[2] x (country(x), large(x))",
+      ParseRefusal.ToleranceOutOfRange(2.0),
+      "Tolerance 2 must lie in [0, 1]",
+    )
   }
 
   test("a fraction and a tolerance on the bounds parse") {

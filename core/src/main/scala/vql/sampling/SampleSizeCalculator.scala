@@ -2,6 +2,8 @@ package vql.sampling
 
 import scala.math.{ceil, max, min, sqrt}
 
+import util.PlainDecimal
+
 /**
  * Sample sizes and confidence intervals for a proportion measured on `n` of a population's `N`
  * elements, drawn without repeats.
@@ -74,7 +76,10 @@ object SampleSizeCalculator:
     sampleSize: Int,
     params: SamplingParams,
   ): (Double, Double) =
-    require(proportion >= 0 && proportion <= 1, s"Proportion must be in [0,1], got $proportion")
+    require(
+      proportion >= 0 && proportion <= 1,
+      s"Proportion must be in [0,1], got ${PlainDecimal.write(BigDecimal.decimal(proportion))}",
+    )
     require(sampleSize > 0, s"Sample size must be positive, got $sampleSize")
 
     wilsonScoreInterval(proportion, sampleSize.toDouble, params)
@@ -92,7 +97,10 @@ object SampleSizeCalculator:
     populationSize: Int,
     params: SamplingParams,
   ): (Double, Double) =
-    require(proportion >= 0 && proportion <= 1, s"Proportion must be in [0,1], got $proportion")
+    require(
+      proportion >= 0 && proportion <= 1,
+      s"Proportion must be in [0,1], got ${PlainDecimal.write(BigDecimal.decimal(proportion))}",
+    )
     require(sampleSize > 0, s"Sample size must be positive, got $sampleSize")
     require(
       sampleSize <= populationSize,

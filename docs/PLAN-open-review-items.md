@@ -1,8 +1,8 @@
 # Implementation Plan: Open Review Items
 
-**Status:** DRAFT, design level, 2026-12-09. `ORI-D-2` is ruled A
-(2026-12-11), and no decision is open (§5). No
-code is authorized until the user approves this document.
+**Status:** DONE, 2026-12-14. Every item of §2, §3 and §4 has landed, and
+`sbt test` is green on both platforms. `ORI-D-2` is ruled A (2026-12-11), and
+no decision is open (§5).
 **Plan code:** `ORI`, the initials of the filename slug `open-review-items`.
 Decisions are `ORI-D-<n>`.
 **Version this was read at:** 0.25.0, which is not released.
@@ -93,9 +93,10 @@ records the case this plan meets: "If the runner image already carries `jq`,
   `ubuntu-latest`, by the user's ruling of 2026-12-11. The Ubuntu release, and
   with it the tools the image carries, then changes only by a commit.
 
-The sibling repositories `hdr-rng` and `metalog-distribution` run the same two
-install steps in their workflows. They are outside this plan, and the finding is
-written into each repository's task list once.
+The sibling repositories `hdr-rng` and `metalog-distribution` ran the same two
+install steps, and they are replaced there in the same way.
+`metalog-distribution` used `xmlstarlet`, which the image does not carry, only
+to read the version from `pom.xml`. It now reads it with the image's `yq`.
 
 ## 3. T-019 — `adaptiveEstimate`
 
@@ -165,8 +166,8 @@ JVM writes `1.0E-7`, and Scala.js writes `1e-7`. Each site below interpolates a
 - The `require` messages that name a `Double`: the three tolerance checks and
   the two checks of `Quantifier.scala` lines 126–127,
   `SampleSizeCalculator.scala` lines 77 and 95, `SamplingParams.scala` lines 23
-  and 26, `NormalApprox.scala` line 90, and `ProportionEstimate`'s interval
-  check at `ProportionEstimator.scala` line 54.
+  and 26, `NormalApprox.scala` lines 28 and 90, and `ProportionEstimate`'s
+  interval check at `ProportionEstimator.scala` line 54.
 
 ### 4.2 The rule, and where it already holds
 

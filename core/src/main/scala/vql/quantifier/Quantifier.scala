@@ -2,6 +2,8 @@ package vql.quantifier
 
 import java.math.BigDecimal as JBigDecimal
 
+import util.PlainDecimal
+
 /**
  * Vague quantifier types from paper Section 5.2
  *
@@ -64,19 +66,19 @@ object Quantifier:
   def mkAbout(k: Int, n: Int, tol: Double): Quantifier =
     require(n > 0, "Denominator must be positive")
     require(k >= 0 && k <= n, s"Numerator must be in [0, n]: got k=$k, n=$n")
-    require(tol >= 0 && tol <= 1, s"Tolerance must be in [0, 1]: got $tol")
+    require(tol >= 0 && tol <= 1, s"Tolerance must be in [0, 1]: got ${PlainDecimal.write(BigDecimal.decimal(tol))}")
     About(k, n, tol)
 
   def mkAtLeast(k: Int, n: Int, tol: Double): Quantifier =
     require(n > 0, "Denominator must be positive")
     require(k >= 0 && k <= n, s"Numerator must be in [0, n]: got k=$k, n=$n")
-    require(tol >= 0 && tol <= 1, s"Tolerance must be in [0, 1]: got $tol")
+    require(tol >= 0 && tol <= 1, s"Tolerance must be in [0, 1]: got ${PlainDecimal.write(BigDecimal.decimal(tol))}")
     AtLeast(k, n, tol)
 
   def mkAtMost(k: Int, n: Int, tol: Double): Quantifier =
     require(n > 0, "Denominator must be positive")
     require(k >= 0 && k <= n, s"Numerator must be in [0, n]: got k=$k, n=$n")
-    require(tol >= 0 && tol <= 1, s"Tolerance must be in [0, 1]: got $tol")
+    require(tol >= 0 && tol <= 1, s"Tolerance must be in [0, 1]: got ${PlainDecimal.write(BigDecimal.decimal(tol))}")
     AtMost(k, n, tol)
 
   /**
@@ -123,8 +125,11 @@ object Quantifier:
    *   true if quantifier accepts proportion
    */
   def accepts(q: Quantifier, prop: Double, epsilon: Double): Boolean =
-    require(prop >= 0.0 && prop <= 1.0, s"Proportion must be in [0, 1]: got $prop")
-    require(epsilon >= 0.0 && epsilon <= 1.0, s"Epsilon must be in [0, 1]: got $epsilon")
+    require(prop >= 0.0 && prop <= 1.0, s"Proportion must be in [0, 1]: got ${PlainDecimal.write(BigDecimal.decimal(prop))}")
+    require(
+      epsilon >= 0.0 && epsilon <= 1.0,
+      s"Epsilon must be in [0, 1]: got ${PlainDecimal.write(BigDecimal.decimal(epsilon))}",
+    )
 
     q match
       case About(k, n, _) =>
@@ -207,8 +212,8 @@ object Quantifier:
    * OCaml pattern: printer function OCaml reference: fol.ml has print_fol_formula
    */
   def prettyPrint(q: Quantifier): String = q match
-    case About(k, n, tol)   => s"Q[~#]^{$k/$n}[tol=$tol]"
-    case AtLeast(k, n, tol) => s"Q[≥]^{$k/$n}[tol=$tol]"
-    case AtMost(k, n, tol)  => s"Q[≤]^{$k/$n}[tol=$tol]"
+    case About(k, n, tol)   => s"Q[~#]^{$k/$n}[tol=${PlainDecimal.write(BigDecimal.decimal(tol))}]"
+    case AtLeast(k, n, tol) => s"Q[≥]^{$k/$n}[tol=${PlainDecimal.write(BigDecimal.decimal(tol))}]"
+    case AtMost(k, n, tol)  => s"Q[≤]^{$k/$n}[tol=${PlainDecimal.write(BigDecimal.decimal(tol))}]"
 
 end Quantifier

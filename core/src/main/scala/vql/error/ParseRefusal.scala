@@ -2,6 +2,7 @@ package vql.error
 
 import lexer.{Found, GrammarSymbol, LexFailure, TokenKind, WordText}
 import parser.{NestingFailure, ParseError, SyntaxFailure}
+import util.PlainDecimal
 
 /** What the parser was about to read when it needed a symbol. */
 enum ParseContext(val label: String):
@@ -54,7 +55,8 @@ enum ParseRefusal:
       s"Integer out of range for ${part.label}: ${digits.value}"
     case FractionOutOfRange(numerator, denominator)       =>
       s"Fraction $numerator/$denominator must lie in [0, 1] with a positive denominator"
-    case ToleranceOutOfRange(tolerance)                   => s"Tolerance $tolerance must lie in [0, 1]"
+    case ToleranceOutOfRange(tolerance)                   =>
+      s"Tolerance ${PlainDecimal.write(BigDecimal.decimal(tolerance))} must lie in [0, 1]"
     case VariableExpected(found)                          =>
       s"Expected variable identifier, got${ParseRefusal.foundText(found)}"
     case AnswerVariableExpected(found)                    =>

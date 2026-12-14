@@ -1,5 +1,7 @@
 package vql.sampling
 
+import util.PlainDecimal
+
 /**
  * Pure-Scala standard normal distribution approximations.
  *
@@ -25,7 +27,7 @@ object NormalApprox:
    *   z such that Φ(z) = p
    */
   def inverseCDF(p: Double): Double =
-    require(p > 0.0 && p < 1.0, s"p must be in (0,1), got $p")
+    require(p > 0.0 && p < 1.0, s"p must be in (0,1), got ${PlainDecimal.write(BigDecimal.decimal(p))}")
 
     // Coefficients for rational approximation
     val a1 = -3.969683028665376e+01
@@ -87,7 +89,7 @@ object NormalApprox:
   def twoTailedCritical(alpha: Double): Double =
     require(
       hasCriticalValue(alpha),
-      s"alpha must be in (0,1) and large enough for a critical value, got $alpha",
+      s"alpha must be in (0,1) and large enough for a critical value, got ${PlainDecimal.write(BigDecimal.decimal(alpha))}",
     )
     inverseCDF(1.0 - alpha / 2.0)
 

@@ -47,6 +47,19 @@ version.
   `seed4` of `HDRSampler.forEntityVar`; `params` and `config` of
   `Sampler.autoSample`. No result changes.
 
+## Changed
+
+- **A `Double` in a printed text reads the same on the JVM and on Scala.js.**
+  It is written with no exponent and no trailing zeros, through the new
+  `util.PlainDecimal.write`. This covers `Quantifier.prettyPrint`, and with it
+  `VagueQueryResult.summary`, the sentence of `ParseRefusal.ToleranceOutOfRange`,
+  and the `require` messages that name a `Double`. On the JVM a tolerance of 0
+  now prints `tol=0`, where it printed `tol=0.0`, and the refusal of a
+  tolerance of 2 reads `Tolerance 2 must lie in [0, 1]`. On both platforms a
+  value once written with an exponent, such as `1.0E-7` or `1e-7`, reads
+  `0.0000001`. A consumer that matches these texts exactly checks its
+  expected strings.
+
 ## Removed (breaking)
 
 - `HDRConfig.forTesting`. It held the value `HDRConfig.default` holds.

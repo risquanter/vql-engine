@@ -1,5 +1,7 @@
 package vql.sampling
 
+import util.PlainDecimal
+
 /**
  * Result of proportion estimation with confidence interval. It is built by
  * [[ProportionEstimator.estimateFromCount]] or [[ProportionEstimate.empty]], so its interval is
@@ -51,7 +53,9 @@ final case class ProportionEstimate private[sampling] (
   require(
     confidenceInterval._1 - ProportionEstimate.IntervalTolerance <= proportion &&
       proportion <= confidenceInterval._2 + ProportionEstimate.IntervalTolerance,
-    s"Proportion $proportion not in confidence interval $confidenceInterval",
+    s"Proportion ${PlainDecimal.write(BigDecimal.decimal(proportion))} not in confidence interval " +
+      s"(${PlainDecimal.write(BigDecimal.decimal(confidenceInterval._1))}, " +
+      s"${PlainDecimal.write(BigDecimal.decimal(confidenceInterval._2))})",
   )
 
   /** The share `successes / sampleSize` (p̂), and 0 for an estimate of no elements. */
@@ -114,8 +118,9 @@ final case class ProportionEstimate private[sampling] (
       case EvaluationMode.Exact           => f"$proportion%.3f (exact, n=$sampleSize)"
       case EvaluationMode.Sampled(params) =>
         // Decimal arithmetic, so a level of 99.9% prints as 99.9 and one of 95% as 95.
-        val level = ((BigDecimal(1) - BigDecimal.decimal(params.alpha)) *
-          BigDecimal.decimal(ProportionEstimate.PercentScale)).bigDecimal.stripTrailingZeros.toPlainString
+        val level = PlainDecimal.write(
+          (BigDecimal(1) - BigDecimal.decimal(params.alpha)) * BigDecimal.decimal(ProportionEstimate.PercentScale),
+        )
         f"$proportion%.3f ± $marginOfError%.3f " +
           f"($level%% CI: [$lower%.3f, $upper%.3f], n=$sampleSize)"
 

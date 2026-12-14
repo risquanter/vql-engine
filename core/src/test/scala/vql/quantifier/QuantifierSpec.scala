@@ -360,6 +360,14 @@ class QuantifierSpec extends FunSuite:
     assertEquals(prettyPrint(q), "Q[≤]^{2/5}[tol=0.2]")
   }
 
+  test("prettyPrint writes a tolerance of 0 as 0 on both platforms") {
+    assertEquals(prettyPrint(mkAbout(1, 2, 0.0)), "Q[~#]^{1/2}[tol=0]")
+  }
+
+  test("prettyPrint writes a small tolerance with no exponent") {
+    assertEquals(prettyPrint(mkAtLeast(1, 2, 1.0e-7)), "Q[≥]^{1/2}[tol=0.0000001]")
+  }
+
   // ==================== Paper Examples Tests ====================
 
   test("paper example: Q[≥]^{3/4} with ε=0.1") {

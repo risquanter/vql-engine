@@ -14,3 +14,9 @@ Only the user writes this file, through `.claude/bin/approve-inventory`.
 - .github/workflows/release.yml
 - .github/workflows/pr-build.yml
 - .github/workflows/scala-steward.yml
+- core/src/main/scala/util/PlainDecimal.scala
+- core/src/main/scala/vql/quantifier/Quantifier.scala
+- core/src/main/scala/vql/error/ParseRefusal.scala
+- core/src/main/scala/vql/sampling/SampleSizeCalculator.scala
+- core/src/main/scala/vql/sampling/SamplingParams.scala
+- core/src/main/scala/vql/sampling/NormalApprox.scala

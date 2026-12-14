@@ -168,6 +168,15 @@ class VagueQueryResultSpec extends FunSuite:
     assert(summary.contains("29% [29%-29%]"), summary)
   }
 
+  test("the summary writes a tolerance of 0 as 0 on both platforms") {
+    val population = (1 to 100).toVector
+    val predicate  = (x: Int) => x <= 75
+
+    val summary = exactly(most, population, predicate).summary
+
+    assert(summary.contains("Q[≥]^{7/10}[tol=0]"), summary)
+  }
+
   // Integration tests
 
   test("chain multiple quantifier evaluations") {

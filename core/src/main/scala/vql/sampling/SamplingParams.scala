@@ -1,5 +1,7 @@
 package vql.sampling
 
+import util.PlainDecimal
+
 /**
  * Statistical precision parameters for proportion estimation.
  *
@@ -20,10 +22,13 @@ package vql.sampling
 case class SamplingParams(
   epsilon: Double,
   alpha: Double):
-  require(epsilon > 0 && epsilon < 1, s"Epsilon must be in (0,1), got $epsilon")
+  require(
+    epsilon > 0 && epsilon < 1,
+    s"Epsilon must be in (0,1), got ${PlainDecimal.write(BigDecimal.decimal(epsilon))}",
+  )
   require(
     NormalApprox.hasCriticalValue(alpha),
-    s"Alpha must be in (0,1) and large enough for a critical value, got $alpha",
+    s"Alpha must be in (0,1) and large enough for a critical value, got ${PlainDecimal.write(BigDecimal.decimal(alpha))}",
   )
 
   /**
