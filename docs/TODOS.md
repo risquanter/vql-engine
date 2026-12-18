@@ -834,3 +834,144 @@ evaluation is refused for want of a precomputed result, with no compile error.
 comparison as a guard on `name.value` removes the question.
 
 **Context:** the review of the 0.24.0 changelog against register's call sites.
+
+---
+
+## T-022 — Two formula trees declare the same ten cases
+
+**Status:** OPEN. A question to answer before any change. No change is
+proposed.
+
+`core/src/main/scala/logic/Formula.scala` declares `enum Formula[+A]` with the
+cases `False`, `True`, `Atom`, `Not`, `And`, `Or`, `Imp`, `Iff`, `Forall` and
+`Exists`. `core/src/main/scala/vql/typed/BoundQuery.scala` declares
+`enum BoundFormula` with the same ten cases. They differ in two places:
+
+- `Formula.Atom` holds a value of the type parameter `A`, and
+  `BoundFormula.Atom` holds a `BoundAtom`.
+- `Formula.Forall` and `Formula.Exists` hold the variable as a `String`, with
+  constructors that are `private[logic]`. `BoundFormula.Forall` and
+  `BoundFormula.Exists` hold a `BoundVar`, which carries the variable's sort.
+
+Every job over a formula is therefore written once for each tree it serves.
+`grep -rln "case Iff\|Iff(" core/src/main/scala` names the files that hold such
+a recursion: `logic/FOLUtil.scala`, `printer/FOLPrinter.scala`,
+`semantics/FOLSemantics.scala`, `vql/fragment/FragmentCheck.scala`,
+`vql/typed/QueryBinder.scala` and `vql/typed/TypedSemantics.scala`.
+
+**What to check:**
+
+1. Why both trees exist. Read ADR-001 §3, which defines the typed intermediate
+   language, and ADR-004, which forbids the foundation packages from importing
+   `vql.*`. State which sentence of which record requires a second tree, or
+   that none does.
+2. Whether the second tree is something left to clean up after the refactorings
+   that introduced the typed intermediate language. `Formula[BoundAtom]` would
+   reuse the foundation tree for the connectives. The quantifier cases are the
+   obstacle, because the foundation tree holds a variable as a `String` and
+   the bound tree needs its sort.
+3. Whether a third parameter on the variable position, or a fold shared by the
+   two trees, removes the duplicated recursions without merging the types.
+
+**Where the answer goes:** this entry. A merge of the two trees needs a ruling
+and a plan of its own.
+
+**Context:** the session of 2026-12-17 that compared the two trees while
+extending the global design checks.
+
+---
+
+## T-023 — `Interpretation.combine` claims a monoid identity that cannot be built
+
+**Status:** OPEN. A check, then a comment fix or a code fix.
+
+`core/src/main/scala/semantics/FOLSemantics.scala` carries this comment on
+`Interpretation.combine`:
+
+```scala
+   * Combine two interpretations: union domains, merge maps (right-biased).
+   *
+   * Monoid laws hold by construction: identity — combine with empty maps/set associativity — Map.++
+   * and Set.++ are associative
+```
+
+A monoid is an associative operation with a neutral element. The neutral
+element of this `combine` would be an interpretation with an empty domain and
+empty maps. `Domain` in the same file refuses it:
+
+```scala
+  require(elements.nonEmpty, "Domain must be non-empty")
+```
+
+So no identity value can be built. The operation is associative and has no
+neutral element. That is a semigroup, and a fold over an empty collection of
+interpretations has no answer.
+
+**What to check:**
+
+1. Whether any caller folds a collection of interpretations that can be empty.
+   `grep -rn "\.combine(" core/src` lists the callers.
+2. The fourth argument. The maps are merged with the right operand winning,
+   and the fallback is consulted with the left operand first. State whether
+   that difference is intended, and pin it with a test or remove it.
+3. The associativity claim for the fallback, with three interpretations whose
+   fallbacks answer the same name differently.
+
+**The straightforward fix, if check 1 finds no empty fold:** the comment says
+what holds, which is associativity, and names the non-empty domain as the
+reason there is no identity.
+
+**Context:** the session of 2026-12-17, structure check of the global skill
+`algebraic-structure`, row "Aggregation", input "the empty input".
+
+---
+
+## T-024 — `QueryBinder.bind` returns a list of errors and is written with `for`
+
+**Status:** OPEN. A structure check to run. No change is proposed until it has
+been run.
+
+`core/src/main/scala/vql/typed/QueryBinder.scala`:
+
+```scala
+  def bind(query: ParsedQuery, catalog: TypeCatalog): Either[List[TypeCheckError], BoundQuery] =
+    for
+      rangeResult <- bindFormula(query.range, Map.empty, catalog)
+      (boundRange, envAfterRange) = rangeResult
+      quantifiedVarSort <- envAfterRange
+        .get(query.variable)
+        .toRight(List(TypeCheckError.UnconstrainedVar(query.variable)))
+      _                 <- Either.cond(
+                             catalog.domainTypes.contains(quantifiedVarSort),
+                             (),
+                             List(TypeCheckError.TypeNotQuantifiable(quantifiedVarSort)),
+                           )
+      scopeResult       <- bindFormula(query.scope, envAfterRange, catalog)
+```
+
+The result type holds a list of errors, which commits the function to
+reporting every error. A `for` over `Either` stops at the first `Left`. The
+structure check asks which of the two the job needs at each step.
+
+`.claude/skills/vql-algebraic-structure/SKILL.md` records two facts that bear
+on the answer. `QueryBinder.both` accumulates the errors of the two sides of a
+connective (ADR-020). The steps that thread the environment are "sequencing by
+ruling: accumulation there reports errors the first one caused (ADR-020)". The
+scope is bound against `envAfterRange`, so it reads the result of the range
+step.
+
+**What to check:**
+
+1. Read `bind` and `bindFormula` to their last line, and ADR-020 in full.
+2. For each `<-` in `bind`, state whether the step reads the result of the
+   step before. A step that does is sequencing and stays. A step that does not
+   is a validation written as sequencing, and the outcome is a recast.
+3. The step that refuses a sort that is not quantifiable reads only
+   `quantifiedVarSort`. The scope step does not read its result. State whether
+   a query with a sort that is not quantifiable and an error in its scope
+   should report both.
+4. Whether a test pins the number of errors reported for a query with one
+   error in its range and one in its scope.
+
+**Context:** the session of 2026-12-17, structure check of the global skill
+`algebraic-structure`, row "Validation", input "a second failing check".
