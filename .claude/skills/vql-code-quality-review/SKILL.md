@@ -55,8 +55,8 @@ For every new field, parameter, case or function parameter in scope:
 - **Every new type carries its family**: the existing family it joins, the
   file that family lives in with one existing member quoted, and the existing
   type it reuses or the statement that none denotes the same concept
-  (`CLAUDE.md`, the plan gate, item 1). The search and the families are in
-  "Family search" below. A new type that restates an existing one under
+  (`CLAUDE.md`, the plan gate, item 1). The search is in the global skill `family-search`, and the families are in
+  `vql-algebraic-structure`, "Family search". A new type that restates an existing one under
   another name is a duplicate. **MUST-FIX.**
 - **A raw primitive in a signature carries its reason.** A `String`, `Int` or
   `Any` in a new or changed signature names the opaque type that replaces it,
@@ -72,51 +72,6 @@ For every new field, parameter, case or function parameter in scope:
   is a named constant in the companion of the type that owns it. **MUST-FIX.**
 - **`TypeCatalog.unsafe` outside a test or an application's startup.** The
   catalog's validated factory returns `Either` (ADR-001 §1). **MUST-FIX.**
-
-### Family search
-
-The search, its four outcomes and the form of an outcome line are in the
-global skill `family-search`. This section holds vql-engine's families for it.
-
-The answers come from the repository, never from this table. A table goes stale
-as the code moves, and the code does not. The table names where each family
-lived when it was written, and the command that finds its members now. Run
-from the repository root.
-
-| Family | File | One member | Naming pattern | Search |
-|---|---|---|---|---|
-| Identifier | `core/src/main/scala/vql/id/Identifiers.scala` | `opaque type TypeId = String` | the concept's name; `apply` with a `require`; an alias and a forwarding `apply` in `vql/typed/TypeDefs.scala` (ADR-023 §1) | `grep -rn "opaque type" core/src/main/scala/vql/id` |
-| Bounded text | `core/src/main/scala/lexer/TokenText.scala` | `opaque type WordText = String` | `<Kind>Text`; a `require` on the alphabet, or an `enum` with `of` for a name built from them (`VariableText`) | `grep -n "opaque type\|^enum" core/src/main/scala/lexer/TokenText.scala` |
-| Failure, refusal or error | `vql/error/`, `parser/` and `lexer/LexFailure.scala` | `enum NestingFailure:` with `case TooManyOperators(limit: Int)` | `<Subject>Failure`, `<Subject>Refusal`, `<Subject>Error` or `<Subject>Problem`; one case per sentence; a derived `message` (ADR-022 §1, ADR-006 §3) | `grep -rn "enum .*\(Error\|Failure\|Refusal\|Problem\)" core/src/main/scala` |
-| Check result | `core/src/main/scala/vql/fragment/Fragment.scala` | `enum FragmentViolation:` | `<Check>Violation`, beside its check | `grep -rn "enum .*Violation" core/src/main/scala` |
-| Typed IL | `core/src/main/scala/vql/typed/BoundQuery.scala` | `enum BoundFormula:` | `Bound<Node>` | `grep -n "^enum\|^case class" core/src/main/scala/vql/typed/BoundQuery.scala` |
-| Value-boundary typeclass | `core/src/main/scala/vql/typed/Extract.scala`, `LiteralParser.scala` | `trait Extract[A]:` | a `trait` over `A`, with library `given`s in its companion (ADR-015) | `grep -rn "^trait [A-Z].*\[A\]" core/src/main/scala` |
-| Model and catalog | `core/src/main/scala/vql/typed/RuntimeModel.scala`, `TypeCatalog.scala` | `final case class OrderedDomain private (carriers: Vector[Any])` | valid by construction: a private constructor and a factory (ADR-001 §1) | `grep -rn "case class" core/src/main/scala/vql/typed` |
-| Operations | one object per subject, in its package | `object FragmentCheck` | `<Subject>Semantics`, `<Subject>Check`, `<Subject>Binder`, `<Subject>Parser` (ADR-004 §1) | `grep -rn "^object [A-Z]" core/src/main/scala/vql` |
-
-**A set that names the same cases is the same set.** A new `enum` whose cases
-name the same limits, sentences or values as an existing one is that `enum`,
-not a new family. A new function whose rule is an existing function's rule
-applied to another type generalises the existing function.
-
-**Worked example.** A refusal is wanted for an argument list that is too long.
-The search for the failure family:
-
-```bash
-grep -rn "enum .*\(Error\|Failure\|Refusal\|Problem\)" core/src/main/scala
-```
-
-returns, among others, `core/src/main/scala/parser/NestingBound.scala` line 8,
-`enum NestingFailure:`, whose cases include `ParenthesesTooDeep(limit: Int)`
-and `TooManyOperators(limit: Int)`. The answers follow from it:
-- **The family** is the foundation's failure enums.
-- **The file** is `NestingBound.scala`.
-- **The pattern** is a case per limit, holding the limit, with its sentence in
-  `message`.
-
-The refusal is therefore `case TooManyCommas(limit: Int)` in
-`NestingFailure`, not a new enum. It is named for what the pass counts. Every
-consumer that already matches `NestingFailure` meets it as one more case.
 
 ### Algebraic structure
 
